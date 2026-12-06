@@ -1,0 +1,19 @@
+# The models a run can use: copy to models.yaml in this folder (it isn't
+# versioned: everyone lists their own) and pick them by key with --models.
+#
+#   model        its name on the Ollama at host
+#   host         the Ollama-compatible endpoint
+#   think        false for a model without Ollama's extended thinking (default true)
+#   temperature, topP, topK   the sampling, as an instance sets it (left out: the model's own)
+#
+# Two runs compare only when their model, host and settings match: a key is a
+# name, what it points to is what counts.
+
+qwen3.8:
+  model: qwen3.8:27b
+  host: http://localhost:11434
+
+gemma4:
+  model: gemma4:31b
+  host: http://localhost:11434
+  think: false

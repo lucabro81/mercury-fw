@@ -3,3 +3,4 @@ results/
 # What building and running the SkillOpt adapter leaves behind.
 __pycache__/
 *.egg-info/
+models.yaml

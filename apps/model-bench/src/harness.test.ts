@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
 import type { Fixture, RunCli, Suite, Task } from "./contract.ts";
 import { runBatch, selectTasks, type Conversation, type HarnessDeps } from "./harness.ts";
+import type { ModelEntry } from "./models.ts";
+
+const MODEL: ModelEntry = { key: "q", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } };
 
 const ok = (data: unknown) => ({ ok: true as const, data });
 
@@ -47,11 +50,12 @@ const task = (over: Partial<Task> = {}): Task => ({
 
 /** Deps whose conversation answers every turn with `reply(text, cli)`, recording what it saw. */
 function fakeDeps(reply: (text: string, cli: RunCli) => Promise<{ steps: unknown[]; text: string }>, cli: () => RunCli) {
-  const seen = { plugins: [] as Plugin[][], vaults: [] as string[], removed: [] as string[], closed: 0 };
+  const seen = { models: [] as ModelEntry[], plugins: [] as Plugin[][], vaults: [] as string[], removed: [] as string[], closed: 0 };
   let clock = 0;
   let vaults = 0;
   const deps: HarnessDeps = {
-    open: async (plugins, vaultPath): Promise<Conversation> => {
+    open: async (plugins, vaultPath, model): Promise<Conversation> => {
+      seen.models.push(model);
       seen.plugins.push(plugins);
       seen.vaults.push(vaultPath);
       return { send: (text) => reply(text, cli()), close: async () => void seen.closed++ };
@@ -68,7 +72,7 @@ describe("runBatch", () => {
   test("a task whose checks all pass scores hard 1 and soft 1, with its calls and answer", async () => {
     const { suite, cli } = suiteWith([task({ check: (_r, e) => (e.call("jiraCommand"), e.answer("done")) })]);
     const { deps } = fakeDeps(async () => ({ steps: [callStep("1", "jira issue search", { ok: true }), textStep("all done")], text: "all done" }), cli);
-    const [result] = await runBatch(suite, suite.tasks, {}, deps);
+    const [result] = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(result).toEqual({
       id: "t1",
       split: "train",
@@ -101,7 +105,7 @@ describe("runBatch", () => {
     };
     const { suite, cli } = suiteWith([task({ check })]);
     const { deps } = fakeDeps(async () => ({ steps: [textStep("done: KAN-1")], text: "done: KAN-1" }), cli);
-    const [result] = await runBatch(suite, suite.tasks, {}, deps);
+    const [result] = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(result?.hard).toBe(0);
     expect(result?.soft).toBe(0.5);
   });
@@ -109,7 +113,7 @@ describe("runBatch", () => {
   test("a task that checks nothing fails: it proves nothing", async () => {
     const { suite, cli } = suiteWith([task({ check: () => {} })]);
     const { deps } = fakeDeps(async () => ({ steps: [textStep("x")], text: "x" }), cli);
-    const [result] = await runBatch(suite, suite.tasks, {}, deps);
+    const [result] = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(result).toMatchObject({ hard: 0, soft: 0, checks: [{ label: "the task made no checks", ok: false }] });
   });
 
@@ -120,7 +124,7 @@ describe("runBatch", () => {
     };
     const { suite, cli } = suiteWith([task({ check })]);
     const { deps } = fakeDeps(async () => ({ steps: [textStep("x")], text: "x" }), cli);
-    const [result] = await runBatch(suite, suite.tasks, {}, deps);
+    const [result] = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(result?.checks).toEqual([
       { label: 'answer contains "x"', ok: true },
       { label: "check threw: boom", ok: false },
@@ -135,7 +139,7 @@ describe("runBatch", () => {
       if (++n === 2) throw new Error("model unreachable");
       return { steps: [textStep("one")], text: "one" };
     }, cli);
-    const [result] = await runBatch(suite, suite.tasks, {}, deps);
+    const [result] = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(result).toMatchObject({
       hard: 0,
       soft: 0,
@@ -154,14 +158,14 @@ describe("runBatch", () => {
     const { deps, seen } = fakeDeps(async () => ({ steps: [textStep("done")], text: "done" }), cli);
     const open = deps.open;
     let first = true;
-    deps.open = async (plugin, vault) => {
+    deps.open = async (plugin, vault, model) => {
       if (first) {
         first = false;
         throw new Error("the jira plugin didn't load: JIRA_SITE_URL is not set");
       }
-      return open(plugin, vault);
+      return open(plugin, vault, model);
     };
-    const results = await runBatch(suite, suite.tasks, {}, deps);
+    const results = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(results.map((r) => [r.id, r.hard, r.error])).toEqual([
       ["a", 0, "the jira plugin didn't load: JIRA_SITE_URL is not set"],
       ["b", 1, undefined],
@@ -176,7 +180,7 @@ describe("runBatch", () => {
       sent.push(text);
       return { steps: [textStep(`answer ${sent.length}`)], text: "" };
     }, cli);
-    await runBatch(suite, suite.tasks, {}, deps);
+    await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(sent).toEqual(["first", "follow-up to: answer 1"]);
   });
 
@@ -184,7 +188,7 @@ describe("runBatch", () => {
     const { suite, cli } = suiteWith([task({ turns: ["a", "b"], check: (_r, e) => e.answer("x") })]);
     let n = 0;
     const { deps } = fakeDeps(async () => (++n === 1 ? { steps: [textStep("from steps")], text: "from steps + list" } : { steps: [], text: "only reply" }), cli);
-    const [result] = await runBatch(suite, suite.tasks, {}, deps);
+    const [result] = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(result?.turns.map((t) => t.answer)).toEqual(["from steps", "only reply"]);
   });
 
@@ -202,7 +206,7 @@ describe("runBatch", () => {
       await run("jira", ["sprint", "list"]);
       return { steps: [textStep("done")], text: "done" };
     }, cli);
-    const results = await runBatch(suite, suite.tasks, {}, deps);
+    const results = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(outputs).toEqual([ok("task fixture"), ok("user"), ok("plugin fixture"), ok("user")]);
     expect(results.map((r) => r.unmatched)).toEqual([[["sprint", "list"]], [["sprint", "list"]]]);
   });
@@ -222,14 +226,14 @@ describe("runBatch", () => {
       outputs.push(await run("jira", ["whoami"]), await run("jira", ["shared"]));
       return { steps: [textStep("done")], text: "done" };
     }, cli);
-    await runBatch(suite, suite.tasks, {}, deps);
+    await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(outputs).toEqual([ok(1), ok("shared"), ok(2), ok("shared")]);
   });
 
   test("each task gets its own vault, its own plugin and the candidate skill", async () => {
     const { suite, cli } = suiteWith([task({ id: "a" }), task({ id: "b" })]);
     const { deps, seen } = fakeDeps(async () => ({ steps: [textStep("done")], text: "done" }), cli);
-    await runBatch(suite, suite.tasks, { jira: { candidate: "candidate body" } }, deps);
+    await runBatch(suite, suite.tasks, { jira: { candidate: "candidate body" } }, MODEL, deps);
     expect(seen.vaults).toEqual(["/tmp/vault-1", "/tmp/vault-2"]);
     expect(seen.removed).toEqual(["/tmp/vault-1", "/tmp/vault-2"]);
     expect(seen.plugins[0]).not.toBe(seen.plugins[1]);
@@ -241,7 +245,7 @@ describe("runBatch", () => {
     const { suite, cli } = suiteWith([task({ id: "a" }), task({ id: "b" })]);
     const { deps } = fakeDeps(async () => ({ steps: [textStep("done")], text: "done" }), cli);
     const seen: string[][] = [];
-    await runBatch(suite, suite.tasks, {}, deps, async (so_far) => void seen.push(so_far.map((r) => r.id)));
+    await runBatch(suite, suite.tasks, {}, MODEL, deps, async (so_far) => void seen.push(so_far.map((r) => r.id)));
     expect(seen).toEqual([["a"], ["a", "b"]]);
   });
 
@@ -256,7 +260,7 @@ describe("runBatch", () => {
       seeded.push([vault, files]);
       openedBeforeSeeding.push(seen.vaults.includes(vault));
     };
-    await runBatch(suite, suite.tasks, {}, deps);
+    await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(seeded).toEqual([["/tmp/vault-1", { "curated/projects.md": "The shop is WEB." }]]);
     expect(openedBeforeSeeding).toEqual([false]);
     expect(seen.vaults).toEqual(["/tmp/vault-1", "/tmp/vault-2"]);
@@ -272,7 +276,7 @@ describe("runBatch", () => {
     });
     const { suite, cli } = suiteWith([broken, task({ id: "b" })]);
     const { deps, seen } = fakeDeps(async () => ({ steps: [textStep("done")], text: "done" }), cli);
-    const results = await runBatch(suite, suite.tasks, {}, deps);
+    const results = await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(results.map((r) => [r.id, r.hard, r.error])).toEqual([
       ["a", 0, "no world for this task"],
       ["b", 1, undefined],
@@ -284,7 +288,7 @@ describe("runBatch", () => {
   test("without a candidate the plugin keeps its own skill", async () => {
     const { suite, cli } = suiteWith([task()]);
     const { deps, seen } = fakeDeps(async () => ({ steps: [textStep("done")], text: "done" }), cli);
-    await runBatch(suite, suite.tasks, {}, deps);
+    await runBatch(suite, suite.tasks, {}, MODEL, deps);
     expect(seen.plugins[0]?.[0]?.skills?.[0]?.body).toBe("own body");
   });
 
@@ -292,7 +296,7 @@ describe("runBatch", () => {
     const { suite, cli } = suiteWith([task()]);
 
     const { deps, seen } = fakeDeps(async () => ({ steps: [], text: "" }), cli);
-    await expect(runBatch(suite, suite.tasks, { bitbucket: { candidate: "x" } }, deps)).rejects.toThrow('no plugin of the suite has a "bitbucket" skill');
+    await expect(runBatch(suite, suite.tasks, { bitbucket: { candidate: "x" } }, MODEL, deps)).rejects.toThrow('no plugin of the suite has a "bitbucket" skill');
     expect(seen.vaults).toEqual([]);
   });
 });
@@ -368,7 +372,7 @@ describe("runBatch, the suite's plugins", () => {
       tasks: [task()],
     };
     const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
-    await runBatch(suite, suite.tasks, { confluence: "on", jira: { candidate: "candidate" } }, deps);
+    await runBatch(suite, suite.tasks, { confluence: "on", jira: { candidate: "candidate" } }, MODEL, deps);
     expect(seen.plugins[0]!.map((p) => p.name)).toEqual(["confluence", "jira"]);
     expect(seen.plugins[0]!.map((p) => p.skills?.[0]?.body)).toEqual(["own c", "candidate"]);
   });
@@ -380,21 +384,28 @@ describe("runBatch, the suite's plugins", () => {
       tasks: [task()],
     };
     const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
-    await runBatch(suite, suite.tasks, { confluence: "on", jira: "off" }, deps);
+    await runBatch(suite, suite.tasks, { confluence: "on", jira: "off" }, MODEL, deps);
     expect(seen.plugins[0]!.map((p) => [p.name, (p.skills ?? []).map((s) => s.name)])).toEqual([["confluence", ["confluence"]], ["jira", []]]);
+  });
+
+  test("every conversation is opened on the model the batch runs", async () => {
+    const suite: Suite = { plugins: () => [bare("jira")], fixtures: [], tasks: [task({ id: "a" }), task({ id: "b" })] };
+    const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
+    await runBatch(suite, suite.tasks, {}, MODEL, deps);
+    expect(seen.models).toEqual([MODEL, MODEL]);
   });
 
   test("a suite building no plugin is refused before any task", async () => {
     const suite: Suite = { plugins: () => [], fixtures: [], tasks: [task()] };
     const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
-    await expect(runBatch(suite, suite.tasks, {}, deps)).rejects.toThrow("the suite builds no plugin");
+    await expect(runBatch(suite, suite.tasks, {}, MODEL, deps)).rejects.toThrow("the suite builds no plugin");
     expect(seen.plugins).toEqual([]);
   });
 
   test("a suite building two plugins with the same name is refused before any task", async () => {
     const suite: Suite = { plugins: () => [bare("jira"), bare("jira")], fixtures: [], tasks: [task()] };
     const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
-    await expect(runBatch(suite, suite.tasks, {}, deps)).rejects.toThrow('the suite builds two plugins named "jira"');
+    await expect(runBatch(suite, suite.tasks, {}, MODEL, deps)).rejects.toThrow('the suite builds two plugins named "jira"');
     expect(seen.plugins).toEqual([]);
   });
 });

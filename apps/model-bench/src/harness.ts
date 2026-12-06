@@ -11,6 +11,7 @@ import { createExpect, turnFromDump, type Check, type Run, type Turn } from "@me
 import type { Plugin } from "@mercury-fw/plugin-types";
 import type { Fixture, Fixtures, RunCli, Split, Suite, Task } from "./contract.ts";
 import { createFakeCli } from "./fixtures.ts";
+import type { ModelEntry } from "./models.ts";
 import { withSkillIn, type SkillState } from "./skill-override.ts";
 
 /** A conversation with Mercury: each turn's `/dump` steps and its final reply. */
@@ -20,8 +21,8 @@ export type Conversation = {
 };
 
 export type HarnessDeps = {
-  /** Opens a conversation with Mercury running only `plugins`, on the vault at `vaultPath`. */
-  open: (plugins: Plugin[], vaultPath: string) => Promise<Conversation>;
+  /** Opens a conversation with Mercury running only `plugins` on `model`, on the vault at `vaultPath`. */
+  open: (plugins: Plugin[], vaultPath: string, model: ModelEntry) => Promise<Conversation>;
   makeVault: () => Promise<string>;
   /** Writes `files` (vault-relative path to content) into the vault at `vaultPath`. */
   seedVault: (vaultPath: string, files: Record<string, string>) => Promise<void>;
@@ -107,7 +108,7 @@ export function buildPlugins(suite: Suite, runCliFn: RunCli, states: SkillStates
 }
 
 /** Runs `task` with the plugins `suite` builds, their skills in `states`. */
-async function runTask(suite: Suite, task: Task, states: SkillStates, deps: HarnessDeps): Promise<TaskResult> {
+async function runTask(suite: Suite, task: Task, states: SkillStates, model: ModelEntry, deps: HarnessDeps): Promise<TaskResult> {
   const started = deps.now();
   // The fixture factories are the task's own code: one that throws fails its task, below, not the batch.
   let fixtures: Fixture[] = [];
@@ -126,7 +127,7 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, deps: Harn
   try {
     if (fixturesError !== undefined) throw fixturesError;
     if (task.vault !== undefined) await deps.seedVault(vault, task.vault);
-    const conversation = await deps.open(plugins, vault);
+    const conversation = await deps.open(plugins, vault, model);
     try {
       for (const text of task.turns) {
         const sent = typeof text === "string" ? text : text(turns.at(-1)!);
@@ -169,7 +170,7 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, deps: Harn
   };
 }
 
-/** Runs `tasks` one after the other with the suite's plugins' skills in
+/** Runs `tasks` one after the other on `model`, with the suite's plugins' skills in
  * `states`, handing the results so far to `onResult` after each. A task that
  * fails is scored 0, never stops the batch; plugins that can't be built as
  * asked (none, two with one name, a state for a skill none has) stop it
@@ -178,13 +179,14 @@ export async function runBatch(
   suite: Suite,
   tasks: Task[],
   states: SkillStates,
+  model: ModelEntry,
   deps: HarnessDeps,
   onResult: (soFar: TaskResult[]) => Promise<void> = async () => {},
 ): Promise<TaskResult[]> {
   buildPlugins(suite, createFakeCli([]).run, states);
   const results: TaskResult[] = [];
   for (const task of tasks) {
-    results.push(await runTask(suite, task, states, deps));
+    results.push(await runTask(suite, task, states, model, deps));
     await onResult([...results]);
   }
   return results;

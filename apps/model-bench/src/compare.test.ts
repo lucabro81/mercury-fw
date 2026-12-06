@@ -4,7 +4,7 @@ import type { RunConditions } from "./conditions.ts";
 import type { Split } from "./contract.ts";
 import type { RunFile, RunResult } from "./main.ts";
 
-const CONDITIONS: RunConditions = { commit: "c1", clean: true, model: "m", host: "h", settings: { think: true }, skills: { jira: "s1" }, data: "d1" };
+const CONDITIONS: RunConditions = { commit: "c1", clean: true, modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s1" }, data: "d1" };
 
 /** A result of task `id` in `repeat`, passed or not. */
 const result = (id: string, repeat: number, passed: boolean, over: Partial<RunResult> = {}): RunResult => ({

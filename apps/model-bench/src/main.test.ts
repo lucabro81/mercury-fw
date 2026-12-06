@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
 import type { RunConditions, SkillsRan } from "./conditions.ts";
+import type { ModelEntry, RunModel } from "./models.ts";
 import type { Suite, Task } from "./contract.ts";
 import type { HarnessDeps } from "./harness.ts";
 import { compareCommand, runCommand, seedVaultFiles, type CommandDeps, type RunFile } from "./main.ts";
@@ -28,12 +29,16 @@ const suite: Suite = {
   tasks: [task("a", "done"), task("b", "something else")],
 };
 
-const CONDITIONS: RunConditions = { commit: "abc123", clean: true, model: "m", host: "h", settings: { think: true }, skills: { jira: "s" }, data: "d" };
+const CONDITIONS: RunConditions = { commit: "abc123", clean: true, modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s" }, data: "d" };
 
-/** Deps answering every turn "done", calling `onOpen` first; the skills the conditions were taken for land in `bodies`. */
-function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps: CommandDeps; printed: string[]; bodies: Array<[SkillsRan, string]> } {
+const ENTRY: ModelEntry = { key: "q", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } };
+const SHOWN = { quantization: "Q4_K_M", capabilities: ["tools"] };
+
+/** Deps answering every turn "done", calling `onOpen` first; the skills the conditions were taken for land in `bodies`, the models in `models`. */
+function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps: CommandDeps; printed: string[]; bodies: Array<[SkillsRan, string]>; models: RunModel[] } {
   const printed: string[] = [];
   const bodies: Array<[SkillsRan, string]> = [];
+  const models: RunModel[] = [];
   const harness: HarnessDeps = {
     open: async () => {
       onOpen();
@@ -45,11 +50,14 @@ function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps:
     seedVault: async () => {},
     now: () => 0,
   };
-  const conditions = async (skills: SkillsRan, name: string) => {
+  const conditions = async (skills: SkillsRan, name: string, model: RunModel) => {
     bodies.push([skills, name]);
+    models.push(model);
     return CONDITIONS;
   };
-  return { deps: { loadSuite: async () => suite, harness, conditions, print: (l) => void printed.push(l) }, printed, bodies };
+  const loadModels = async () => ({ q: ENTRY, other: { ...ENTRY, key: "other" } });
+  const showModel = async () => SHOWN;
+  return { deps: { loadSuite: async () => suite, loadModels, showModel, harness, conditions, print: (l) => void printed.push(l) }, printed, bodies, models };
 }
 
 type Written = { conditions: RunConditions | null; results: Array<{ id: string; hard: number; repeat: number }> };
@@ -67,18 +75,18 @@ describe("seedVaultFiles", () => {
 describe("runCommand", () => {
   test("prints the report and exits 0 when every task ran, failing checks included", async () => {
     const { deps: d, printed } = deps();
-    expect(await runCommand({ suite: "jira" }, d)).toBe(0);
+    expect(await runCommand({ suite: "jira", models: ["q"] }, d)).toBe(0);
     expect(printed.at(-1)).toBe("hard 1/2 tasks, soft 0.50");
   });
 
   test("exits 1 when a task couldn't run", async () => {
     const { deps: d } = deps(() => {}, { failOpen: true });
-    expect(await runCommand({ suite: "jira", ids: ["a"] }, d)).toBe(1);
+    expect(await runCommand({ suite: "jira", models: ["q"], ids: ["a"] }, d)).toBe(1);
   });
 
   test("writes the results to the JSON file", async () => {
     const path = join(dir, "results.json");
-    await runCommand({ suite: "jira", json: path }, deps().deps);
+    await runCommand({ suite: "jira", models: ["q"], json: path }, deps().deps);
     expect(readJson(path).map((r) => [r.id, r.hard])).toEqual([
       ["a", 1],
       ["b", 0],
@@ -89,14 +97,14 @@ describe("runCommand", () => {
     const path = join(dir, "results.json");
     writeFileSync(path, JSON.stringify({ conditions: null, results: [{ id: "stale", hard: 1 }] }));
     const seen: string[][] = [];
-    await runCommand({ suite: "jira", json: path }, deps(() => void seen.push(readJson(path).map((r) => r.id))).deps);
+    await runCommand({ suite: "jira", models: ["q"], json: path }, deps(() => void seen.push(readJson(path).map((r) => r.id))).deps);
     expect(seen).toEqual([[], ["a"]]);
   });
 
   // The README's results/ is ignored by git, so on a fresh clone it isn't there.
   test("the JSON file's folder is made when it's missing", async () => {
     const path = join(dir, "results", "nested", "baseline.json");
-    await runCommand({ suite: "jira", json: path }, deps().deps);
+    await runCommand({ suite: "jira", models: ["q"], json: path }, deps().deps);
     expect(readJson(path).map((r) => r.id)).toEqual(["a", "b"]);
   });
 
@@ -104,7 +112,7 @@ describe("runCommand", () => {
     let opened = false;
     const path = join(dir, "is-a-folder");
     mkdirSync(path);
-    await expect(runCommand({ suite: "jira", json: path }, deps(() => void (opened = true)).deps)).rejects.toThrow();
+    await expect(runCommand({ suite: "jira", models: ["q"], json: path }, deps(() => void (opened = true)).deps)).rejects.toThrow();
     expect(opened).toBe(false);
   });
 
@@ -115,7 +123,7 @@ describe("runCommand", () => {
     d.loadSuite = async () => {
       throw new Error('no suite "jira"');
     };
-    await expect(runCommand({ suite: "jira", json: path }, d)).rejects.toThrow('no suite "jira"');
+    await expect(runCommand({ suite: "jira", models: ["q"], json: path }, d)).rejects.toThrow('no suite "jira"');
     expect(existsSync(path) ? readJson(path) : []).toEqual([]);
   });
 
@@ -125,24 +133,24 @@ describe("runCommand", () => {
     let body: string | undefined;
     const { deps: d } = deps();
     const open = d.harness.open;
-    d.harness.open = async (plugins, vault) => {
+    d.harness.open = async (plugins, vault, model) => {
       body = plugins[0]?.skills?.[0]?.body;
-      return open(plugins, vault);
+      return open(plugins, vault, model);
     };
-    await runCommand({ suite: "jira", skill, ids: ["a"] }, d);
+    await runCommand({ suite: "jira", models: ["q"], skill, ids: ["a"] }, d);
     expect(body).toBe("candidate body");
   });
 
   test("the JSON file holds the run's conditions, taken for the skill body that runs", async () => {
     const path = join(dir, "results.json");
     const own = deps();
-    await runCommand({ suite: "jira", json: path }, own.deps);
+    await runCommand({ suite: "jira", models: ["q"], json: path }, own.deps);
     expect(readFile(path).conditions).toEqual(CONDITIONS);
     expect(own.bodies).toEqual([[{ jira: { body: "b" } }, "jira"]]);
     const skill = join(dir, "candidate.md");
     writeFileSync(skill, "---\nname: jira\ndescription: d\n---\ncandidate body");
     const candidate = deps();
-    await runCommand({ suite: "jira", skill, json: path }, candidate.deps);
+    await runCommand({ suite: "jira", models: ["q"], skill, json: path }, candidate.deps);
     expect(candidate.bodies).toEqual([[{ jira: { body: "candidate body" } }, "jira"]]);
   });
 
@@ -150,11 +158,11 @@ describe("runCommand", () => {
     let skills: string[] | undefined;
     const d = deps();
     const open = d.deps.harness.open;
-    d.deps.harness.open = async (plugins, vault) => {
+    d.deps.harness.open = async (plugins, vault, model) => {
       skills = plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
-      return open(plugins, vault);
+      return open(plugins, vault, model);
     };
-    await runCommand({ suite: "jira", setups: ["jira=off"], ids: ["a"] }, d.deps);
+    await runCommand({ suite: "jira", models: ["q"], setups: ["jira=off"], ids: ["a"] }, d.deps);
     expect(skills).toEqual([]);
     expect(d.bodies).toEqual([[{ jira: "off" }, "jira"]]);
   });
@@ -163,40 +171,67 @@ describe("runCommand", () => {
     const skill = join(dir, "candidate.md");
     writeFileSync(skill, "candidate body");
     const d = deps();
-    await runCommand({ suite: "jira", setups: [`jira=${skill}`], ids: ["a"] }, d.deps);
+    await runCommand({ suite: "jira", models: ["q"], setups: [`jira=${skill}`], ids: ["a"] }, d.deps);
     expect(d.bodies).toEqual([[{ jira: { body: "candidate body" } }, "jira"]]);
   });
 
   test("a setup naming a skill the suite doesn't have stops the run before any task", async () => {
     let opened = false;
-    await expect(runCommand({ suite: "jira", setups: ["bitbucket=off"] }, deps(() => void (opened = true)).deps)).rejects.toThrow('the setup names "bitbucket"');
+    await expect(runCommand({ suite: "jira", models: ["q"], setups: ["bitbucket=off"] }, deps(() => void (opened = true)).deps)).rejects.toThrow('the setup names "bitbucket"');
     expect(opened).toBe(false);
   });
 
+  test("the conversations run on the model named, the conditions get it with what Ollama says of it", async () => {
+    const opened: ModelEntry[] = [];
+    const d = deps();
+    const open = d.deps.harness.open;
+    d.deps.harness.open = async (plugins, vault, model) => {
+      opened.push(model);
+      return open(plugins, vault, model);
+    };
+    await runCommand({ suite: "jira", models: ["q"], ids: ["a"] }, d.deps);
+    expect(opened).toEqual([ENTRY]);
+    expect(d.models).toEqual([{ ...ENTRY, ...SHOWN }]);
+  });
+
+  test("a model Ollama can't describe stops the run before any task", async () => {
+    let opened = false;
+    const d = deps(() => void (opened = true));
+    d.deps.showModel = async () => {
+      throw new Error("q: http://ollama.example:11434 didn't answer: connection refused");
+    };
+    await expect(runCommand({ suite: "jira", models: ["q"] }, d.deps)).rejects.toThrow("didn't answer");
+    expect(opened).toBe(false);
+  });
+
+  test("more than one model is refused: a run is one combination", async () => {
+    await expect(runCommand({ suite: "jira", models: ["q", "other"] }, deps().deps)).rejects.toThrow("one model at a time");
+  });
+
   test("more than one setup is refused: a run is one combination", async () => {
-    await expect(runCommand({ suite: "jira", setups: ["jira=on", "jira=off"] }, deps().deps)).rejects.toThrow("one --setup at a time");
+    await expect(runCommand({ suite: "jira", models: ["q"], setups: ["jira=on", "jira=off"] }, deps().deps)).rejects.toThrow("one --setup at a time");
   });
 
   test("--setup and --skill together are refused", async () => {
-    await expect(runCommand({ suite: "jira", setups: ["jira=off"], skill: "x.md" }, deps().deps)).rejects.toThrow("--skill and --setup don't go together");
+    await expect(runCommand({ suite: "jira", models: ["q"], setups: ["jira=off"], skill: "x.md" }, deps().deps)).rejects.toThrow("--skill and --setup don't go together");
   });
 
   test("the conditions are taken before any task runs", async () => {
     const order: string[] = [];
     const { deps: d } = deps(() => void order.push("task"));
     const conditions = d.conditions;
-    d.conditions = async (skills, name) => {
+    d.conditions = async (skills, name, model) => {
       order.push("conditions");
-      return conditions(skills, name);
+      return conditions(skills, name, model);
     };
-    await runCommand({ suite: "jira", ids: ["a"] }, d);
+    await runCommand({ suite: "jira", models: ["q"], ids: ["a"] }, d);
     expect(order).toEqual(["conditions", "task"]);
   });
 
   test("--repeat runs every task that many times, each result with its repeat, the file filled as they end", async () => {
     const path = join(dir, "results.json");
     const seen: number[] = [];
-    await runCommand({ suite: "jira", json: path, repeat: 3 }, deps(() => void seen.push(readJson(path).length)).deps);
+    await runCommand({ suite: "jira", models: ["q"], json: path, repeat: 3 }, deps(() => void seen.push(readJson(path).length)).deps);
     expect(readJson(path).map((r) => [r.id, r.repeat, r.hard])).toEqual([
       ["a", 1, 1],
       ["b", 1, 0],
@@ -210,7 +245,7 @@ describe("runCommand", () => {
 
   test("without --repeat every result is repeat 1", async () => {
     const path = join(dir, "results.json");
-    await runCommand({ suite: "jira", json: path }, deps().deps);
+    await runCommand({ suite: "jira", models: ["q"], json: path }, deps().deps);
     expect(readJson(path).map((r) => r.repeat)).toEqual([1, 1]);
   });
 });
@@ -218,7 +253,7 @@ describe("runCommand", () => {
 describe("runCommand --skillopt-out", () => {
   test("writes what SkillOpt reads of the run into the folder: a conversation per task, and the results", async () => {
     const out = join(dir, "rollout");
-    await runCommand({ suite: "jira", skilloptOut: out }, deps().deps);
+    await runCommand({ suite: "jira", models: ["q"], skilloptOut: out }, deps().deps);
     const results = JSON.parse(readFileSync(join(out, "results.json"), "utf8")) as Array<{ id: string; hard: number }>;
     expect(results.map((r) => [r.id, r.hard])).toEqual([
       ["a", 1],

@@ -13,17 +13,19 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Skill } from "@mercury-fw/plugin-types";
 import type { Suite } from "./contract.ts";
+import { loadModels, pickModels, type ModelEntry } from "./models.ts";
 import { buildPlugins, selectTasks } from "./harness.ts";
 import { soleSkill } from "./skill-override.ts";
 import { readPin, skilloptArgv } from "./skillopt.ts";
 import { skillOptItems } from "./skillopt-out.ts";
 
 /** What `train` was asked for. */
-export type TrainOptions = { suite: string; config?: string; out?: string };
+export type TrainOptions = { suite: string; model: string; config?: string; out?: string };
 
 export type TrainDeps = {
   loadSuite: (name: string) => Promise<Suite>;
-  env: Record<string, string | undefined>;
+  /** The entries of models.yaml, by key. */
+  loadModels: () => Promise<Record<string, ModelEntry>>;
   /** Runs `argv` (uv running SkillOpt) with `secrets` added to its environment, and returns its exit code. */
   runSkillOpt: (argv: string[], secrets: Record<string, string>) => Promise<number>;
   print: (line: string) => void;
@@ -101,7 +103,7 @@ const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace("T
 /** The real dependencies; `home` is the user's real home folder. */
 export const realTrainDeps = (loadSuite: TrainDeps["loadSuite"], home: string | undefined): TrainDeps => ({
   loadSuite,
-  env: process.env,
+  loadModels: () => loadModels(),
   // The real home, not the run's throwaway one: uv keeps its cache and its Pythons there.
   runSkillOpt: (argv, secrets) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...(home === undefined ? {} : { HOME: home }), ...secrets } }).exited,
   print: console.log,
@@ -115,6 +117,7 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
   // Everything that can fail on the input comes before the first write: a run that stops there leaves
   // no folder behind, which the next try with the same --out would refuse as not empty.
   const suite = await deps.loadSuite(opts.suite);
+  const model = pickModels(await deps.loadModels(), [opts.model])[0]!;
   const tasks = selectTasks(suite.tasks, {});
   const plugins = buildPlugins(suite, async () => ({ ok: false, exitCode: 1, error: "no CLI" }), {});
   const skillName = soleSkill(plugins);
@@ -130,10 +133,11 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
     out_root: skilloptOut,
     mercury_command: [process.execPath, join(import.meta.dir, "bin.ts")],
     mercury_plugin: opts.suite,
+    mercury_model: opts.model,
   };
   const defaults = Bun.YAML.parse(await Bun.file(DEFAULTS_PATH).text()) as Config;
   const user = opts.config === undefined ? {} : ((Bun.YAML.parse(await Bun.file(opts.config).text()) ?? {}) as Config);
-  const { config: written, secrets } = splitKeys(trainConfig(defaults, user, env, deps.env));
+  const { config: written, secrets } = splitKeys(trainConfig(defaults, user, env, { OLLAMA_HOST: model.host, OLLAMA_MODEL: model.model }));
 
   await mkdir(out, { recursive: true });
   await writeFile(skillInit, `${skill.body}\n`);

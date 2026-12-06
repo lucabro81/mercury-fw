@@ -11,6 +11,8 @@ import type { UpdateOptions } from "./update-skillopt.ts";
 /** What `run` was asked for. */
 export type RunOptions = {
   suite: string;
+  /** The models.yaml keys of the models to run. */
+  models: string[];
   /** A candidate skill's file: its body, or a whole `SKILL.md`. */
   skill?: string;
   /** The `--setup` values: which skills are on, off or a candidate. */
@@ -57,6 +59,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .description("Runs a suite's tasks, with a candidate skill or the plugins' own, once or --repeat times, and prints every check and every command no fixture answered.")
     .argument("<suite>", "the suite, by the name of its folder in suites/ (jira for suites/jira)")
     .option("--skill <file>", "a candidate for the suite's one skill: its body, or a whole SKILL.md with the skill's own name and description")
+    .requiredOption("--models <keys>", "the models to run, by their key in models.yaml, comma-separated", (value: string) => value.split(",").map((k) => k.trim()))
     .option("--setup <skills>", "a setup: skill=on|off|<candidate file>, comma-separated; the skills not named are on (repeatable)", (value: string, previous: string[] = []) => [...previous, value])
     .addOption(new Option("--split <split>", "only the tasks of this split").choices(["train", "val", "test"]))
     .option("--task <ids...>", "only these tasks, in this order")
@@ -64,9 +67,10 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .option("--repeat <n>", "run every task n times", positiveInteger)
     .addOption(new Option("--skillopt-out <dir>", "also write what SkillOpt reads of the run into this folder (used by train; not with --repeat)").conflicts("repeat"))
     .addHelpText("after", "\nExamples:\n  model-bench run jira\n  model-bench run jira --skill out/SKILL.md --split test --repeat 3 --json results/candidate.json")
-    .action(async (suite: string, opts: { skill?: string; setup?: string[]; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
+    .action(async (suite: string, opts: { models: string[]; skill?: string; setup?: string[]; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({
         suite,
+        models: opts.models,
         ...(opts.skill === undefined ? {} : { skill: opts.skill }),
         ...(opts.setup === undefined ? {} : { setups: opts.setup }),
         ...(opts.split === undefined ? {} : { split: opts.split }),
@@ -92,15 +96,17 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
   program
     .command("train")
     .description(
-      "Trains the skill of a suite's plugins with SkillOpt (run with uv, pinned in skillopt.json): its rollouts are this bench's runs, its optimizer the model in OLLAMA_HOST/OLLAMA_MODEL unless --config sets another. Writes the trained SKILL.md into the output folder, never into the plugin.",
+      "Trains the skill of a suite's plugins with SkillOpt (run with uv, pinned in skillopt.json): its rollouts are this bench's runs on --model, which is also its optimizer unless --config sets another. Writes the trained SKILL.md into the output folder, never into the plugin.",
     )
     .argument("<suite>", "the suite, by the name of its folder in suites/")
+    .requiredOption("--model <key>", "the model the skill runs on, by its key in models.yaml: the rollouts' and, unless --config says otherwise, the optimizer")
     .option("--config <file>", "SkillOpt settings over skillopt-defaults.yaml (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
     .option("--out <dir>", "a new or empty output folder (default: results/train-<suite>-<time>)")
     .addHelpText("after", "\nExamples:\n  model-bench train jira\n  model-bench train jira --config my-training.yaml --out results/jira-try-1")
-    .action(async (suite: string, opts: { config?: string; out?: string }) => {
+    .action(async (suite: string, opts: { model: string; config?: string; out?: string }) => {
       result.code = await handlers.train({
         suite,
+        model: opts.model,
         ...(opts.config === undefined ? {} : { config: opts.config }),
         ...(opts.out === undefined ? {} : { out: opts.out }),
       });

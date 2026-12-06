@@ -14,22 +14,27 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** Deps with a clean tree at `abc123` and the model in the env. */
+const MODEL = { key: "qwen3.8", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true }, quantization: "Q4_K_M", capabilities: ["completion", "tools"] };
+
+/** Deps with a clean tree at `abc123` and the model above. */
 const deps = (over: Partial<ConditionsDeps> = {}): ConditionsDeps => ({
   git: async (args) => (args[0] === "rev-parse" ? "abc123\n" : ""),
-  env: { OLLAMA_MODEL: "qwen3.8:27b", OLLAMA_HOST: "http://192.168.90.217:11434" },
+  model: MODEL,
   ...over,
 });
 
 describe("collectConditions", () => {
-  test("the commit, a clean tree, the model and host, each skill's state and the data's hash", async () => {
+  test("the commit, a clean tree, the model as its entry and Ollama describe it, each skill's state and the data's hash", async () => {
     const conditions = await collectConditions({ jira: { body: "the skill body" }, confluence: "off" }, dir, deps());
     expect(conditions).toEqual({
       commit: "abc123",
       clean: true,
+      modelKey: "qwen3.8",
       model: "qwen3.8:27b",
-      host: "http://192.168.90.217:11434",
+      host: "http://ollama.example:11434",
       settings: { think: true },
+      quantization: "Q4_K_M",
+      capabilities: ["completion", "tools"],
       skills: { jira: expect.stringMatching(/^[0-9a-f]{64}$/), confluence: "off" },
       data: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
@@ -72,24 +77,26 @@ describe("collectConditions", () => {
   });
 
   // #355: the model's settings move a score as much as the skill does, so a run records them.
-  test("the main model's settings, as the instance gets them from the env", async () => {
-    const env = { OLLAMA_THINK: "false", OLLAMA_TEMPERATURE: "0.2", OLLAMA_TOP_P: "", OLLAMA_TOP_K: "20" };
-    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ env }));
+  test("the model's settings, as its entry gives them", async () => {
+    const model = { ...MODEL, settings: { think: false, temperature: 0.2, topK: 20 } };
+    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ model }));
     expect(conditions.settings).toEqual({ think: false, temperature: 0.2, topK: 20 });
-    expect(Object.keys(conditions.settings ?? {})).toEqual(["think", "temperature", "topK"]);
-  });
-
-  test("an unset model or host is recorded as empty, not guessed", async () => {
-    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ env: {} }));
-    expect([conditions.model, conditions.host]).toEqual(["", ""]);
   });
 });
 
 describe("conditionsDiffer", () => {
-  const base: RunConditions = { commit: "c1", clean: true, model: "m", host: "h", settings: { think: true }, skills: { jira: "s1" }, data: "d1" };
+  const base: RunConditions = { commit: "c1", clean: true, modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "Q4_K_M", capabilities: [], skills: { jira: "s1" }, data: "d1" };
 
   test("two runs that differ only in the skill compare", () => {
     expect(conditionsDiffer(base, { ...base, skills: { jira: "off" } })).toEqual([]);
+  });
+
+  test("the model's key is a name only: two keys for the same model and settings compare", () => {
+    expect(conditionsDiffer(base, { ...base, modelKey: "other" })).toEqual([]);
+  });
+
+  test("another quantization of the same model is a difference", () => {
+    expect(conditionsDiffer(base, { ...base, quantization: "Q8_0" })).toEqual(["quantization"]);
   });
 
   test("every other difference is named", () => {

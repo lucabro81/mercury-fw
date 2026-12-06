@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { compareRuns, formatComparison } from "./compare.ts";
 import { collectConditions, type RunConditions, type SkillsRan } from "./conditions.ts";
+import { loadModels, pickModels, showModel, type ModelEntry, type ModelShown, type RunModel } from "./models.ts";
 import type { Suite } from "./contract.ts";
 import { buildPlugins, runBatch, selectTasks, type HarnessDeps, type SkillStates, type TaskResult } from "./harness.ts";
 import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
@@ -20,9 +21,13 @@ import { writeSkillOptRollout } from "./skillopt-out.ts";
 
 export type CommandDeps = {
   loadSuite: (name: string) => Promise<Suite>;
+  /** The entries of models.yaml, by key. */
+  loadModels: () => Promise<Record<string, ModelEntry>>;
+  /** What a model's Ollama says of it; throws when it can't. */
+  showModel: (entry: ModelEntry) => Promise<ModelShown>;
   harness: HarnessDeps;
-  /** The conditions of a run with `skills` on the suite `name`. */
-  conditions: (skills: SkillsRan, name: string) => Promise<RunConditions>;
+  /** The conditions of a run with `skills` on the suite `name`, on `model`. */
+  conditions: (skills: SkillsRan, name: string, model: RunModel) => Promise<RunConditions>;
   print: (line: string) => void;
 };
 
@@ -51,6 +56,8 @@ export async function seedVaultFiles(vault: string, files: Record<string, string
 /** The real dependencies. */
 const realDeps: CommandDeps = {
   loadSuite: (name) => loadSuite(name),
+  loadModels: () => loadModels(),
+  showModel: (entry) => showModel(entry),
   harness: {
     open: openMercuryConversation,
     makeVault: () => mkdtemp(join(tmpdir(), "model-bench-vault-")),
@@ -58,7 +65,7 @@ const realDeps: CommandDeps = {
     removeVault: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
-  conditions: (skills, name) => collectConditions(skills, dirname(suitePath(name)), { git, env: process.env }),
+  conditions: (skills, name, model) => collectConditions(skills, dirname(suitePath(name)), { git, model }),
   print: console.log,
 };
 
@@ -114,11 +121,14 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
     ...(opts.ids === undefined ? {} : { ids: opts.ids }),
   });
   const states = await statesFor(suite, opts);
-  const conditions = await deps.conditions(skillsRan(suite, states), opts.suite);
+  const models = pickModels(await deps.loadModels(), opts.models);
+  if (models.length > 1) throw new Error("one model at a time: a run is one combination");
+  const model = models[0]!;
+  const conditions = await deps.conditions(skillsRan(suite, states), opts.suite, { ...model, ...(await deps.showModel(model)) });
   const done: RunResult[] = [];
   for (let repeat = 1; repeat <= (opts.repeat ?? 1); repeat++) {
     const progress = json === undefined ? undefined : (soFar: TaskResult[]) => writeRun(json, { conditions, results: [...done, ...soFar.map((r) => ({ ...r, repeat }))] });
-    const results = await runBatch(suite, tasks, states, deps.harness, progress);
+    const results = await runBatch(suite, tasks, states, model, deps.harness, progress);
     done.push(...results.map((r) => ({ ...r, repeat })));
   }
   if (json !== undefined) await writeRun(json, { conditions, results: done });

@@ -3,27 +3,29 @@
  * suite's plugins, on the vault it's given, each turn sent as the
  * operator on the terminal's channel (no person to identify, no session
  * captured to memory), its steps collected as `/dump` writes them. The model
- * (`OLLAMA_MODEL`), its settings (read as an app's config reads them) and
- * everything else come from the environment, as for any app.
+ * and its settings are the run's entry from models.yaml; everything else
+ * comes from the environment, as for any app.
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { composeMercury, defineMercuryConfig, ollamaModel, OPERATOR_PRINCIPAL } from "@mercury-fw/core";
 import type { Plugin } from "@mercury-fw/plugin-types";
 import { watchBuild } from "./build-watch.ts";
-import { modelSettingsFromEnv } from "./model-settings.ts";
 import type { Conversation } from "./harness.ts";
+import type { ModelEntry } from "./models.ts";
 
-/** Opens a conversation with Mercury running only `plugins`; throws when one
- * of them didn't load. The core reads its data folder's path from the
- * environment when it's composed, so this sets it first (a folder inside
- * `vaultPath`, gone with it): conversations are opened one at a time. */
-export async function openMercuryConversation(plugins: Plugin[], vaultPath: string): Promise<Conversation> {
+/** Opens a conversation with Mercury running only `plugins` on `model`;
+ * throws when one of them didn't load. The core reads its data folder's path
+ * and its Ollama's address from the environment when it's composed, so this
+ * sets them first (the data folder inside `vaultPath`, gone with it):
+ * conversations are opened one at a time. */
+export async function openMercuryConversation(plugins: Plugin[], vaultPath: string, model: ModelEntry): Promise<Conversation> {
   process.env.MERCURY_DATA_PATH = join(vaultPath, ".mercury");
+  process.env.OLLAMA_HOST = model.host;
   const watched = plugins.map(watchBuild);
   const app = await composeMercury(defineMercuryConfig({
       plugins: watched.map((w) => w.plugin),
-      models: { turn: ollamaModel(process.env.OLLAMA_MODEL, modelSettingsFromEnv(process.env)) },
+      models: { turn: ollamaModel(model.model, model.settings) },
     }));
   const failure = watched.map((w) => w.failure()).find((f) => f !== undefined);
   if (failure !== undefined) throw new Error(failure);

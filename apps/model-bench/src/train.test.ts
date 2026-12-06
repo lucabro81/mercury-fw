@@ -119,7 +119,7 @@ describe("trainCommand", () => {
     const printed: string[] = [];
     const d: TrainDeps = {
       loadSuite: async () => suite,
-      env: { OLLAMA_HOST: "http://h:11434", OLLAMA_MODEL: "m" },
+      loadModels: async () => ({ q: { key: "q", model: "m", host: "http://h:11434", settings: { think: true } } }),
       runSkillOpt: async (argv, env) => {
         ran.push(argv);
         secrets.push(env);
@@ -136,14 +136,15 @@ describe("trainCommand", () => {
   test("writes the tasks, the skill's body and SkillOpt's config into the output folder, runs SkillOpt on it, and writes the trained SKILL.md", async () => {
     const out = join(dir, "out");
     const { d, ran, printed } = deps();
-    expect(await trainCommand({ suite: "jira", out }, d)).toBe(0);
+    expect(await trainCommand({ suite: "jira", model: "q", out }, d)).toBe(0);
     expect(readFileSync(join(out, "skill_init.md"), "utf8")).toBe("# Jira\n\nSearch with JQL.\n");
     expect(JSON.parse(readFileSync(join(out, "splits", "val", "items.json"), "utf8"))).toEqual([{ id: "b", task_type: "count", question: "question b" }]);
     const config = join(out, "skillopt-config.yaml");
     expect(ran).toHaveLength(1);
     expect(ran[0]!.slice(-5)).toEqual(["-m", "mercury_skillopt", "train", "--config", config]);
     const cfg = Bun.YAML.parse(readFileSync(config, "utf8")) as { env: Record<string, unknown>; evaluation: { gate_metric: string } };
-    expect(cfg.env).toMatchObject({ name: "mercury", skill_init: join(out, "skill_init.md"), split_dir: join(out, "splits"), out_root: join(out, "skillopt"), mercury_plugin: "jira" });
+    expect(cfg.env).toMatchObject({ name: "mercury", skill_init: join(out, "skill_init.md"), split_dir: join(out, "splits"), out_root: join(out, "skillopt"), mercury_plugin: "jira", mercury_model: "q" });
+    expect((cfg as unknown as { model: Record<string, unknown> }).model).toMatchObject({ optimizer: "m", openai_compatible_model: "m", openai_compatible_base_url: "http://h:11434/v1" });
     expect(cfg.env.mercury_command).toEqual([process.execPath, join(import.meta.dir, "bin.ts")]);
     expect(cfg.evaluation.gate_metric).toBe("soft");
     expect(readFileSync(join(out, "SKILL.md"), "utf8")).toBe(skillFile(SKILL, "# Jira\n\nTrained."));
@@ -155,7 +156,7 @@ describe("trainCommand", () => {
     const config = join(dir, "mine.yaml");
     writeFileSync(config, "train:\n  num_epochs: 5\n");
     const { d } = deps();
-    await trainCommand({ suite: "jira", out, config }, d);
+    await trainCommand({ suite: "jira", model: "q", out, config }, d);
     expect((Bun.YAML.parse(readFileSync(join(out, "skillopt-config.yaml"), "utf8")) as { train: { num_epochs: number } }).train.num_epochs).toBe(5);
   });
 
@@ -165,7 +166,7 @@ describe("trainCommand", () => {
     mkdirSync(out);
     writeFileSync(join(out, "old.txt"), "x");
     const { d, ran } = deps();
-    await expect(trainCommand({ suite: "jira", out }, d)).rejects.toThrow("isn't empty");
+    await expect(trainCommand({ suite: "jira", model: "q", out }, d)).rejects.toThrow("isn't empty");
     expect(ran).toEqual([]);
   });
 
@@ -175,7 +176,7 @@ describe("trainCommand", () => {
     const config = join(dir, "hosted.yaml");
     writeFileSync(config, "model:\n  optimizer_openai_compatible_base_url: https://api.example.com/v1\n  optimizer_openai_compatible_api_key: sk-test\n");
     const { d, secrets } = deps();
-    await trainCommand({ suite: "jira", out, config }, d);
+    await trainCommand({ suite: "jira", model: "q", out, config }, d);
     const written = readFileSync(join(out, "skillopt-config.yaml"), "utf8");
     expect(written).not.toContain("sk-test");
     expect(written).not.toContain("api_key");
@@ -185,7 +186,7 @@ describe("trainCommand", () => {
   test("a SkillOpt that ends well but writes no best skill is an error saying so", async () => {
     const out = join(dir, "out");
     const { d } = deps({ best: null });
-    await expect(trainCommand({ suite: "jira", out }, d)).rejects.toThrow(`SkillOpt wrote no best skill in ${join(out, "skillopt")}`);
+    await expect(trainCommand({ suite: "jira", model: "q", out }, d)).rejects.toThrow(`SkillOpt wrote no best skill in ${join(out, "skillopt")}`);
   });
 
   test("a suite that can't be loaded leaves no output folder behind", async () => {
@@ -194,26 +195,24 @@ describe("trainCommand", () => {
     d.loadSuite = async () => {
       throw new Error('no suite "nope"');
     };
-    await expect(trainCommand({ suite: "nope", out }, d)).rejects.toThrow("no suite");
+    await expect(trainCommand({ suite: "nope", model: "q", out }, d)).rejects.toThrow("no suite");
     expect(existsSync(out)).toBe(false);
   });
 
   // The folder was made and filled before the config was built, so a run that failed on it left a
   // folder the next try with the same --out refused as not empty.
-  test("no model, or a --config that can't be read, leaves no output folder behind", async () => {
+  test("a model not in models.yaml, or a --config that can't be read, leaves no output folder behind", async () => {
     const out = join(dir, "out");
-    const noModel = deps();
-    noModel.d.env = {};
-    await expect(trainCommand({ suite: "jira", out }, noModel.d)).rejects.toThrow("no model endpoint");
+    await expect(trainCommand({ suite: "jira", model: "llama", out }, deps().d)).rejects.toThrow('no model "llama" in models.yaml');
     expect(existsSync(out)).toBe(false);
-    await expect(trainCommand({ suite: "jira", out, config: join(dir, "missing.yaml") }, deps().d)).rejects.toThrow();
+    await expect(trainCommand({ suite: "jira", model: "q", out, config: join(dir, "missing.yaml") }, deps().d)).rejects.toThrow();
     expect(existsSync(out)).toBe(false);
   });
 
   test("a SkillOpt that fails leaves no SKILL.md and its exit code is the command's", async () => {
     const out = join(dir, "out");
     const { d } = deps({ code: 3 });
-    expect(await trainCommand({ suite: "jira", out }, d)).toBe(3);
+    expect(await trainCommand({ suite: "jira", model: "q", out }, d)).toBe(3);
     expect(existsSync(join(out, "SKILL.md"))).toBe(false);
   });
 
@@ -221,7 +220,7 @@ describe("trainCommand", () => {
     const { d, ran } = deps();
     d.now = () => new Date("2026-10-19T14:05:09Z");
     d.resultsDir = dir;
-    await trainCommand({ suite: "jira" }, d);
+    await trainCommand({ suite: "jira", model: "q" }, d);
     expect(ran[0]!.at(-1)).toBe(join(dir, "train-jira-20261019-140509", "skillopt-config.yaml"));
   });
 });
