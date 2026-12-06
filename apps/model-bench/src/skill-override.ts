@@ -58,6 +58,6 @@ export function withSkillIn(plugins: Plugin[], skillName: string, state: SkillSt
 export function soleSkill(plugins: Plugin[]): string {
   const names = skillNames(plugins);
   if (names.length === 0) throw new Error("the suite's plugins have no skill");
-  if (names.length > 1) throw new Error(`the suite's plugins have several skills (${names.join(", ")}): name one`);
+  if (names.length > 1) throw new Error(`the suite's plugins have several skills (${names.join(", ")}): name one with --skill`);
   return names[0]!;
 }

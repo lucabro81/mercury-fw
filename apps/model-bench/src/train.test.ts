@@ -143,7 +143,7 @@ describe("trainCommand", () => {
     expect(ran).toHaveLength(1);
     expect(ran[0]!.slice(-5)).toEqual(["-m", "mercury_skillopt", "train", "--config", config]);
     const cfg = Bun.YAML.parse(readFileSync(config, "utf8")) as { env: Record<string, unknown>; evaluation: { gate_metric: string } };
-    expect(cfg.env).toMatchObject({ name: "mercury", skill_init: join(out, "skill_init.md"), split_dir: join(out, "splits"), out_root: join(out, "skillopt"), mercury_plugin: "jira", mercury_model: "q" });
+    expect(cfg.env).toMatchObject({ name: "mercury", skill_init: join(out, "skill_init.md"), split_dir: join(out, "splits"), out_root: join(out, "skillopt"), mercury_plugin: "jira", mercury_model: "q", mercury_skill: "jira" });
     expect((cfg as unknown as { model: Record<string, unknown> }).model).toMatchObject({ optimizer: "m", openai_compatible_model: "m", openai_compatible_base_url: "http://h:11434/v1" });
     expect(cfg.env.mercury_command).toEqual([process.execPath, join(import.meta.dir, "bin.ts")]);
     expect(cfg.evaluation.gate_metric).toBe("soft");
@@ -187,6 +187,21 @@ describe("trainCommand", () => {
     const out = join(dir, "out");
     const { d } = deps({ best: null });
     await expect(trainCommand({ suite: "jira", model: "q", out }, d)).rejects.toThrow(`SkillOpt wrote no best skill in ${join(out, "skillopt")}`);
+  });
+
+  test("--skill picks the skill when the suite's plugins have several; it's required then, and refused when unknown", async () => {
+    const other = { name: "jql", description: "Write JQL.", body: "# JQL\n\nQuote values." };
+    const two: Suite = { ...suite, plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL, other] } as unknown as Plugin] };
+    const { d } = deps();
+    d.loadSuite = async () => two;
+    await expect(trainCommand({ suite: "jira", model: "q", out: join(dir, "none") }, d)).rejects.toThrow("the suite's plugins have several skills (jira, jql): name one with --skill");
+    await expect(trainCommand({ suite: "jira", model: "q", skill: "bitbucket", out: join(dir, "unknown") }, d)).rejects.toThrow('no plugin of the suite has a "bitbucket" skill (they have: jira, jql)');
+    const out = join(dir, "out");
+    expect(await trainCommand({ suite: "jira", model: "q", skill: "jql", out }, d)).toBe(0);
+    expect(readFileSync(join(out, "skill_init.md"), "utf8")).toBe("# JQL\n\nQuote values.\n");
+    const written = Bun.YAML.parse(readFileSync(join(out, "skillopt-config.yaml"), "utf8")) as { env: Record<string, unknown> };
+    expect(written["env"]).toMatchObject({ mercury_skill: "jql" });
+    expect(readFileSync(join(out, "SKILL.md"), "utf8")).toStartWith("---\nname: jql\ndescription: Write JQL.\n---");
   });
 
   test("a suite that can't be loaded leaves no output folder behind", async () => {

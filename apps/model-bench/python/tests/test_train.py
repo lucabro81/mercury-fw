@@ -66,7 +66,7 @@ class TrainTest(unittest.TestCase):
         with open(DEFAULTS, encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         out_root = os.path.join(root, "skillopt")
-        cfg["env"] = {"name": "mercury", "skill_init": skill_init, "split_mode": "split_dir", "split_dir": write_splits(root), "out_root": out_root, "mercury_command": FAKE, "mercury_plugin": "jira", "mercury_model": "q"}
+        cfg["env"] = {"name": "mercury", "skill_init": skill_init, "split_mode": "split_dir", "split_dir": write_splits(root), "out_root": out_root, "mercury_command": FAKE, "mercury_plugin": "jira", "mercury_model": "q", "mercury_skill": "jira"}
         cfg["train"].update({"num_epochs": 1, "batch_size": 2})
         base_url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
         cfg["model"].update({"optimizer": "stub", "target": "stub", "openai_compatible_base_url": base_url, "openai_compatible_api_key": "none", "openai_compatible_model": "stub", "openai_compatible_timeout_seconds": 30})

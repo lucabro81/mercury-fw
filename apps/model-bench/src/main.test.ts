@@ -145,7 +145,7 @@ describe("runCommand", () => {
       body = plugins[0]?.skills?.[0]?.body;
       return open(plugins, vault, model);
     };
-    await runCommand({ suites: ["jira"], models: ["q"], skill, ids: ["a"], out: join(dir, "out") }, d);
+    await runCommand({ suites: ["jira"], models: ["q"], setups: [`jira=${skill}`], ids: ["a"], out: join(dir, "out") }, d);
     expect(body).toBe("candidate body");
   });
 
@@ -157,7 +157,7 @@ describe("runCommand", () => {
     const skill = join(dir, "candidate.md");
     writeFileSync(skill, "---\nname: jira\ndescription: d\n---\ncandidate body");
     const candidate = deps();
-    await runCommand({ suites: ["jira"], models: ["q"], skill, out: join(dir, "cand") }, candidate.deps);
+    await runCommand({ suites: ["jira"], models: ["q"], setups: [`jira=${skill}`], out: join(dir, "cand") }, candidate.deps);
     expect(candidate.bodies).toEqual([[{ jira: { body: "candidate body" } }, "jira"]]);
   });
 
@@ -209,10 +209,6 @@ describe("runCommand", () => {
     };
     await expect(runCommand({ suites: ["jira"], models: ["q"], out: join(dir, "out") }, d.deps)).rejects.toThrow("didn't answer");
     expect(opened).toBe(false);
-  });
-
-  test("--setup and --skill together are refused", async () => {
-    await expect(runCommand({ suites: ["jira"], models: ["q"], setups: ["jira=off"], skill: "x.md" }, deps().deps)).rejects.toThrow("--skill and --setup don't go together");
   });
 
   test("every combination's conditions are taken before any task runs", async () => {
@@ -290,9 +286,9 @@ describe("runCommand, the matrix", () => {
     ]);
   });
 
-  test("with several suites, --setup, --skill, --split and --task are refused", async () => {
-    for (const extra of [{ setups: ["jira=off"] }, { skill: "x.md" }, { split: "test" as const }, { ids: ["a"] }]) {
-      await expect(runCommand({ suites: ["jira", "confluence"], models: ["q"], ...extra }, deps().deps)).rejects.toThrow("--setup, --skill, --split and --task go with one suite");
+  test("with several suites, --setup, --split and --task are refused", async () => {
+    for (const extra of [{ setups: ["jira=off"] }, { split: "test" as const }, { ids: ["a"] }]) {
+      await expect(runCommand({ suites: ["jira", "confluence"], models: ["q"], ...extra }, deps().deps)).rejects.toThrow("--setup, --split and --task go with one suite");
     }
   });
 

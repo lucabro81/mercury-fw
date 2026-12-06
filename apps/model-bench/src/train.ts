@@ -21,7 +21,15 @@ import { readPin, skilloptArgv } from "./skillopt.ts";
 import { skillOptItems } from "./skillopt-out.ts";
 
 /** What `train` was asked for. */
-export type TrainOptions = { suite: string; model: string; config?: string; out?: string };
+export type TrainOptions = {
+  suite: string;
+  /** The models.yaml key of the model the skill runs on. */
+  model: string;
+  /** The skill to train; the suite's only one when absent. */
+  skill?: string;
+  config?: string;
+  out?: string;
+};
 
 export type TrainDeps = {
   loadSuite: (name: string) => Promise<Suite>;
@@ -118,8 +126,9 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
   const suite = await deps.loadSuite(opts.suite);
   const model = pickModels(await deps.loadModels(), [opts.model])[0]!;
   const tasks = selectTasks(suite.tasks, {});
-  const plugins = buildPlugins(suite, async () => ({ ok: false, exitCode: 1, error: "no CLI" }), {});
-  const skillName = soleSkill(plugins);
+  const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" });
+  const skillName = opts.skill ?? soleSkill(buildPlugins(suite, noCli, {}));
+  const plugins = buildPlugins(suite, noCli, { [skillName]: "on" });
   const skill = plugins.flatMap((p) => p.skills ?? []).find((s) => s.name === skillName)!;
   const skillInit = join(out, "skill_init.md");
   const splits = join(out, "splits");
@@ -133,6 +142,7 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
     mercury_command: [process.execPath, join(import.meta.dir, "bin.ts")],
     mercury_plugin: opts.suite,
     mercury_model: opts.model,
+    mercury_skill: skillName,
   };
   const defaults = Bun.YAML.parse(await Bun.file(DEFAULTS_PATH).text()) as Config;
   const user = opts.config === undefined ? {} : ((Bun.YAML.parse(await Bun.file(opts.config).text()) ?? {}) as Config);

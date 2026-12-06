@@ -33,7 +33,7 @@ class AdapterTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
-        self.adapter = MercuryAdapter(split_dir=write_splits(self.root), split_mode="split_dir", mercury_command=FAKE, mercury_plugin="jira", mercury_model="q")
+        self.adapter = MercuryAdapter(split_dir=write_splits(self.root), split_mode="split_dir", mercury_command=FAKE, mercury_plugin="jira", mercury_model="q", mercury_skill="jira")
         self.adapter.setup({"split_dir": self.adapter.dataloader.split_dir, "split_mode": "split_dir"})
         os.environ.pop("FAKE_HARNESS_MODE", None)
 
@@ -63,7 +63,9 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(argv[argv.index("--models") + 1], "q")
         self.assertEqual(argv[argv.index("--task") + 1 :], ["a", "b"])
         self.assertEqual(argv[argv.index("--skillopt-out") + 1], out)
-        with open(argv[argv.index("--skill") + 1], encoding="utf-8") as f:
+        name, path = argv[argv.index("--setup") + 1].split("=", 1)
+        self.assertEqual(name, "jira")
+        with open(path, encoding="utf-8") as f:
             self.assertEqual(f.read(), "a GOOD skill")
         self.assertTrue(os.path.isfile(os.path.join(out, "predictions", "a", "conversation.json")))
 

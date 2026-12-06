@@ -46,9 +46,15 @@ describe("model-bench run", () => {
     expect(exit).toBe(0);
   });
 
-  test("a candidate skill, a split, tasks and a JSON file for the results", async () => {
-    const { received } = await parse(["run", "jira", "--models", "q", "--skill", "best_skill.md", "--split", "val", "--task", "a", "b", "--out", "out/jira-try"]);
-    expect(received).toEqual({ suites: ["jira"], models: ["q"], skill: "best_skill.md", split: "val", ids: ["a", "b"], out: "out/jira-try" });
+  test("a split, tasks and a folder for the results", async () => {
+    const { received } = await parse(["run", "jira", "--models", "q", "--split", "val", "--task", "a", "b", "--out", "out/jira-try"]);
+    expect(received).toEqual({ suites: ["jira"], models: ["q"], split: "val", ids: ["a", "b"], out: "out/jira-try" });
+  });
+
+  test("--skill isn't run's: a candidate goes in a --setup", async () => {
+    const { received, exit, err } = await parse(["run", "jira", "--models", "q", "--skill", "x.md"]);
+    expect([received, exit]).toEqual([undefined, 1]);
+    expect(err).toContain("unknown option '--skill'");
   });
 
   test("--repeat takes a whole number of runs", async () => {
@@ -145,6 +151,11 @@ describe("model-bench train", () => {
   test("a suite alone: the defaults, a new folder under results/", async () => {
     const { trained, exit } = await parse(["train", "jira", "--model", "q"]);
     expect([trained, exit]).toEqual([{ suite: "jira", model: "q" }, 0]);
+  });
+
+  test("--skill names the skill to train", async () => {
+    const { trained } = await parse(["train", "jira", "--model", "q", "--skill", "jira"]);
+    expect(trained).toEqual({ suite: "jira", model: "q", skill: "jira" });
   });
 
   test("a config over the defaults and an output folder", async () => {

@@ -1,8 +1,8 @@
-"""SkillOpt's environment for a plugin's training tasks.
+"""SkillOpt's environment for a suite's tasks.
 
-A rollout is `model-bench run <plugin> --skill <candidate> --task <ids>
---skillopt-out <out_dir>`: the tasks run as real Mercury turns, and the
-harness writes what SkillOpt reads (the results, and the conversation of each
+A rollout is `model-bench run <suite> --models <key> --setup
+<skill>=<candidate> --task <ids> --skillopt-out <out_dir>`: the tasks run as
+real Mercury turns, and the harness writes what SkillOpt reads (the results, and the conversation of each
 task for reflection) into the rollout folder. Everything about what a task
 is, how it's scored and what the analyst sees lives in the TypeScript
 harness; this adapter only runs it and hands its output over.
@@ -20,7 +20,8 @@ from skillopt.envs.base import EnvAdapter
 class MercuryAdapter(EnvAdapter):
     """The tasks of the suite `mercury_plugin`, from the split folder
     `model-bench train` writes, run by `mercury_command` (the argv that starts
-    model-bench) on `mercury_model` (a models.yaml key)."""
+    model-bench) on `mercury_model` (a models.yaml key), the candidate in place
+    of the skill `mercury_skill`."""
 
     def __init__(
         self,
@@ -29,6 +30,7 @@ class MercuryAdapter(EnvAdapter):
         mercury_command: list[str] | None = None,
         mercury_plugin: str = "",
         mercury_model: str = "",
+        mercury_skill: str = "",
         analyst_workers: int = 2,
         failure_only: bool = False,
         minibatch_size: int = 8,
@@ -39,6 +41,7 @@ class MercuryAdapter(EnvAdapter):
         self.mercury_command = list(mercury_command or [])
         self.mercury_plugin = mercury_plugin
         self.mercury_model = mercury_model
+        self.mercury_skill = mercury_skill
         # Read by the inherited reflect.
         self.analyst_workers = analyst_workers
         self.failure_only = failure_only
@@ -74,7 +77,7 @@ class MercuryAdapter(EnvAdapter):
         results_path = os.path.join(out_dir, "results.json")
         if os.path.exists(results_path):
             os.remove(results_path)
-        argv = [*self.mercury_command, "run", self.mercury_plugin, "--models", self.mercury_model, "--skill", skill_path, "--skillopt-out", out_dir, "--task", *ids]
+        argv = [*self.mercury_command, "run", self.mercury_plugin, "--models", self.mercury_model, "--setup", f"{self.mercury_skill}={skill_path}", "--skillopt-out", out_dir, "--task", *ids]
         proc = subprocess.run(argv, capture_output=True, text=True)
         if not os.path.isfile(results_path):
             raise RuntimeError(f"model-bench exited {proc.returncode} without results: {proc.stderr.strip()[-2000:]}")

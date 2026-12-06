@@ -15,7 +15,8 @@ import sys
 def main() -> int:
     args = sys.argv[1:]
     out = args[args.index("--skillopt-out") + 1]
-    skill = open(args[args.index("--skill") + 1], encoding="utf-8").read()
+    setup = args[args.index("--setup") + 1]
+    skill = open(setup.split("=", 1)[1], encoding="utf-8").read()
     ids = args[args.index("--task") + 1 :]
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "argv.json"), "w", encoding="utf-8") as f:

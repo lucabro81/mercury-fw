@@ -19,7 +19,7 @@ import type { CompareOptions, RunOptions } from "./program.ts";
 import { exitCodeFor, formatReport } from "./report.ts";
 import { formatScorecard } from "./scorecard.ts";
 import { parseSetups, resolveSetup, setupLabel } from "./setup.ts";
-import { skillNames, soleSkill } from "./skill-override.ts";
+import { skillNames } from "./skill-override.ts";
 import { writeSkillOptRollout } from "./skillopt-out.ts";
 
 export type CommandDeps = {
@@ -86,16 +86,11 @@ const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" })
 /** A file's text, undefined when there's no such file. */
 const readIfThere = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).text() : undefined);
 
-/** The skills' states a run of one suite asks for, one per setup: `--skill`'s
- * candidate in the suite's one skill, or each `--setup` resolved against the
- * suite's skills. Throws before any task on what can't run. */
+/** The skills' states a run of one suite asks for, one per setup, each
+ * `--setup` resolved against the suite's skills. Throws before any task on
+ * what can't run. */
 async function statesFor(suite: Suite, opts: RunOptions): Promise<SkillStates[]> {
-  if (opts.skill !== undefined && opts.setups !== undefined) throw new Error("--skill and --setup don't go together: name the skill in the setup");
   const plugins = buildPlugins(suite, noCli, {});
-  if (opts.skill !== undefined) {
-    const name = soleSkill(plugins);
-    return [{ ...Object.fromEntries(skillNames(plugins).map((n) => [n, "on" as const])), [name]: { candidate: await Bun.file(opts.skill).text() } }];
-  }
   const states: SkillStates[] = [];
   for (const setup of parseSetups(opts.setups ?? [])) states.push(await resolveSetup(setup, skillNames(plugins), readIfThere));
   return states;
@@ -164,8 +159,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * when there was more than one. Exits 1 when a task couldn't run.
  */
 export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps): Promise<number> {
-  if (opts.suites.length > 1 && (opts.setups !== undefined || opts.skill !== undefined || opts.split !== undefined || opts.ids !== undefined)) {
-    throw new Error("--setup, --skill, --split and --task go with one suite: with several, each runs every task with all its skills on");
+  if (opts.suites.length > 1 && (opts.setups !== undefined || opts.split !== undefined || opts.ids !== undefined)) {
+    throw new Error("--setup, --split and --task go with one suite: with several, each runs every task with all its skills on");
   }
   const models = pickModels(await deps.loadModels(), opts.models);
   const shown = new Map<string, ModelShown>();
