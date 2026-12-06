@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseSetups, resolveSetup } from "./setup.ts";
+import { parseSetups, resolveSetup, setupLabel } from "./setup.ts";
 
 describe("parseSetups", () => {
   test("no --setup is one setup with every skill on", () => {
@@ -65,5 +65,12 @@ describe("resolveSetup", () => {
 
   test("a state that is neither on, off nor a file is refused", async () => {
     await expect(resolveSetup({ jira: { file: "of" } }, ["jira"], read)).rejects.toThrow("jira=of: not on, off or a file");
+  });
+});
+
+describe("setupLabel", () => {
+  test("every skill with its state, a candidate by the start of its body's hash", () => {
+    expect(setupLabel({ confluence: "on", jira: "off" }, { confluence: "c", jira: "off" })).toBe("confluence on, jira off");
+    expect(setupLabel({ jira: { candidate: "x" } }, { jira: "0123456789abcdef" })).toBe("jira candidate 01234567");
   });
 });

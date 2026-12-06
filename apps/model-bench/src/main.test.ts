@@ -76,7 +76,7 @@ describe("runCommand", () => {
   test("prints the report and exits 0 when every task ran, failing checks included", async () => {
     const { deps: d, printed } = deps();
     expect(await runCommand({ suite: "jira", models: ["q"] }, d)).toBe(0);
-    expect(printed.at(-1)).toBe("hard 1/2 tasks, soft 0.50");
+    expect(printed).toContain(["Total".padEnd(5), "2".padStart(5), "50% [0–100]".padEnd(14), "1".padStart(8), "0".padStart(5), "1".padStart(8), "50%".padStart(4), "0s".padStart(9)].join("  "));
   });
 
   test("exits 1 when a task couldn't run", async () => {

@@ -70,3 +70,11 @@ export async function resolveSetup(setup: Setup, skills: string[], read: (path: 
   }
   return states;
 }
+
+/** A setup as a scorecard names it: every skill with its state, a candidate by
+ * the start of its body's hash (`skills`, a run's recorded skills). */
+export function setupLabel(states: Record<string, SkillState>, skills: Record<string, string>): string {
+  return Object.entries(states)
+    .map(([name, state]) => `${name} ${typeof state === "string" ? state : `candidate ${(skills[name] ?? "").slice(0, 8)}`}`)
+    .join(", ");
+}

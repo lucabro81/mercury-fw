@@ -15,7 +15,8 @@ import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
 import type { CompareOptions, RunOptions } from "./program.ts";
 import { exitCodeFor, formatReport } from "./report.ts";
-import { parseSetups, resolveSetup } from "./setup.ts";
+import { formatScorecard } from "./scorecard.ts";
+import { parseSetups, resolveSetup, setupLabel } from "./setup.ts";
 import { skillNames, soleSkill } from "./skill-override.ts";
 import { writeSkillOptRollout } from "./skillopt-out.ts";
 
@@ -133,7 +134,8 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
   }
   if (json !== undefined) await writeRun(json, { conditions, results: done });
   if (opts.skilloptOut !== undefined) await writeSkillOptRollout(opts.skilloptOut, done);
-  for (const line of formatReport(done)) deps.print(line);
+  const card = formatScorecard({ suite: opts.suite, setup: setupLabel(states, conditions.skills), conditions, results: done });
+  for (const line of [...formatReport(done), "", ...card]) deps.print(line);
   return exitCodeFor(done);
 }
 

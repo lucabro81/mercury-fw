@@ -16,7 +16,7 @@ const result = (over: Partial<TaskResult>): TaskResult => ({
 });
 
 describe("formatReport", () => {
-  test("every task with its checks, then the scores", () => {
+  test("every task with its checks", () => {
     const lines = formatReport([
       result({}),
       result({
@@ -38,21 +38,16 @@ describe("formatReport", () => {
       "t2 (val, count): FAILED, 1/2 checks, 1.0s",
       "  ✓ a jiraCommand call",
       '  ✗ answer contains "12": There are 11 issues.',
-      "",
-      "hard 1/2 tasks, soft 0.75",
     ]);
   });
 
-  test("the commands no fixture answered, quoted as typed, and a warning before the scores", () => {
+  test("the commands no fixture answered, quoted as typed", () => {
     const lines = formatReport([result({ unmatched: [["issue", "search", "--jql", "project = KAN"], ["sprint", "list"]] })]);
     expect(lines).toEqual([
       "t1 (train, search): passed, 1/1 checks, 3.3s",
       "  ✓ a jiraCommand call",
       '  no fixture for: issue search --jql "project = KAN"',
       "  no fixture for: sprint list",
-      "",
-      "hard 1/1 tasks, soft 1.00",
-      "1 task ran commands no fixture answers: add fixtures for them before trusting these scores",
     ]);
   });
 
@@ -83,7 +78,6 @@ describe("formatReport with repeats", () => {
     const lines = formatReport([result(1, 1), result(2, 0)]);
     expect(lines[0]).toStartWith("a #1 (train, t): passed");
     expect(lines[1]).toStartWith("a #2 (train, t): FAILED");
-    expect(lines.at(-1)).toBe("hard 1/2 results, soft 0.50");
   });
 
   test("a run of one repeat keeps the lines as they were", () => {
