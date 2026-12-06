@@ -5,7 +5,7 @@
  * Jira does, errors included: a value its field doesn't have is refused, not
  * matched to nothing, and a value of several words needs quotes. A clause it
  * doesn't know is reported, never guessed: the fixture then answers it as a
- * hole in the training data, not as a result the model would be blamed for.
+ * hole in the suite, not as a result the model would be blamed for.
  *
  * What's known to differ from Jira, none of it reached by a task's answer:
  * `summary ~` matches a substring (Jira matches stemmed words, so "log"

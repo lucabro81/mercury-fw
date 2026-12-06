@@ -1,6 +1,6 @@
 /**
  * The real conversation the harness opens: Mercury composed with only the
- * plugin under training, on the vault it's given, each turn sent as the
+ * suite's plugins, on the vault it's given, each turn sent as the
  * operator on the terminal's channel (no person to identify, no session
  * captured to memory), its steps collected as `/dump` writes them. The model
  * (`OLLAMA_MODEL`), its settings (read as an app's config reads them) and
@@ -14,18 +14,18 @@ import { watchBuild } from "./build-watch.ts";
 import { modelSettingsFromEnv } from "./model-settings.ts";
 import type { Conversation } from "./harness.ts";
 
-/** Opens a conversation with Mercury running only `plugin`; throws when the
- * plugin didn't load. The core reads its data folder's path from the
+/** Opens a conversation with Mercury running only `plugins`; throws when one
+ * of them didn't load. The core reads its data folder's path from the
  * environment when it's composed, so this sets it first (a folder inside
  * `vaultPath`, gone with it): conversations are opened one at a time. */
-export async function openMercuryConversation(plugin: Plugin, vaultPath: string): Promise<Conversation> {
+export async function openMercuryConversation(plugins: Plugin[], vaultPath: string): Promise<Conversation> {
   process.env.MERCURY_DATA_PATH = join(vaultPath, ".mercury");
-  const watched = watchBuild(plugin);
+  const watched = plugins.map(watchBuild);
   const app = await composeMercury(defineMercuryConfig({
-      plugins: [watched.plugin],
+      plugins: watched.map((w) => w.plugin),
       models: { turn: ollamaModel(process.env.OLLAMA_MODEL, modelSettingsFromEnv(process.env)) },
     }));
-  const failure = watched.failure();
+  const failure = watched.map((w) => w.failure()).find((f) => f !== undefined);
   if (failure !== undefined) throw new Error(failure);
   const sessionKey = `model-bench:${randomUUID()}`;
   return {

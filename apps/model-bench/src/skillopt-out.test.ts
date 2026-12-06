@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TrainingTask } from "./contract.ts";
+import type { Task } from "./contract.ts";
 import type { TaskResult } from "./harness.ts";
 import { conversationOf, rolloutOf, skillOptItems, writeSkillOptRollout } from "./skillopt-out.ts";
 
@@ -112,7 +112,7 @@ describe("writeSkillOptRollout", () => {
 });
 
 describe("skillOptItems", () => {
-  const task = (id: string, split: TrainingTask["split"], turns: TrainingTask["turns"]): TrainingTask => ({ id, split, taskType: "t", turns, check: () => {} });
+  const task = (id: string, split: Task["split"], turns: Task["turns"]): Task => ({ id, split, taskType: "t", turns, check: () => {} });
 
   test("the tasks as SkillOpt's split items: id, type and the first turn as the question", () => {
     const tasks = [task("a", "train", ["first", (prev) => prev.answer]), task("b", "val", ["second"]), task("c", "test", ["third"]), task("d", "train", ["fourth"])];

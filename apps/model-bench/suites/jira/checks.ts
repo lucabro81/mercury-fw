@@ -5,7 +5,7 @@
  * the facts the answer has to carry, never at its wording.
  */
 import { parseCommand } from "@mercury-fw/cli-engine";
-import type { Call, Expect, Run, Split, TrainingTask } from "../../../../apps/model-bench/src/contract.ts";
+import type { Call, Expect, Run, Split, Task } from "../../src/contract.ts";
 import { keysFor } from "./world.ts";
 
 /** A jiraCommand call's command line. */
@@ -91,7 +91,7 @@ function issueCount(c: Call): number {
   return data?.issues?.length ?? 0;
 }
 
-export const task = (id: string, split: Split, taskType: string, turn: string | TrainingTask["turns"], check: (run: Run, e: Expect) => void): TrainingTask => ({
+export const task = (id: string, split: Split, taskType: string, turn: string | Task["turns"], check: (run: Run, e: Expect) => void): Task => ({
   id,
   split,
   taskType,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
 import type { RunConditions } from "./conditions.ts";
-import type { SkillTraining, TrainingTask } from "./contract.ts";
+import type { Suite, Task } from "./contract.ts";
 import type { HarnessDeps } from "./harness.ts";
 import { compareCommand, runCommand, seedVaultFiles, type CommandDeps, type RunFile } from "./main.ts";
 
@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const task = (id: string, answerNeeded: string): TrainingTask => ({
+const task = (id: string, answerNeeded: string): Task => ({
   id,
   split: "train",
   taskType: "t",
@@ -22,9 +22,8 @@ const task = (id: string, answerNeeded: string): TrainingTask => ({
   check: (_r, e) => e.answer(answerNeeded),
 });
 
-const training: SkillTraining = {
-  skill: "jira",
-  plugin: () => ({ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [{ name: "jira", description: "d", body: "b" }] }) as unknown as Plugin,
+const suite: Suite = {
+  plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [{ name: "jira", description: "d", body: "b" }] } as unknown as Plugin],
   fixtures: [],
   tasks: [task("a", "done"), task("b", "something else")],
 };
@@ -50,7 +49,7 @@ function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps:
     bodies.push([body, plugin]);
     return CONDITIONS;
   };
-  return { deps: { loadTraining: async () => training, harness, conditions, print: (l) => void printed.push(l) }, printed, bodies };
+  return { deps: { loadSuite: async () => suite, harness, conditions, print: (l) => void printed.push(l) }, printed, bodies };
 }
 
 type Written = { conditions: RunConditions | null; results: Array<{ id: string; hard: number; repeat: number }> };
@@ -68,18 +67,18 @@ describe("seedVaultFiles", () => {
 describe("runCommand", () => {
   test("prints the report and exits 0 when every task ran, failing checks included", async () => {
     const { deps: d, printed } = deps();
-    expect(await runCommand({ plugin: "jira" }, d)).toBe(0);
+    expect(await runCommand({ suite: "jira" }, d)).toBe(0);
     expect(printed.at(-1)).toBe("hard 1/2 tasks, soft 0.50");
   });
 
   test("exits 1 when a task couldn't run", async () => {
     const { deps: d } = deps(() => {}, { failOpen: true });
-    expect(await runCommand({ plugin: "jira", ids: ["a"] }, d)).toBe(1);
+    expect(await runCommand({ suite: "jira", ids: ["a"] }, d)).toBe(1);
   });
 
   test("writes the results to the JSON file", async () => {
     const path = join(dir, "results.json");
-    await runCommand({ plugin: "jira", json: path }, deps().deps);
+    await runCommand({ suite: "jira", json: path }, deps().deps);
     expect(readJson(path).map((r) => [r.id, r.hard])).toEqual([
       ["a", 1],
       ["b", 0],
@@ -90,14 +89,14 @@ describe("runCommand", () => {
     const path = join(dir, "results.json");
     writeFileSync(path, JSON.stringify({ conditions: null, results: [{ id: "stale", hard: 1 }] }));
     const seen: string[][] = [];
-    await runCommand({ plugin: "jira", json: path }, deps(() => void seen.push(readJson(path).map((r) => r.id))).deps);
+    await runCommand({ suite: "jira", json: path }, deps(() => void seen.push(readJson(path).map((r) => r.id))).deps);
     expect(seen).toEqual([[], ["a"]]);
   });
 
   // The README's results/ is ignored by git, so on a fresh clone it isn't there.
   test("the JSON file's folder is made when it's missing", async () => {
     const path = join(dir, "results", "nested", "baseline.json");
-    await runCommand({ plugin: "jira", json: path }, deps().deps);
+    await runCommand({ suite: "jira", json: path }, deps().deps);
     expect(readJson(path).map((r) => r.id)).toEqual(["a", "b"]);
   });
 
@@ -105,7 +104,7 @@ describe("runCommand", () => {
     let opened = false;
     const path = join(dir, "is-a-folder");
     mkdirSync(path);
-    await expect(runCommand({ plugin: "jira", json: path }, deps(() => void (opened = true)).deps)).rejects.toThrow();
+    await expect(runCommand({ suite: "jira", json: path }, deps(() => void (opened = true)).deps)).rejects.toThrow();
     expect(opened).toBe(false);
   });
 
@@ -113,10 +112,10 @@ describe("runCommand", () => {
     const path = join(dir, "results.json");
     writeFileSync(path, JSON.stringify({ conditions: null, results: [{ id: "stale", hard: 1 }] }));
     const { deps: d } = deps();
-    d.loadTraining = async () => {
-      throw new Error("the jira plugin has no training data");
+    d.loadSuite = async () => {
+      throw new Error('no suite "jira"');
     };
-    await expect(runCommand({ plugin: "jira", json: path }, d)).rejects.toThrow("no training data");
+    await expect(runCommand({ suite: "jira", json: path }, d)).rejects.toThrow('no suite "jira"');
     expect(existsSync(path) ? readJson(path) : []).toEqual([]);
   });
 
@@ -126,24 +125,24 @@ describe("runCommand", () => {
     let body: string | undefined;
     const { deps: d } = deps();
     const open = d.harness.open;
-    d.harness.open = async (plugin, vault) => {
-      body = plugin.skills?.[0]?.body;
-      return open(plugin, vault);
+    d.harness.open = async (plugins, vault) => {
+      body = plugins[0]?.skills?.[0]?.body;
+      return open(plugins, vault);
     };
-    await runCommand({ plugin: "jira", skill, ids: ["a"] }, d);
+    await runCommand({ suite: "jira", skill, ids: ["a"] }, d);
     expect(body).toBe("candidate body");
   });
 
   test("the JSON file holds the run's conditions, taken for the skill body that runs", async () => {
     const path = join(dir, "results.json");
     const own = deps();
-    await runCommand({ plugin: "jira", json: path }, own.deps);
+    await runCommand({ suite: "jira", json: path }, own.deps);
     expect(readFile(path).conditions).toEqual(CONDITIONS);
     expect(own.bodies).toEqual([["b", "jira"]]);
     const skill = join(dir, "candidate.md");
     writeFileSync(skill, "---\nname: jira\ndescription: d\n---\ncandidate body");
     const candidate = deps();
-    await runCommand({ plugin: "jira", skill, json: path }, candidate.deps);
+    await runCommand({ suite: "jira", skill, json: path }, candidate.deps);
     expect(candidate.bodies).toEqual([["candidate body", "jira"]]);
   });
 
@@ -155,14 +154,14 @@ describe("runCommand", () => {
       order.push("conditions");
       return conditions(body, plugin);
     };
-    await runCommand({ plugin: "jira", ids: ["a"] }, d);
+    await runCommand({ suite: "jira", ids: ["a"] }, d);
     expect(order).toEqual(["conditions", "task"]);
   });
 
   test("--repeat runs every task that many times, each result with its repeat, the file filled as they end", async () => {
     const path = join(dir, "results.json");
     const seen: number[] = [];
-    await runCommand({ plugin: "jira", json: path, repeat: 3 }, deps(() => void seen.push(readJson(path).length)).deps);
+    await runCommand({ suite: "jira", json: path, repeat: 3 }, deps(() => void seen.push(readJson(path).length)).deps);
     expect(readJson(path).map((r) => [r.id, r.repeat, r.hard])).toEqual([
       ["a", 1, 1],
       ["b", 1, 0],
@@ -176,7 +175,7 @@ describe("runCommand", () => {
 
   test("without --repeat every result is repeat 1", async () => {
     const path = join(dir, "results.json");
-    await runCommand({ plugin: "jira", json: path }, deps().deps);
+    await runCommand({ suite: "jira", json: path }, deps().deps);
     expect(readJson(path).map((r) => r.repeat)).toEqual([1, 1]);
   });
 });
@@ -184,7 +183,7 @@ describe("runCommand", () => {
 describe("runCommand --skillopt-out", () => {
   test("writes what SkillOpt reads of the run into the folder: a conversation per task, and the results", async () => {
     const out = join(dir, "rollout");
-    await runCommand({ plugin: "jira", skilloptOut: out }, deps().deps);
+    await runCommand({ suite: "jira", skilloptOut: out }, deps().deps);
     const results = JSON.parse(readFileSync(join(out, "results.json"), "utf8")) as Array<{ id: string; hard: number }>;
     expect(results.map((r) => [r.id, r.hard])).toEqual([
       ["a", 1],

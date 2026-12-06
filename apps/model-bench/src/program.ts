@@ -10,7 +10,7 @@ import type { UpdateOptions } from "./update-skillopt.ts";
 
 /** What `run` was asked for. */
 export type RunOptions = {
-  plugin: string;
+  suite: string;
   /** A candidate skill's file: its body, or a whole `SKILL.md`. */
   skill?: string;
   split?: Split;
@@ -47,23 +47,23 @@ export type ProgramHandlers = {
 /** The command line, bound to `handlers`; a command's exit code lands in `result`. */
 function buildProgram(handlers: ProgramHandlers, result: { code: number }): Command {
   const program = new Command("model-bench").description(
-    "Scores and trains a plugin's skill: its training tasks run as real Mercury turns on the configured model, its CLI answered by fixtures.",
+    "Scores a model on a suite of tasks, and trains a skill: the tasks run as real Mercury turns on the configured model, the suite's CLIs answered by fixtures.",
   );
 
   program
     .command("run")
-    .description("Runs a plugin's training tasks with a skill (the plugin's own by default), once or --repeat times, and prints every check and every command no fixture answered.")
-    .argument("<plugin>", "the plugin, by the name of its folder after plugin- (jira for packages/tools/plugin-jira)")
-    .option("--skill <file>", "a candidate skill: its body, or a whole SKILL.md with the skill's own name and description")
+    .description("Runs a suite's tasks, with a candidate skill or the plugins' own, once or --repeat times, and prints every check and every command no fixture answered.")
+    .argument("<suite>", "the suite, by the name of its folder in suites/ (jira for suites/jira)")
+    .option("--skill <file>", "a candidate for the suite's one skill: its body, or a whole SKILL.md with the skill's own name and description")
     .addOption(new Option("--split <split>", "only the tasks of this split").choices(["train", "val", "test"]))
     .option("--task <ids...>", "only these tasks, in this order")
     .option("--json <file>", "also write the results to this file as JSON, with the run's conditions (commit, model, skill and data hashes)")
     .option("--repeat <n>", "run every task n times", positiveInteger)
     .addOption(new Option("--skillopt-out <dir>", "also write what SkillOpt reads of the run into this folder (used by train; not with --repeat)").conflicts("repeat"))
     .addHelpText("after", "\nExamples:\n  model-bench run jira\n  model-bench run jira --skill out/SKILL.md --split test --repeat 3 --json results/candidate.json")
-    .action(async (plugin: string, opts: { skill?: string; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
+    .action(async (suite: string, opts: { skill?: string; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({
-        plugin,
+        suite,
         ...(opts.skill === undefined ? {} : { skill: opts.skill }),
         ...(opts.split === undefined ? {} : { split: opts.split }),
         ...(opts.task === undefined ? {} : { ids: opts.task }),
@@ -88,15 +88,15 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
   program
     .command("train")
     .description(
-      "Trains a plugin's skill with SkillOpt (run with uv, pinned in skillopt.json): its rollouts are this trainer's runs, its optimizer the model in OLLAMA_HOST/OLLAMA_MODEL unless --config sets another. Writes the trained SKILL.md into the output folder, never into the plugin.",
+      "Trains the skill of a suite's plugins with SkillOpt (run with uv, pinned in skillopt.json): its rollouts are this bench's runs, its optimizer the model in OLLAMA_HOST/OLLAMA_MODEL unless --config sets another. Writes the trained SKILL.md into the output folder, never into the plugin.",
     )
-    .argument("<plugin>", "the plugin, by the name of its folder after plugin-")
+    .argument("<suite>", "the suite, by the name of its folder in suites/")
     .option("--config <file>", "SkillOpt settings over skillopt-defaults.yaml (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
-    .option("--out <dir>", "a new or empty output folder (default: results/train-<plugin>-<time>)")
+    .option("--out <dir>", "a new or empty output folder (default: results/train-<suite>-<time>)")
     .addHelpText("after", "\nExamples:\n  model-bench train jira\n  model-bench train jira --config my-training.yaml --out results/jira-try-1")
-    .action(async (plugin: string, opts: { config?: string; out?: string }) => {
+    .action(async (suite: string, opts: { config?: string; out?: string }) => {
       result.code = await handlers.train({
-        plugin,
+        suite,
         ...(opts.config === undefined ? {} : { config: opts.config }),
         ...(opts.out === undefined ? {} : { out: opts.out }),
       });

@@ -1,7 +1,7 @@
 /**
- * Runs a plugin's training tasks and scores them: each task in a fresh
- * conversation on its own vault, the plugin built on a fake CLI answering from
- * the task's fixtures and then the plugin's, with the candidate skill in it.
+ * Runs a suite's tasks and scores them: each task in a fresh conversation on
+ * its own vault, the suite's plugins built on a fake CLI answering from the
+ * task's fixtures and then the suite's, with the candidate skills in them.
  * A task's turns are read and checked the way an e2e case's are
  * (`turnFromDump`, `createExpect`): `hard` is 1 when every check passed,
  * `soft` the fraction that did. What opens a conversation is injected; the
@@ -9,9 +9,9 @@
  */
 import { createExpect, turnFromDump, type Check, type Run, type Turn } from "@mercury-fw/cli/e2e";
 import type { Plugin } from "@mercury-fw/plugin-types";
-import type { Fixture, Fixtures, SkillTraining, Split, TrainingTask } from "./contract.ts";
+import type { Fixture, Fixtures, RunCli, Split, Suite, Task } from "./contract.ts";
 import { createFakeCli } from "./fixtures.ts";
-import { withSkill } from "./skill-override.ts";
+import { withSkillIn } from "./skill-override.ts";
 
 /** A conversation with Mercury: each turn's `/dump` steps and its final reply. */
 export type Conversation = {
@@ -20,8 +20,8 @@ export type Conversation = {
 };
 
 export type HarnessDeps = {
-  /** Opens a conversation with Mercury running only `plugin`, on the vault at `vaultPath`. */
-  open: (plugin: Plugin, vaultPath: string) => Promise<Conversation>;
+  /** Opens a conversation with Mercury running only `plugins`, on the vault at `vaultPath`. */
+  open: (plugins: Plugin[], vaultPath: string) => Promise<Conversation>;
   makeVault: () => Promise<string>;
   /** Writes `files` (vault-relative path to content) into the vault at `vaultPath`. */
   seedVault: (vaultPath: string, files: Record<string, string>) => Promise<void>;
@@ -56,8 +56,8 @@ const SAFE_ID = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
  * repeated or unsafe as a file name, on a task that can't run (no turns, a
  * first turn needing one before it, a vault note outside the vault), and on an
  * id that isn't there or is named twice. */
-export function selectTasks(tasks: TrainingTask[], { split, ids }: { split?: Split; ids?: string[] }): TrainingTask[] {
-  const byId = new Map<string, TrainingTask>();
+export function selectTasks(tasks: Task[], { split, ids }: { split?: Split; ids?: string[] }): Task[] {
+  const byId = new Map<string, Task>();
   for (const t of tasks) {
     if (!SAFE_ID.test(t.id)) throw new Error(`the task id "${t.id}" isn't safe as a file name`);
     if (byId.has(t.id)) throw new Error(`two tasks have the id "${t.id}"`);
@@ -91,19 +91,34 @@ function score(checks: Check[]): { hard: 0 | 1; soft: number } {
   return { hard: passed === checks.length ? 1 : 0, soft: passed / checks.length };
 }
 
-/** Runs `task` with the plugin `training` builds, its skill body `candidate` (the plugin's own when undefined). */
-async function runTask(training: SkillTraining, task: TrainingTask, candidate: string | undefined, deps: HarnessDeps): Promise<TaskResult> {
+/** Candidate skill bodies (or whole `SKILL.md` files), by skill name: the skills not named keep their own. */
+export type Candidates = Record<string, string>;
+
+/** The plugins `suite` builds on `runCliFn`, with `candidates` in them.
+ * Throws when it builds none, two with one name, or a candidate names a skill
+ * no plugin has. */
+export function buildPlugins(suite: Suite, runCliFn: RunCli, candidates: Candidates): Plugin[] {
+  let plugins = suite.plugins(runCliFn);
+  if (plugins.length === 0) throw new Error("the suite builds no plugin");
+  const twice = plugins.find((p, i) => plugins.findIndex((q) => q.name === p.name) !== i);
+  if (twice !== undefined) throw new Error(`the suite builds two plugins named "${twice.name}"`);
+  for (const [skill, candidate] of Object.entries(candidates)) plugins = withSkillIn(plugins, skill, candidate);
+  return plugins;
+}
+
+/** Runs `task` with the plugins `suite` builds, `candidates` in them. */
+async function runTask(suite: Suite, task: Task, candidates: Candidates, deps: HarnessDeps): Promise<TaskResult> {
   const started = deps.now();
   // The fixture factories are the task's own code: one that throws fails its task, below, not the batch.
   let fixtures: Fixture[] = [];
   let fixturesError: unknown;
   try {
-    fixtures = [...fixturesOf(task.fixtures), ...fixturesOf(training.fixtures)];
+    fixtures = [...fixturesOf(task.fixtures), ...fixturesOf(suite.fixtures)];
   } catch (err) {
     fixturesError = err;
   }
   const cli = createFakeCli(fixtures);
-  const plugin = withSkill(training.plugin(cli.run), training.skill, candidate);
+  const plugins = buildPlugins(suite, cli.run, candidates);
   const turns: SentTurn[] = [];
   let checks: Check[];
   let error: string | undefined;
@@ -111,7 +126,7 @@ async function runTask(training: SkillTraining, task: TrainingTask, candidate: s
   try {
     if (fixturesError !== undefined) throw fixturesError;
     if (task.vault !== undefined) await deps.seedVault(vault, task.vault);
-    const conversation = await deps.open(plugin, vault);
+    const conversation = await deps.open(plugins, vault);
     try {
       for (const text of task.turns) {
         const sent = typeof text === "string" ? text : text(turns.at(-1)!);
@@ -154,21 +169,22 @@ async function runTask(training: SkillTraining, task: TrainingTask, candidate: s
   };
 }
 
-/** Runs `tasks` one after the other with the skill body `candidate` (the
- * plugin's own when undefined), handing the results so far to `onResult`
- * after each. A task that fails is scored 0, never stops the batch; a
- * candidate for a skill the plugin lacks stops it before any turn. */
+/** Runs `tasks` one after the other with `candidates` in the suite's
+ * plugins, handing the results so far to `onResult` after each. A task that
+ * fails is scored 0, never stops the batch; plugins that can't be built as
+ * asked (none, two with one name, a candidate for a skill none has) stop it
+ * before any turn. */
 export async function runBatch(
-  training: SkillTraining,
-  tasks: TrainingTask[],
-  candidate: string | undefined,
+  suite: Suite,
+  tasks: Task[],
+  candidates: Candidates,
   deps: HarnessDeps,
   onResult: (soFar: TaskResult[]) => Promise<void> = async () => {},
 ): Promise<TaskResult[]> {
-  withSkill(training.plugin(createFakeCli([]).run), training.skill, candidate);
+  buildPlugins(suite, createFakeCli([]).run, candidates);
   const results: TaskResult[] = [];
   for (const task of tasks) {
-    results.push(await runTask(training, task, candidate, deps));
+    results.push(await runTask(suite, task, candidates, deps));
     await onResult([...results]);
   }
   return results;

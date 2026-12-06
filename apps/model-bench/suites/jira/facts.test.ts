@@ -7,10 +7,10 @@
  * didn't move with it fails here.
  */
 import { describe, expect, test } from "bun:test";
-import { createExpect } from "../../../../apps/cli/src/e2e/expect.ts";
-import { createFakeCli } from "../../../../apps/model-bench/src/fixtures.ts";
-import type { Call, Run } from "../../../../apps/model-bench/src/contract.ts";
-import training from "./index.ts";
+import { createExpect } from "@mercury-fw/cli/e2e";
+import { createFakeCli } from "../../src/fixtures.ts";
+import type { Call, Run } from "../../src/contract.ts";
+import suite from "./index.ts";
 import { ACCOUNTS, jiraFixtures, makeWorld } from "./world.ts";
 
 const readSkill: Call = { tool: "read_skill", input: { name: "jira" }, output: {}, ok: true, pending: false };
@@ -37,7 +37,7 @@ async function searchAll(jql: string, cli = createFakeCli(jiraFixtures(makeWorld
 function failedChecks(id: string, turns: Array<{ calls: Call[]; answer: string }>): string[] {
   const run: Run = { turns: turns.map((t) => ({ ...t, seconds: 1 })), last: { ...turns.at(-1)!, seconds: 1 } };
   const recorder = createExpect(run);
-  const task = training.tasks.find((t) => t.id === id);
+  const task = suite.tasks.find((t) => t.id === id);
   if (!task) throw new Error(`no task ${id}`);
   task.check(run, recorder.expect);
   return recorder.checks().filter((c) => !c.ok).map((c) => `${c.label}${c.detail ? ` (${c.detail.slice(0, 80)})` : ""}`);

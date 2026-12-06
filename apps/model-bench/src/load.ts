@@ -1,38 +1,40 @@
 /**
- * Finds a plugin's training data in the repo: the `skill-training/index.ts`
- * next to the plugin's code, `packages/tools/plugin-<name>/`.
+ * Finds a suite: the default export of `suites/<name>/index.ts` in this app.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { SkillTraining } from "./contract.ts";
+import type { Suite } from "./contract.ts";
 
 /** The repo this app is in. */
 export const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
-/** What a plugin name may be: the folder's suffix. */
-const PLUGIN_NAME = /^[a-z0-9][a-z0-9-]*$/;
+/** This app's suites folder. */
+export const SUITES_DIR = join(import.meta.dir, "..", "suites");
 
-/** Where `plugin`'s training data is in the repo at `root`. */
-export function trainingPath(plugin: string, root: string = REPO_ROOT): string {
-  if (!PLUGIN_NAME.test(plugin)) throw new Error(`"${plugin}" isn't a plugin name`);
-  return join(root, "packages", "tools", `plugin-${plugin}`, "skill-training", "index.ts");
+/** What a suite name may be: its folder's. */
+const SUITE_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** Where the suite `name` is, in the suites folder `dir`. */
+export function suitePath(name: string, dir: string = SUITES_DIR): string {
+  if (!SUITE_NAME.test(name)) throw new Error(`"${name}" isn't a suite name`);
+  return join(dir, name, "index.ts");
 }
 
-/** Whether `value` has a training's fields. */
-function isTraining(value: unknown): value is SkillTraining {
+/** Whether `value` has a suite's fields. */
+function isSuite(value: unknown): value is Suite {
   if (typeof value !== "object" || value === null) return false;
-  const t = value as Record<string, unknown>;
-  const fixtures = Array.isArray(t.fixtures) || typeof t.fixtures === "function";
-  return typeof t.skill === "string" && typeof t.plugin === "function" && fixtures && Array.isArray(t.tasks);
+  const s = value as Record<string, unknown>;
+  const fixtures = Array.isArray(s.fixtures) || typeof s.fixtures === "function";
+  return typeof s.plugins === "function" && fixtures && Array.isArray(s.tasks);
 }
 
-/** `plugin`'s training, the default export of its `skill-training/index.ts`. */
-export async function loadTraining(plugin: string, root: string = REPO_ROOT): Promise<SkillTraining> {
-  const path = trainingPath(plugin, root);
-  if (!existsSync(path)) throw new Error(`the ${plugin} plugin has no training data: no ${path}`);
+/** The suite `name`, the default export of its `index.ts` in `dir`. */
+export async function loadSuite(name: string, dir: string = SUITES_DIR): Promise<Suite> {
+  const path = suitePath(name, dir);
+  if (!existsSync(path)) throw new Error(`no suite "${name}": no ${path}`);
   const module = (await import(path)) as { default?: unknown };
-  if (!isTraining(module.default)) {
-    throw new Error(`the ${plugin} plugin's skill-training/index.ts doesn't export a training: it needs skill, plugin, fixtures and tasks`);
+  if (!isSuite(module.default)) {
+    throw new Error(`the ${name} suite's index.ts doesn't export a suite: it needs plugins, fixtures and tasks`);
   }
   return module.default;
 }

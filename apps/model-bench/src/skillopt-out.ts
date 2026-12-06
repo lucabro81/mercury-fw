@@ -8,7 +8,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Split, TrainingTask } from "./contract.ts";
+import type { Split, Task } from "./contract.ts";
 import type { TaskResult } from "./harness.ts";
 
 /** How much of a tool's output the analyst sees. */
@@ -83,7 +83,7 @@ export async function writeSkillOptRollout(dir: string, results: TaskResult[]): 
 export type SkillOptItem = { id: string; task_type: string; question: string };
 
 /** `tasks` as SkillOpt's split items, by split. */
-export function skillOptItems(tasks: TrainingTask[]): Record<Split, SkillOptItem[]> {
+export function skillOptItems(tasks: Task[]): Record<Split, SkillOptItem[]> {
   const items: Record<Split, SkillOptItem[]> = { train: [], val: [], test: [] };
   for (const t of tasks) items[t.split].push({ id: t.id, task_type: t.taskType, question: t.turns[0] as string });
   return items;

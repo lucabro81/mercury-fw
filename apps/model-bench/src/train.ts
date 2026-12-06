@@ -12,17 +12,17 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Skill } from "@mercury-fw/plugin-types";
-import type { SkillTraining } from "./contract.ts";
-import { selectTasks } from "./harness.ts";
-import { withSkill } from "./skill-override.ts";
+import type { Suite } from "./contract.ts";
+import { buildPlugins, selectTasks } from "./harness.ts";
+import { soleSkill } from "./skill-override.ts";
 import { readPin, skilloptArgv } from "./skillopt.ts";
 import { skillOptItems } from "./skillopt-out.ts";
 
 /** What `train` was asked for. */
-export type TrainOptions = { plugin: string; config?: string; out?: string };
+export type TrainOptions = { suite: string; config?: string; out?: string };
 
 export type TrainDeps = {
-  loadTraining: (plugin: string) => Promise<SkillTraining>;
+  loadSuite: (name: string) => Promise<Suite>;
   env: Record<string, string | undefined>;
   /** Runs `argv` (uv running SkillOpt) with `secrets` added to its environment, and returns its exit code. */
   runSkillOpt: (argv: string[], secrets: Record<string, string>) => Promise<number>;
@@ -99,8 +99,8 @@ export function splitKeys(cfg: Config): { config: Config; secrets: Record<string
 const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
 /** The real dependencies; `home` is the user's real home folder. */
-export const realTrainDeps = (loadTraining: TrainDeps["loadTraining"], home: string | undefined): TrainDeps => ({
-  loadTraining,
+export const realTrainDeps = (loadSuite: TrainDeps["loadSuite"], home: string | undefined): TrainDeps => ({
+  loadSuite,
   env: process.env,
   // The real home, not the run's throwaway one: uv keeps its cache and its Pythons there.
   runSkillOpt: (argv, secrets) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...(home === undefined ? {} : { HOME: home }), ...secrets } }).exited,
@@ -109,15 +109,16 @@ export const realTrainDeps = (loadTraining: TrainDeps["loadTraining"], home: str
 
 /** `model-bench train`; returns SkillOpt's exit code. */
 export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise<number> {
-  const out = opts.out ?? join(deps.resultsDir ?? RESULTS_DIR, `train-${opts.plugin}-${stamp((deps.now ?? (() => new Date()))())}`);
+  const out = opts.out ?? join(deps.resultsDir ?? RESULTS_DIR, `train-${opts.suite}-${stamp((deps.now ?? (() => new Date()))())}`);
   if (existsSync(out) && (await readdir(out)).length > 0) throw new Error(`${out} isn't empty: SkillOpt would resume from what's there, so give train a new folder`);
 
   // Everything that can fail on the input comes before the first write: a run that stops there leaves
   // no folder behind, which the next try with the same --out would refuse as not empty.
-  const training = await deps.loadTraining(opts.plugin);
-  const tasks = selectTasks(training.tasks, {});
-  const plugin = withSkill(training.plugin(async () => ({ ok: false, exitCode: 1, error: "no CLI" })), training.skill, undefined);
-  const skill = plugin.skills!.find((s) => s.name === training.skill)!;
+  const suite = await deps.loadSuite(opts.suite);
+  const tasks = selectTasks(suite.tasks, {});
+  const plugins = buildPlugins(suite, async () => ({ ok: false, exitCode: 1, error: "no CLI" }), {});
+  const skillName = soleSkill(plugins);
+  const skill = plugins.flatMap((p) => p.skills ?? []).find((s) => s.name === skillName)!;
   const skillInit = join(out, "skill_init.md");
   const splits = join(out, "splits");
   const skilloptOut = join(out, "skillopt");
@@ -128,7 +129,7 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
     split_dir: splits,
     out_root: skilloptOut,
     mercury_command: [process.execPath, join(import.meta.dir, "bin.ts")],
-    mercury_plugin: opts.plugin,
+    mercury_plugin: opts.suite,
   };
   const defaults = Bun.YAML.parse(await Bun.file(DEFAULTS_PATH).text()) as Config;
   const user = opts.config === undefined ? {} : ((Bun.YAML.parse(await Bun.file(opts.config).text()) ?? {}) as Config);

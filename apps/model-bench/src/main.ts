@@ -1,6 +1,6 @@
 /**
- * What the commands do. The real pieces (the plugin's training data from the
- * repo, conversations with a composed Mercury, a throwaway vault per task)
+ * What the commands do. The real pieces (the suite from this app's suites
+ * folder, conversations with a composed Mercury, a throwaway vault per task)
  * are the default dependencies; a test hands in its own.
  */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -8,20 +8,20 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { compareRuns, formatComparison } from "./compare.ts";
 import { collectConditions, type RunConditions } from "./conditions.ts";
-import type { SkillTraining } from "./contract.ts";
-import { runBatch, selectTasks, type HarnessDeps, type TaskResult } from "./harness.ts";
-import { loadTraining, REPO_ROOT, trainingPath } from "./load.ts";
+import type { Suite } from "./contract.ts";
+import { buildPlugins, runBatch, selectTasks, type Candidates, type HarnessDeps, type TaskResult } from "./harness.ts";
+import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
 import type { CompareOptions, RunOptions } from "./program.ts";
 import { exitCodeFor, formatReport } from "./report.ts";
-import { withSkill } from "./skill-override.ts";
+import { soleSkill } from "./skill-override.ts";
 import { writeSkillOptRollout } from "./skillopt-out.ts";
 
 export type CommandDeps = {
-  loadTraining: (plugin: string) => Promise<SkillTraining>;
+  loadSuite: (name: string) => Promise<Suite>;
   harness: HarnessDeps;
-  /** The conditions of a run of `skillBody` on `plugin`'s training data. */
-  conditions: (skillBody: string, plugin: string) => Promise<RunConditions>;
+  /** The conditions of a run of `skillBody` on the suite `name`. */
+  conditions: (skillBody: string, name: string) => Promise<RunConditions>;
   print: (line: string) => void;
 };
 
@@ -49,7 +49,7 @@ export async function seedVaultFiles(vault: string, files: Record<string, string
 
 /** The real dependencies. */
 const realDeps: CommandDeps = {
-  loadTraining: (plugin) => loadTraining(plugin),
+  loadSuite: (name) => loadSuite(name),
   harness: {
     open: openMercuryConversation,
     makeVault: () => mkdtemp(join(tmpdir(), "model-bench-vault-")),
@@ -57,17 +57,20 @@ const realDeps: CommandDeps = {
     removeVault: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
-  conditions: (skillBody, plugin) => collectConditions(skillBody, dirname(trainingPath(plugin)), { git, env: process.env }),
+  conditions: (skillBody, name) => collectConditions(skillBody, dirname(suitePath(name)), { git, env: process.env }),
   print: console.log,
 };
 
 /** Writes `file` to `path` as JSON. */
 const writeRun = (path: string, file: RunFile) => writeFile(path, `${JSON.stringify(file, null, 2)}\n`);
 
-/** The body of `training`'s skill that a run with `candidate` uses: the candidate's, or the plugin's own. */
-function skillBodyOf(training: SkillTraining, candidate: string | undefined): string {
-  const plugin = withSkill(training.plugin(async () => ({ ok: false, exitCode: 1, error: "no CLI" })), training.skill, candidate);
-  return plugin.skills!.find((s) => s.name === training.skill)!.body;
+/** The suite's one skill with `candidate` in it when given: the candidates a run passes, and the body that runs. */
+function skillOf(suite: Suite, candidate: string | undefined): { candidates: Candidates; body: string } {
+  const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" });
+  const name = soleSkill(buildPlugins(suite, noCli, {}));
+  const candidates: Candidates = candidate === undefined ? {} : { [name]: candidate };
+  const body = buildPlugins(suite, noCli, candidates).flatMap((p) => p.skills ?? []).find((s) => s.name === name)!.body;
+  return { candidates, body };
 }
 
 /**
@@ -84,17 +87,18 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
     await mkdir(dirname(json), { recursive: true });
     await writeRun(json, { conditions: null, results: [] });
   }
-  const training = await deps.loadTraining(opts.plugin);
-  const tasks = selectTasks(training.tasks, {
+  const suite = await deps.loadSuite(opts.suite);
+  const tasks = selectTasks(suite.tasks, {
     ...(opts.split === undefined ? {} : { split: opts.split }),
     ...(opts.ids === undefined ? {} : { ids: opts.ids }),
   });
   const candidate = opts.skill === undefined ? undefined : await Bun.file(opts.skill).text();
-  const conditions = await deps.conditions(skillBodyOf(training, candidate), opts.plugin);
+  const skill = skillOf(suite, candidate);
+  const conditions = await deps.conditions(skill.body, opts.suite);
   const done: RunResult[] = [];
   for (let repeat = 1; repeat <= (opts.repeat ?? 1); repeat++) {
     const progress = json === undefined ? undefined : (soFar: TaskResult[]) => writeRun(json, { conditions, results: [...done, ...soFar.map((r) => ({ ...r, repeat }))] });
-    const results = await runBatch(training, tasks, candidate, deps.harness, progress);
+    const results = await runBatch(suite, tasks, skill.candidates, deps.harness, progress);
     done.push(...results.map((r) => ({ ...r, repeat })));
   }
   if (json !== undefined) await writeRun(json, { conditions, results: done });

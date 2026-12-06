@@ -3,11 +3,11 @@
  * one turn each. Values follow from world.ts: change a seed there and the
  * counts here move.
  */
-import type { TrainingTask } from "../../../../apps/model-bench/src/contract.ts";
+import type { Task } from "../../src/contract.ts";
 import { assignTask, calls, checks, cmd, countTask, dateTask, issueTask, jiraCalls, jqlOf, listTask, task, transitionTask, wordingTask } from "./checks.ts";
 import { ACCOUNTS } from "./world.ts";
 
-export const BASIC_TASKS: TrainingTask[] = [
+export const BASIC_TASKS: Task[] = [
   // Lists the user wants to see.
   listTask("list-web-open", "train", "Show me the open issues in WEB.", /project\s*=\s*"?WEB/i, ["project = WEB AND statusCategory != Done"]),
   listTask("list-ops-open", "train", "List the OPS issues that aren't done yet.", /project\s*=\s*"?OPS/i, ["project = OPS AND statusCategory != Done"]),

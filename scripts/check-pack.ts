@@ -20,7 +20,6 @@
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { REPO_ONLY_DIRS } from "./workspaces.ts";
 
 /** Workspaces that stay private: never published. A new private workspace goes
  * here too, or the publish stops on it: the list guards both ways. */
@@ -42,8 +41,6 @@ const REPO_ONLY = [
   /^\.turbo\//,
   // The HTTP channel's Redocly config, read by the docs site's build, not needed at run time.
   /^redocly\.yaml$/,
-  // The repo-only folders (a plugin's skill-training data), shared with the type build.
-  ...REPO_ONLY_DIRS.map((dir) => new RegExp(`^${dir}/`)),
 ];
 
 /** Runs `cmd` in `cwd`, returning its stdout; throws with stderr on failure. */

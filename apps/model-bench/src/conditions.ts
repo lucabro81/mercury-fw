@@ -25,7 +25,7 @@ export type RunConditions = {
   settings?: MercuryModel;
   /** sha256 of the skill body that ran. */
   skill: string;
-  /** sha256 of the plugin's training data (its `skill-training/` folder, tests left out). */
+  /** sha256 of the suite (its folder, tests left out). */
   data: string;
 };
 

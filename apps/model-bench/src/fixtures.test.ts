@@ -10,6 +10,36 @@ const search: Fixture = {
   result: ok({ issues: [{ key: "KAN-1" }] }),
 };
 
+describe("createFakeCli, by binary", () => {
+  const forJira: Fixture = { command: ["issue", "search"], binary: "jira", result: ok("jira") };
+  const forConfluence: Fixture = { command: ["issue", "search"], binary: "confluence", result: ok("confluence") };
+  const forAny: Fixture = { command: ["issue", "search"], result: ok("any") };
+
+  test("a fixture with a binary answers only that binary", async () => {
+    const cli = createFakeCli([forJira]);
+    expect(await cli.run("jira", ["issue", "search"])).toEqual(ok("jira"));
+    expect((await cli.run("confluence", ["issue", "search"])).ok).toBe(false);
+    expect(cli.unmatched()).toEqual([["issue", "search"]]);
+  });
+
+  test("the binary is matched on its name, wherever it was installed", async () => {
+    const cli = createFakeCli([forJira]);
+    expect(await cli.run("/opt/bin/jira", ["issue", "search"])).toEqual(ok("jira"));
+  });
+
+  test("a fixture without a binary answers any binary", async () => {
+    const cli = createFakeCli([forAny]);
+    expect(await cli.run("jira", ["issue", "search"])).toEqual(ok("any"));
+    expect(await cli.run("confluence", ["issue", "search"])).toEqual(ok("any"));
+  });
+
+  test("the first fixture matching command and binary wins", async () => {
+    const cli = createFakeCli([forJira, forConfluence, forAny]);
+    expect(await cli.run("confluence", ["issue", "search"])).toEqual(ok("confluence"));
+    expect(await cli.run("bitbucket", ["issue", "search"])).toEqual(ok("any"));
+  });
+});
+
 describe("createFakeCli", () => {
   test("answers a command matching a fixture with its result", async () => {
     const cli = createFakeCli([search]);

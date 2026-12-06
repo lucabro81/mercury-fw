@@ -1,6 +1,6 @@
 /**
- * The fake CLI a plugin is built on while its skill is trained: answers each
- * command from the first fixture that matches its argv, and fails any other
+ * The fake CLI a suite's plugins are built on: answers each command from the
+ * first fixture that matches its binary and argv, and fails any other
  * the way a CLI fails a command it doesn't know, recording it. A run full of
  * unmatched commands is a hole in the fixtures, not a weak skill, and the
  * report says which.
@@ -56,8 +56,9 @@ function meets(value: string | undefined, condition: string | RegExp): boolean {
   return condition.test(value);
 }
 
-/** `args` as `fixture` sees it when the fixture answers them, undefined otherwise. */
-function match(fixture: Fixture, args: string[]): FixtureCall | undefined {
+/** `args` to `binary` as `fixture` sees it when the fixture answers them, undefined otherwise. */
+function match(fixture: Fixture, binary: string, args: string[]): FixtureCall | undefined {
+  if (fixture.binary !== undefined && basename(binary) !== fixture.binary) return undefined;
   if (args.length < fixture.command.length) return undefined;
   if (fixture.command.some((token, i) => args[i] !== token)) return undefined;
   const { positionals, flags } = parse(args, fixture.command.length, fixture.switches ?? []);
@@ -77,7 +78,7 @@ export function createFakeCli(fixtures: Fixture[]): { run: RunCli; unmatched: ()
   const unmatched: string[][] = [];
   const run: RunCli = async (binary, args): Promise<CliResult> => {
     for (const fixture of fixtures) {
-      const call = match(fixture, args);
+      const call = match(fixture, binary, args);
       if (call === undefined) continue;
       const result = typeof fixture.result === "function" ? fixture.result(call) : fixture.result;
       if (result === undefined) continue;

@@ -1,14 +1,13 @@
 /**
- * What a plugin gives the skill trainer: the default export of the
- * `skill-training/index.ts` next to its code. The skill to train, the plugin
- * built on the CLI runner the trainer hands in, the fixtures that runner
- * answers from, and the tasks a skill is scored on. A task's turns and checks
- * are an e2e case's (`@mercury-fw/cli/e2e`), so one is written the same way.
+ * What a suite gives the bench: the default export of its
+ * `suites/<name>/index.ts`. The plugins the task needs, built on the CLI
+ * runner the bench hands in, the fixtures that runner answers from, and the
+ * tasks a model is scored on. A task's turns and checks are an e2e case's
+ * (`@mercury-fw/cli/e2e`), so one is written the same way.
  */
 import type { Expect, Run, TurnText } from "@mercury-fw/cli/e2e";
 
-// What a task's checks are written with, for a plugin's training data to
-// import from here: the plugin itself doesn't depend on the CLI.
+// What a task's checks are written with, for a suite to import from here.
 export type { Call, Expect, Run, TurnText } from "@mercury-fw/cli/e2e";
 import type { runCli } from "@mercury-fw/cli-engine";
 import type { CliResult, Plugin } from "@mercury-fw/plugin-types";
@@ -22,6 +21,8 @@ export type RunCli = typeof runCli;
  * fixture matches on the parsed argv, not on the line.
  */
 export type Fixture = {
+  /** The binary it answers, by name (`jira`), wherever it's installed; any binary when absent. */
+  binary?: string;
   /** The leading arguments, the subcommand: `["issue", "search"]`. */
   command: string[];
   /** Conditions on the positional arguments after the command, in order. */
@@ -51,31 +52,30 @@ export type FixtureCall = { args: string[]; positionals: string[]; flags: Record
 export type Split = "train" | "val" | "test";
 
 /** One task: the turns sent in a fresh session, and the checks on them. */
-export type TrainingTask = {
-  /** Unique within the plugin, safe as a file name. */
+export type Task = {
+  /** Unique within the suite, safe as a file name. */
   id: string;
   split: Split;
   /** The kind of task, shown next to its result in the report: tasks of the same kind share one. */
   taskType: string;
   turns: TurnText[];
-  /** Fixtures for this task only, tried before the plugin's own. */
+  /** Fixtures for this task only, tried before the suite's own. */
   fixtures?: Fixtures;
   /** Notes in the wiki when the task starts, by vault-relative path (`curated/projects.md`). */
   vault?: Record<string, string>;
   check: (run: Run, expect: Expect) => void;
 };
 
-/** What `skill-training/index.ts` exports by default. */
-export type SkillTraining = {
-  /** The name of the skill to train, one of the plugin's `skills`. */
-  skill: string;
-  /** The plugin built on `runCliFn`. */
-  plugin: (runCliFn: RunCli) => Plugin;
+/** What a suite's `index.ts` exports by default. */
+export type Suite = {
+  /** The plugins the task needs, built on `runCliFn`, wrapped as an app's
+   * config wraps them; their skills are the ones a setup turns on or off. */
+  plugins: (runCliFn: RunCli) => Plugin[];
   fixtures: Fixtures;
-  tasks: TrainingTask[];
+  tasks: Task[];
 };
 
-/** Types a plugin's `skill-training/index.ts` default export. */
-export function defineSkillTraining(training: SkillTraining): SkillTraining {
-  return training;
+/** Types a suite's `index.ts` default export. */
+export function defineSuite(suite: Suite): Suite {
+  return suite;
 }

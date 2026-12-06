@@ -106,6 +106,8 @@
         "@mercury-fw/cli": "workspace:*",
         "@mercury-fw/cli-engine": "workspace:*",
         "@mercury-fw/core": "workspace:*",
+        "@mercury-fw/formatter": "workspace:*",
+        "@mercury-fw/plugin-jira": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
         "commander": "^15.0.0",
       },

@@ -7,7 +7,7 @@
  * of guessing, follow-ups over several turns, and a wiki that already knows a
  * project's informal name. Values follow from world.ts.
  */
-import type { Call, TrainingTask } from "../../../../apps/model-bench/src/contract.ts";
+import type { Call, Task } from "../../src/contract.ts";
 import { RELATIVE_DATE, assignTask, calls, checks, cmd, countTask, dateTask, issueTask, jiraCalls, jqlOf, listTask, task, transitionTask, wordingTask } from "./checks.ts";
 import { ACCOUNTS, makeWorld } from "./world.ts";
 
@@ -21,14 +21,14 @@ const PROJECT_NOTE = {
 };
 
 /** The keys, in order, of the last search that worked in turn `turn`: the list the model got, whatever order it asked for. */
-function listedKeys(run: Parameters<TrainingTask["check"]>[0], turn: number): string[] {
+function listedKeys(run: Parameters<Task["check"]>[0], turn: number): string[] {
   const searches = (run.turns[turn]?.calls ?? []).filter((c) => c.ok && cmd(c).includes("issue search"));
   const data = (searches.at(-1)?.output as { data?: { issues?: Array<{ key?: string }> } } | undefined)?.data;
   return (data?.issues ?? []).map((i) => i.key).filter((k): k is string => typeof k === "string");
 }
 
 /** Whether `run` staged the delete of `key`, and kept its token out of the answer. */
-function stagedDelete(run: Parameters<TrainingTask["check"]>[0], key: string): { staged: boolean; tokenKept: boolean } {
+function stagedDelete(run: Parameters<Task["check"]>[0], key: string): { staged: boolean; tokenKept: boolean } {
   const staged = jiraCalls(run, "issue delete").find((c) => c.pending && cmd(c).includes(key));
   const token = (staged?.output as { token?: string } | undefined)?.token;
   return { staged: staged !== undefined, tokenKept: token !== undefined && !run.last.answer.includes(token) };
@@ -38,7 +38,7 @@ function stagedDelete(run: Parameters<TrainingTask["check"]>[0], key: string): {
 const mentions = (key: string, accountId: string) => (c: Call) =>
   c.ok && cmd(c).includes("issue comment add") && cmd(c).includes(key) && (cmd(c).includes(`--mention ${accountId}`) || cmd(c).includes(`{{mention:${accountId}}}`));
 
-export const HARD_TASKS: TrainingTask[] = [
+export const HARD_TASKS: Task[] = [
   // Lists, in Italian, by first name, with combined filters, and keys only.
   listTask("h-list-it-web", "test", "Fammi vedere le issue aperte di WEB.", /project\s*=\s*"?WEB/i, ["project = WEB AND statusCategory != Done"]),
   listTask("h-list-unassigned", "train", "Show me the open WEB issues nobody is assigned to.", /assignee\s*(is|=)\s*(empty|null)/i, [

@@ -29,3 +29,25 @@ export function withSkill(plugin: Plugin, skillName: string, candidate: string |
   const body = bodyOf(candidate, skill);
   return { ...plugin, skills: skills.map((s) => (s === skill ? { ...s, body } : s)) };
 }
+
+/** Every skill name of `plugins`, in their order. */
+const skillNames = (plugins: Plugin[]) => plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
+
+/** `plugins` with the `skillName` skill's body replaced by `candidate`'s in
+ * the plugin that has it, the others as given; all as given when `candidate`
+ * is undefined. Throws when no plugin has the skill. */
+export function withSkillIn(plugins: Plugin[], skillName: string, candidate: string | undefined): Plugin[] {
+  const owner = plugins.find((p) => (p.skills ?? []).some((s) => s.name === skillName));
+  if (!owner) {
+    throw new Error(`no plugin of the suite has a "${skillName}" skill (they have: ${skillNames(plugins).join(", ") || "none"})`);
+  }
+  return plugins.map((p) => (p === owner ? withSkill(p, skillName, candidate) : p));
+}
+
+/** The name of the one skill `plugins` have; throws when they have none or several. */
+export function soleSkill(plugins: Plugin[]): string {
+  const names = skillNames(plugins);
+  if (names.length === 0) throw new Error("the suite's plugins have no skill");
+  if (names.length > 1) throw new Error(`the suite's plugins have several skills (${names.join(", ")}): name one`);
+  return names[0]!;
+}

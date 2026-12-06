@@ -41,7 +41,7 @@
  * same two statements it would in production.
  */
 import type { CliResult } from "@mercury-fw/plugin-types";
-import type { Fixture, FixtureCall } from "../../../../apps/model-bench/src/contract.ts";
+import type { Fixture, FixtureCall } from "../../src/contract.ts";
 import { failure, page, printed } from "./jira-cli.ts";
 import { filterJql, type JqlContext, type JqlIssue } from "./jql.ts";
 

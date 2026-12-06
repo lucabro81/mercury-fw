@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { orderByDependencies, REPO_ONLY_DIRS, root, workspaces, type Workspace } from "./workspaces.ts";
+import { orderByDependencies, root, workspaces, type Workspace } from "./workspaces.ts";
 import { typesConfig } from "./build-types.ts";
 import { alreadyOnRegistry, isPublished, publishAction, publishAll, publishCommand } from "./publish.ts";
 import { comparePack, privacyProblem } from "./check-pack.ts";
@@ -243,24 +243,19 @@ describe("stageRelease", () => {
   });
 });
 
-// Guards the publish workflow: a plugin's skill-training folder imports from
-// outside the package (the trainer's contract), and building its types with the
-// package's rootDir failed (TS6059), stopping every release.
+// Guards the publish workflow: a plugin folder importing from outside the
+// package (once the skill trainer's contract) made the type build fail with the
+// package's rootDir (TS6059), stopping every release.
 describe("the type build", () => {
-  test("leaves the repo-only folders out, as the pack does", () => {
-    const config = typesConfig(true);
-    for (const dir of REPO_ONLY_DIRS) expect(config.exclude).toContain(dir);
-  });
-
   test("extends the package's own tsconfig when it has one", () => {
     expect(typesConfig(true).extends).toBe("./tsconfig.json");
     expect(typesConfig(false).extends).toBe("@mercury-fw/typescript-config/base.json");
   });
 
-  // The tests above can't catch TS6059 itself. This one asks tsc which files the build would take: a source outside the packages (the trainer's, under apps/)
+  // Asks tsc which files the build would take: a source outside the packages (under apps/)
   // is what TS6059 refuses. Other packages' sources are listed only because their dist/ isn't
   // built here; the real build reads their declarations.
-  test("plugin-jira's type build takes no file from outside the packages, and would without the exclusion", () => {
+  test("plugin-jira's type build takes no file from outside the packages", () => {
     const pkg = join(root, "packages/tools/plugin-jira");
     const outside = (config: ReturnType<typeof typesConfig>) => {
       const file = join(pkg, `tsconfig.types-test-${process.pid}.json`);
@@ -276,8 +271,6 @@ describe("the type build", () => {
       }
     };
     expect(outside(typesConfig(true))).toEqual([]);
-    const withoutExclusion = { ...typesConfig(true), exclude: typesConfig(true).exclude.filter((d) => !REPO_ONLY_DIRS.includes(d)) };
-    expect(outside(withoutExclusion)).toContain(join(root, "apps/model-bench/src/contract.ts"));
   }, 30_000);
 });
 

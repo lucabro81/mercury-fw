@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLUGIN_API_VERSION, parseSkill, type Plugin } from "@mercury-fw/plugin-types";
-import type { SkillTraining, TrainingTask } from "./contract.ts";
+import type { Suite, Task } from "./contract.ts";
 import { withSkill } from "./skill-override.ts";
 import { realTrainDeps, skillFile, stripSkillOptMarkers, trainCommand, trainConfig, type TrainDeps } from "./train.ts";
 import { realUpdateDeps } from "./update-skillopt.ts";
@@ -105,10 +105,9 @@ describe("trainCommand", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  const task = (id: string, split: TrainingTask["split"]): TrainingTask => ({ id, split, taskType: "count", turns: [`question ${id}`], check: () => {} });
-  const training: SkillTraining = {
-    skill: "jira",
-    plugin: () => ({ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL] }) as unknown as Plugin,
+  const task = (id: string, split: Task["split"]): Task => ({ id, split, taskType: "count", turns: [`question ${id}`], check: () => {} });
+  const suite: Suite = {
+    plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL] } as unknown as Plugin],
     fixtures: [],
     tasks: [task("a", "train"), task("b", "val"), task("c", "test")],
   };
@@ -119,7 +118,7 @@ describe("trainCommand", () => {
     const secrets: Array<Record<string, string>> = [];
     const printed: string[] = [];
     const d: TrainDeps = {
-      loadTraining: async () => training,
+      loadSuite: async () => suite,
       env: { OLLAMA_HOST: "http://h:11434", OLLAMA_MODEL: "m" },
       runSkillOpt: async (argv, env) => {
         ran.push(argv);
@@ -137,7 +136,7 @@ describe("trainCommand", () => {
   test("writes the tasks, the skill's body and SkillOpt's config into the output folder, runs SkillOpt on it, and writes the trained SKILL.md", async () => {
     const out = join(dir, "out");
     const { d, ran, printed } = deps();
-    expect(await trainCommand({ plugin: "jira", out }, d)).toBe(0);
+    expect(await trainCommand({ suite: "jira", out }, d)).toBe(0);
     expect(readFileSync(join(out, "skill_init.md"), "utf8")).toBe("# Jira\n\nSearch with JQL.\n");
     expect(JSON.parse(readFileSync(join(out, "splits", "val", "items.json"), "utf8"))).toEqual([{ id: "b", task_type: "count", question: "question b" }]);
     const config = join(out, "skillopt-config.yaml");
@@ -156,7 +155,7 @@ describe("trainCommand", () => {
     const config = join(dir, "mine.yaml");
     writeFileSync(config, "train:\n  num_epochs: 5\n");
     const { d } = deps();
-    await trainCommand({ plugin: "jira", out, config }, d);
+    await trainCommand({ suite: "jira", out, config }, d);
     expect((Bun.YAML.parse(readFileSync(join(out, "skillopt-config.yaml"), "utf8")) as { train: { num_epochs: number } }).train.num_epochs).toBe(5);
   });
 
@@ -166,7 +165,7 @@ describe("trainCommand", () => {
     mkdirSync(out);
     writeFileSync(join(out, "old.txt"), "x");
     const { d, ran } = deps();
-    await expect(trainCommand({ plugin: "jira", out }, d)).rejects.toThrow("isn't empty");
+    await expect(trainCommand({ suite: "jira", out }, d)).rejects.toThrow("isn't empty");
     expect(ran).toEqual([]);
   });
 
@@ -176,7 +175,7 @@ describe("trainCommand", () => {
     const config = join(dir, "hosted.yaml");
     writeFileSync(config, "model:\n  optimizer_openai_compatible_base_url: https://api.example.com/v1\n  optimizer_openai_compatible_api_key: sk-test\n");
     const { d, secrets } = deps();
-    await trainCommand({ plugin: "jira", out, config }, d);
+    await trainCommand({ suite: "jira", out, config }, d);
     const written = readFileSync(join(out, "skillopt-config.yaml"), "utf8");
     expect(written).not.toContain("sk-test");
     expect(written).not.toContain("api_key");
@@ -186,16 +185,16 @@ describe("trainCommand", () => {
   test("a SkillOpt that ends well but writes no best skill is an error saying so", async () => {
     const out = join(dir, "out");
     const { d } = deps({ best: null });
-    await expect(trainCommand({ plugin: "jira", out }, d)).rejects.toThrow(`SkillOpt wrote no best skill in ${join(out, "skillopt")}`);
+    await expect(trainCommand({ suite: "jira", out }, d)).rejects.toThrow(`SkillOpt wrote no best skill in ${join(out, "skillopt")}`);
   });
 
-  test("a plugin that can't be loaded leaves no output folder behind", async () => {
+  test("a suite that can't be loaded leaves no output folder behind", async () => {
     const out = join(dir, "out");
     const { d } = deps();
-    d.loadTraining = async () => {
-      throw new Error("the nope plugin has no training data");
+    d.loadSuite = async () => {
+      throw new Error('no suite "nope"');
     };
-    await expect(trainCommand({ plugin: "nope", out }, d)).rejects.toThrow("no training data");
+    await expect(trainCommand({ suite: "nope", out }, d)).rejects.toThrow("no suite");
     expect(existsSync(out)).toBe(false);
   });
 
@@ -205,16 +204,16 @@ describe("trainCommand", () => {
     const out = join(dir, "out");
     const noModel = deps();
     noModel.d.env = {};
-    await expect(trainCommand({ plugin: "jira", out }, noModel.d)).rejects.toThrow("no model endpoint");
+    await expect(trainCommand({ suite: "jira", out }, noModel.d)).rejects.toThrow("no model endpoint");
     expect(existsSync(out)).toBe(false);
-    await expect(trainCommand({ plugin: "jira", out, config: join(dir, "missing.yaml") }, deps().d)).rejects.toThrow();
+    await expect(trainCommand({ suite: "jira", out, config: join(dir, "missing.yaml") }, deps().d)).rejects.toThrow();
     expect(existsSync(out)).toBe(false);
   });
 
   test("a SkillOpt that fails leaves no SKILL.md and its exit code is the command's", async () => {
     const out = join(dir, "out");
     const { d } = deps({ code: 3 });
-    expect(await trainCommand({ plugin: "jira", out }, d)).toBe(3);
+    expect(await trainCommand({ suite: "jira", out }, d)).toBe(3);
     expect(existsSync(join(out, "SKILL.md"))).toBe(false);
   });
 
@@ -222,7 +221,7 @@ describe("trainCommand", () => {
     const { d, ran } = deps();
     d.now = () => new Date("2026-10-19T14:05:09Z");
     d.resultsDir = dir;
-    await trainCommand({ plugin: "jira" }, d);
+    await trainCommand({ suite: "jira" }, d);
     expect(ran[0]!.at(-1)).toBe(join(dir, "train-jira-20261019-140509", "skillopt-config.yaml"));
   });
 });
@@ -249,12 +248,12 @@ describe("the uv runs get the real home", () => {
   };
 
   test("train's", async () => {
-    expect(await homeSeenBy((argv) => realTrainDeps(async () => ({}) as SkillTraining, "/Users/real").runSkillOpt(argv, {}))).toBe("/Users/real");
+    expect(await homeSeenBy((argv) => realTrainDeps(async () => ({}) as Suite, "/Users/real").runSkillOpt(argv, {}))).toBe("/Users/real");
   });
 
   test("train's gets the keys it's handed in its environment", async () => {
     const file = join(dir, "key.txt");
-    const runSkillOpt = realTrainDeps(async () => ({}) as SkillTraining, "/Users/real").runSkillOpt;
+    const runSkillOpt = realTrainDeps(async () => ({}) as Suite, "/Users/real").runSkillOpt;
     expect(await runSkillOpt(["sh", "-c", `printf %s "$OPTIMIZER_OPENAI_COMPATIBLE_API_KEY" > "${file}"`], { OPTIMIZER_OPENAI_COMPATIBLE_API_KEY: "sk-test" })).toBe(0);
     expect(readFileSync(file, "utf8")).toBe("sk-test");
   });
@@ -270,7 +269,7 @@ describe("the uv runs without a real home to give back", () => {
     const dir = mkdtempSync(join(tmpdir(), "model-bench-nohome-"));
     try {
       const file = join(dir, "home.txt");
-      const run = realTrainDeps(async () => ({}) as SkillTraining, undefined).runSkillOpt;
+      const run = realTrainDeps(async () => ({}) as Suite, undefined).runSkillOpt;
       expect(await run(["sh", "-c", `printf %s "\${HOME-unset}" > "${file}"`], {})).toBe(0);
       expect(readFileSync(file, "utf8")).toBe(process.env.HOME ?? "unset");
       const update = realUpdateDeps(undefined).run;

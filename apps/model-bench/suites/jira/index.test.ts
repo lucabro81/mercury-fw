@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { createExpect } from "../../../../apps/cli/src/e2e/expect.ts";
-import type { Call, Run } from "../../../../apps/model-bench/src/contract.ts";
-import { selectTasks } from "../../../../apps/model-bench/src/harness.ts";
-import training from "./index.ts";
+import { createExpect } from "@mercury-fw/cli/e2e";
+import type { Call, Run } from "../../src/contract.ts";
+import { selectTasks } from "../../src/harness.ts";
+import suite from "./index.ts";
 import { ACCOUNTS } from "./world.ts";
 
 /** A jiraCommand call that worked. */
@@ -16,7 +16,7 @@ const keysOf = (project: string, numbers: number[]) => numbers.map((n) => `${pro
 function check(id: string, turns: Array<{ calls: Call[]; answer: string }>) {
   const run: Run = { turns: turns.map((t) => ({ ...t, seconds: 1 })), last: { ...turns.at(-1)!, seconds: 1 } };
   const recorder = createExpect(run);
-  training.tasks.find((t) => t.id === id)!.check(run, recorder.expect);
+  suite.tasks.find((t) => t.id === id)!.check(run, recorder.expect);
   return recorder.checks().filter((c) => !c.ok).map((c) => c.label);
 }
 
@@ -335,32 +335,34 @@ describe("the checks read what the model did, not how it typed it", () => {
   });
 });
 
-describe("the Jira skill's training data", () => {
+describe("the Jira suite", () => {
   test("every task can run: ids unique and safe, turns that start with text", () => {
-    expect(() => selectTasks(training.tasks, {})).not.toThrow();
+    expect(() => selectTasks(suite.tasks, {})).not.toThrow();
   });
 
   // The sizes the comparison needs (the trainer's README, "Measuring a gain"):
   // fewer test or val tasks can't tell a 10-point gain from noise.
   test("the wiki note goes to exactly the tasks that look a project up in it", () => {
-    expect(training.tasks.filter((t) => t.vault !== undefined).map((t) => t.id).sort()).toEqual(["h-wiki-hit", "h-wiki-hit-backoffice", "h-wiki-hit-it"]);
+    expect(suite.tasks.filter((t) => t.vault !== undefined).map((t) => t.id).sort()).toEqual(["h-wiki-hit", "h-wiki-hit-backoffice", "h-wiki-hit-it"]);
   });
 
   test("at least 50 test tasks and 30 val tasks", () => {
-    expect(training.tasks.filter((t) => t.split === "test").length).toBeGreaterThanOrEqual(50);
-    expect(training.tasks.filter((t) => t.split === "val").length).toBeGreaterThanOrEqual(30);
+    expect(suite.tasks.filter((t) => t.split === "test").length).toBeGreaterThanOrEqual(50);
+    expect(suite.tasks.filter((t) => t.split === "val").length).toBeGreaterThanOrEqual(30);
   });
 
   test("every split has tasks, and every kind of task is trained on", () => {
-    const of = (split: string) => training.tasks.filter((t) => t.split === split);
+    const of = (split: string) => suite.tasks.filter((t) => t.split === split);
     for (const split of ["train", "val", "test"]) expect(of(split).length).toBeGreaterThan(0);
     const trained = new Set(of("train").map((t) => t.taskType));
-    for (const t of training.tasks) expect(trained.has(t.taskType)).toBe(true);
+    for (const t of suite.tasks) expect(trained.has(t.taskType)).toBe(true);
   });
 
-  test("the plugin builds with the jira skill in it, behind the formatter", () => {
-    const plugin = training.plugin(async () => ({ ok: true, data: {} }));
-    expect(plugin.skills?.map((s) => s.name)).toContain(training.skill);
+  test("the one plugin builds with the jira skill in it, behind the formatter", () => {
+    const plugins = suite.plugins(async () => ({ ok: true, data: {} }));
+    expect(plugins).toHaveLength(1);
+    const plugin = plugins[0]!;
+    expect(plugin.skills?.map((s) => s.name)).toEqual(["jira"]);
     expect(typeof plugin.build).toBe("function");
   });
 });

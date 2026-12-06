@@ -7,7 +7,7 @@
  * production.
  */
 import type { CliResult } from "@mercury-fw/plugin-types";
-import type { FixtureCall } from "../../../../apps/model-bench/src/contract.ts";
+import type { FixtureCall } from "../../src/contract.ts";
 
 /** The size above which `--select-all` is refused too. */
 const SELECT_ALL_CAP = 30000;

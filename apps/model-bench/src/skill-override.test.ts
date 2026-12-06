@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
-import { withSkill } from "./skill-override.ts";
+import { soleSkill, withSkill, withSkillIn } from "./skill-override.ts";
 
 const jira = { name: "jira", description: "Query and act on Jira issues.", body: "original jira body\n" };
 const other = { name: "jql", description: "Write JQL.", body: "jql body\n" };
@@ -62,5 +62,43 @@ describe("withSkill", () => {
 
   test("a skill the plugin doesn't have is an error even without a candidate", () => {
     expect(() => withSkill(plugin(), "bitbucket", undefined)).toThrow('no "bitbucket" skill');
+  });
+});
+
+/** A plugin named `name` with `skills`. */
+const pluginWith = (name: string, skills: Array<{ name: string; description: string; body: string }>) =>
+  ({ apiVersion: PLUGIN_API_VERSION, name, actsAs: "person", skills, build: () => ({}) }) as unknown as Plugin;
+const confluence = { name: "confluence", description: "Read Confluence pages.", body: "confluence body\n" };
+
+describe("withSkillIn", () => {
+  test("puts the candidate in the plugin that has the skill, the other plugins untouched", () => {
+    const plugins = [pluginWith("confluence", [confluence]), plugin()];
+    const result = withSkillIn(plugins, "jira", "candidate body\n");
+    expect(result[0]).toBe(plugins[0]!);
+    expect(result[1]!.skills).toEqual([{ ...jira, body: "candidate body\n" }, other]);
+  });
+
+  test("without a candidate, every plugin is the one it was given", () => {
+    const plugins = [pluginWith("confluence", [confluence]), plugin()];
+    expect(withSkillIn(plugins, "confluence", undefined)).toEqual(plugins);
+  });
+
+  test("a skill no plugin has is an error naming every skill the plugins have", () => {
+    const plugins = [pluginWith("confluence", [confluence]), plugin()];
+    expect(() => withSkillIn(plugins, "bitbucket", "x")).toThrow('no plugin of the suite has a "bitbucket" skill (they have: confluence, jira, jql)');
+  });
+});
+
+describe("soleSkill", () => {
+  test("is the name of the one skill the plugins have", () => {
+    expect(soleSkill([pluginWith("confluence", [confluence]), pluginWith("web", [])])).toBe("confluence");
+  });
+
+  test("refuses plugins with no skill", () => {
+    expect(() => soleSkill([pluginWith("web", [])])).toThrow("the suite's plugins have no skill");
+  });
+
+  test("refuses plugins with several skills, naming them", () => {
+    expect(() => soleSkill([plugin()])).toThrow("the suite's plugins have several skills (jira, jql): name one");
   });
 });
