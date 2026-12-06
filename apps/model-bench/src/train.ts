@@ -140,7 +140,7 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
     split_dir: splits,
     out_root: skilloptOut,
     mercury_command: [process.execPath, join(import.meta.dir, "bin.ts")],
-    mercury_plugin: opts.suite,
+    mercury_suite: opts.suite,
     mercury_model: opts.model,
     mercury_skill: skillName,
   };

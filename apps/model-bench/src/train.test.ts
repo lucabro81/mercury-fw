@@ -55,7 +55,7 @@ describe("skillFile", () => {
 
 describe("trainConfig", () => {
   const defaults = { train: { num_epochs: 2, batch_size: 8 }, model: { backend: "openai_compatible", openai_compatible_max_tokens: 32000 } };
-  const env = { name: "mercury", skill_init: "/out/skill_init.md", split_mode: "split_dir", split_dir: "/out/splits", out_root: "/out/skillopt", mercury_command: ["bun", "/repo/bin.ts"], mercury_plugin: "jira" };
+  const env = { name: "mercury", skill_init: "/out/skill_init.md", split_mode: "split_dir", split_dir: "/out/splits", out_root: "/out/skillopt", mercury_command: ["bun", "/repo/bin.ts"], mercury_suite: "jira" };
 
   test("the model is the one the skill runs on, Ollama's OpenAI-compatible endpoint, for the optimizer and the target", () => {
     const cfg = trainConfig(defaults, {}, env, { OLLAMA_HOST: "http://192.168.90.217:11434/", OLLAMA_MODEL: "qwen3.8:27b" });
@@ -143,7 +143,7 @@ describe("trainCommand", () => {
     expect(ran).toHaveLength(1);
     expect(ran[0]!.slice(-5)).toEqual(["-m", "mercury_skillopt", "train", "--config", config]);
     const cfg = Bun.YAML.parse(readFileSync(config, "utf8")) as { env: Record<string, unknown>; evaluation: { gate_metric: string } };
-    expect(cfg.env).toMatchObject({ name: "mercury", skill_init: join(out, "skill_init.md"), split_dir: join(out, "splits"), out_root: join(out, "skillopt"), mercury_plugin: "jira", mercury_model: "q", mercury_skill: "jira" });
+    expect(cfg.env).toMatchObject({ name: "mercury", skill_init: join(out, "skill_init.md"), split_dir: join(out, "splits"), out_root: join(out, "skillopt"), mercury_suite: "jira", mercury_model: "q", mercury_skill: "jira" });
     expect((cfg as unknown as { model: Record<string, unknown> }).model).toMatchObject({ optimizer: "m", openai_compatible_model: "m", openai_compatible_base_url: "http://h:11434/v1" });
     expect(cfg.env.mercury_command).toEqual([process.execPath, join(import.meta.dir, "bin.ts")]);
     expect(cfg.evaluation.gate_metric).toBe("soft");

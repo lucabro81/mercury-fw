@@ -71,7 +71,7 @@ const realDeps: CommandDeps = {
     removeVault: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
-  conditions: (skills, name, model) => collectConditions(skills, dirname(suitePath(name)), { git, model }),
+  conditions: (skills, name, model) => collectConditions(skills, dirname(suitePath(name)), { git, model, suite: name }),
   resultsDir: join(import.meta.dir, "..", "results"),
   now: () => new Date(),
   print: console.log,
@@ -114,18 +114,26 @@ function asRunFile(data: unknown, path: string): RunFile {
   return data as RunFile;
 }
 
-/** The results a combination's file at `path` already has, to resume from:
- * none when there's no file or it was cut short before its conditions were
- * taken. Throws, naming it, when it isn't a run's or was made under other
- * conditions than `conditions`. */
-async function keptResults(path: string, conditions: RunConditions): Promise<RunResult[]> {
+/** The results a combination's file at `path` already has, to resume a run
+ * of the tasks `ids` over `repeats` repeats from: none when there's no file or
+ * it was cut short before its conditions were taken, and none of the tasks
+ * that couldn't run, which run again. Throws, naming it, when it isn't a
+ * run's, was made on a tree with changes or under other conditions than
+ * `conditions`, or holds results this run doesn't ask for. */
+async function keptResults(path: string, conditions: RunConditions, ids: string[], repeats: number): Promise<RunResult[]> {
   if (!(await Bun.file(path).exists())) return [];
   const file = asRunFile(await Bun.file(path).json(), path);
   if (file.conditions === null) return [];
+  if (!file.conditions.clean || !conditions.clean) throw new Error(`${path} was made on a tree with uncommitted changes, so it can't be resumed: commit, then run on another --out`);
   const differ: string[] = conditionsDiffer(file.conditions, conditions);
   if (JSON.stringify(file.conditions.skills) !== JSON.stringify(conditions.skills)) differ.push("skills");
   if (differ.length > 0) throw new Error(`${path} was made under other conditions (${differ.join(", ")}): use another --out, or remove it`);
-  return file.results;
+  const extra = file.results.filter((r) => !ids.includes(r.id) || r.repeat > repeats);
+  if (extra.length > 0) {
+    const named = extra.map((r) => `${r.id} #${r.repeat}`).join(", ");
+    throw new Error(`${path} has results this run doesn't ask for (${named}): use another --out, or the same --task, --split and --repeat`);
+  }
+  return file.results.filter((r) => r.error === undefined);
 }
 
 /** One combination of the run: a suite, a model, a setup, and where it stands. */
@@ -162,6 +170,8 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
   if (opts.suites.length > 1 && (opts.setups !== undefined || opts.split !== undefined || opts.ids !== undefined)) {
     throw new Error("--setup, --split and --task go with one suite: with several, each runs every task with all its skills on");
   }
+  const twice = opts.suites.find((s, i) => opts.suites.indexOf(s) !== i);
+  if (twice !== undefined) throw new Error(`the suite "${twice}" is named twice`);
   const models = pickModels(await deps.loadModels(), opts.models);
   const shown = new Map<string, ModelShown>();
   for (const model of models) shown.set(model.key, await deps.showModel(model));
@@ -174,6 +184,7 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
       ...(opts.split === undefined ? {} : { split: opts.split }),
       ...(opts.ids === undefined ? {} : { ids: opts.ids }),
     });
+    if (tasks.length === 0) throw new Error(`the ${name} suite has no task to run${opts.split === undefined ? "" : ` in the ${opts.split} split`}`);
     const setups = await statesFor(definition, opts);
     for (const model of models) for (const states of setups) planned.push({ suite: name, definition, tasks, model, states });
   }
@@ -183,10 +194,14 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
   if (out !== undefined) await mkdir(out, { recursive: true });
 
   const combinations: Combination[] = [];
+  const names = new Set<string>();
   for (const p of planned) {
     const conditions = await deps.conditions(skillsRan(p.definition, p.states), p.suite, { ...p.model, ...shown.get(p.model.key)! });
-    const file = out === undefined ? undefined : join(out, comboName(p.suite, p.model.key, setupSlug(p.states, conditions.skills)));
-    const kept = file === undefined ? [] : await keptResults(`${file}.json`, conditions);
+    const name = comboName(p.suite, p.model.key, setupSlug(p.states, conditions.skills));
+    if (names.has(name)) throw new Error(`two combinations would write to the same file, ${name}: give the models keys that differ in letters or digits`);
+    names.add(name);
+    const file = out === undefined ? undefined : join(out, name);
+    const kept = file === undefined ? [] : await keptResults(`${file}.json`, conditions, p.tasks.map((t) => t.id), repeats);
     const todo = missingPairs(p.tasks.map((t) => t.id), repeats, kept);
     combinations.push({ ...p, conditions, setup: setupLabel(p.states, conditions.skills), ...(file === undefined ? {} : { file }), kept, todo });
   }

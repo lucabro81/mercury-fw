@@ -35,7 +35,7 @@ const confluence: Suite = {
   tasks: [task("c1", "done"), task("c2", "done")],
 };
 
-const CONDITIONS: RunConditions = { commit: "abc123", clean: true, modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s" }, data: "d" };
+const CONDITIONS: RunConditions = { commit: "abc123", clean: true, suite: "jira", modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s" }, data: "d" };
 
 const ENTRY: ModelEntry = { key: "q", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } };
 const SHOWN = { quantization: "Q4_K_M", capabilities: ["tools"] };
@@ -246,6 +246,9 @@ describe("runCommand", () => {
   });
 });
 
+/** A finished result of `id` in repeat 1, as a combination's file keeps it. */
+const kept = (id: string, over: Record<string, unknown> = {}) => ({ id, split: "train", taskType: "t", hard: 1, soft: 1, checks: [], turns: [], unmatched: [], seconds: 1, repeat: 1, ...over });
+
 describe("runCommand, the matrix", () => {
   /** Deps recording each conversation as [suite's plugin, model key, skills]. */
   function recording() {
@@ -324,8 +327,7 @@ describe("runCommand, the matrix", () => {
   test("a rerun on the same --out runs only what a cut-short combination is missing", async () => {
     const out = join(dir, "out");
     mkdirSync(out);
-    const kept = { id: "a", split: "train", taskType: "t", hard: 1, soft: 1, checks: [], turns: [], unmatched: [], seconds: 1, repeat: 1 };
-    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: CONDITIONS, results: [kept] }));
+    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: CONDITIONS, results: [kept("a")] }));
     let opened = 0;
     await runCommand({ suites: ["jira"], models: ["q"], out }, deps(() => void opened++).deps);
     expect(opened).toBe(1);
@@ -333,6 +335,60 @@ describe("runCommand, the matrix", () => {
       ["a", 1],
       ["b", 1],
     ]);
+  });
+
+  // A resume took a result with an error as done: a run cut short by an endpoint
+  // that went down could never be finished, its tasks failed for good.
+  test("a rerun runs again the tasks that couldn't run: they aren't a score", async () => {
+    const out = join(dir, "out");
+    mkdirSync(out);
+    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: CONDITIONS, results: [kept("a", { hard: 0, soft: 0, error: "model unreachable" }), kept("b")] }));
+    let opened = 0;
+    expect(await runCommand({ suites: ["jira"], models: ["q"], out }, deps(() => void opened++).deps)).toBe(0);
+    expect(opened).toBe(1);
+    expect(readJson(combo(out, "jira__q__jira-on")).map((r) => [r.id, r.repeat, "error" in r])).toEqual([
+      ["b", 1, false],
+      ["a", 1, false],
+    ]);
+  });
+
+  // A dirty tree's commit isn't the code that ran, so a resume can't tell it runs the same code;
+  // the refusal used to name "clean" as the condition that differed, though nothing did.
+  test("a file made on a tree with changes can't be resumed, and says why", async () => {
+    const out = join(dir, "out");
+    mkdirSync(out);
+    const dirty = { ...CONDITIONS, clean: false };
+    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: dirty, results: [kept("a")] }));
+    const d = deps();
+    d.deps.conditions = async () => dirty;
+    await expect(runCommand({ suites: ["jira"], models: ["q"], out }, d.deps)).rejects.toThrow(
+      `${combo(out, "jira__q__jira-on")} was made on a tree with uncommitted changes, so it can't be resumed: commit, then run on another --out`,
+    );
+  });
+
+  test("a file with results this run doesn't ask for is refused: its scorecard would mix them in", async () => {
+    const out = join(dir, "out");
+    mkdirSync(out);
+    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: CONDITIONS, results: [kept("a"), kept("a", { repeat: 2 }), kept("z")] }));
+    await expect(runCommand({ suites: ["jira"], models: ["q"], out }, deps().deps)).rejects.toThrow(
+      `${combo(out, "jira__q__jira-on")} has results this run doesn't ask for (a #2, z #1): use another --out, or the same --task, --split and --repeat`,
+    );
+  });
+
+  test("a suite with no task to run is refused before any task", async () => {
+    await expect(runCommand({ suites: ["jira"], models: ["q"], split: "test", out: join(dir, "out") }, deps().deps)).rejects.toThrow("the jira suite has no task to run in the test split");
+  });
+
+  test("a suite named twice is refused", async () => {
+    await expect(runCommand({ suites: ["jira", "jira"], models: ["q"], out: join(dir, "out") }, deps().deps)).rejects.toThrow('the suite "jira" is named twice');
+  });
+
+  test("two combinations that would write to the same file are refused before any task", async () => {
+    const d = deps();
+    d.deps.loadModels = async () => ({ "a/b": { ...ENTRY, key: "a/b" }, "a-b": { ...ENTRY, key: "a-b" } });
+    await expect(runCommand({ suites: ["jira"], models: ["a/b", "a-b"], out: join(dir, "out") }, d.deps)).rejects.toThrow(
+      "two combinations would write to the same file, jira__a-b__jira-on: give the models keys that differ in letters or digits",
+    );
   });
 
   test("a file cut short before its conditions were taken starts over", async () => {
@@ -411,7 +467,7 @@ describe("compareCommand", () => {
     const { deps: d, printed } = deps();
     expect(await compareCommand({ a: file("b.json", "s1", [true, false]), b: file("c.json", "s2", [true, true]) }, d)).toBe(0);
     expect(printed[1]).toBe("2 tasks in common, 1 repeat a task in A, 1 in B");
-    expect(printed).toContainEqual(expect.stringMatching(/^On this suite, on the same model: A and B can.t be told apart, B \+50\.0 points/));
+    expect(printed).toContainEqual(expect.stringMatching(/^On the jira suite, on the same model: A and B can.t be told apart, B \+50\.0 points/));
   });
 
   test("a file that isn't a run's results is refused, naming it", async () => {

@@ -18,7 +18,7 @@ from skillopt.envs.base import EnvAdapter
 
 
 class MercuryAdapter(EnvAdapter):
-    """The tasks of the suite `mercury_plugin`, from the split folder
+    """The tasks of the suite `mercury_suite`, from the split folder
     `model-bench train` writes, run by `mercury_command` (the argv that starts
     model-bench) on `mercury_model` (a models.yaml key), the candidate in place
     of the skill `mercury_skill`."""
@@ -28,7 +28,7 @@ class MercuryAdapter(EnvAdapter):
         split_dir: str = "",
         split_mode: str = "split_dir",
         mercury_command: list[str] | None = None,
-        mercury_plugin: str = "",
+        mercury_suite: str = "",
         mercury_model: str = "",
         mercury_skill: str = "",
         analyst_workers: int = 2,
@@ -39,7 +39,7 @@ class MercuryAdapter(EnvAdapter):
         limit: int = 0,
     ) -> None:
         self.mercury_command = list(mercury_command or [])
-        self.mercury_plugin = mercury_plugin
+        self.mercury_suite = mercury_suite
         self.mercury_model = mercury_model
         self.mercury_skill = mercury_skill
         # Read by the inherited reflect.
@@ -77,7 +77,7 @@ class MercuryAdapter(EnvAdapter):
         results_path = os.path.join(out_dir, "results.json")
         if os.path.exists(results_path):
             os.remove(results_path)
-        argv = [*self.mercury_command, "run", self.mercury_plugin, "--models", self.mercury_model, "--setup", f"{self.mercury_skill}={skill_path}", "--skillopt-out", out_dir, "--task", *ids]
+        argv = [*self.mercury_command, "run", self.mercury_suite, "--models", self.mercury_model, "--setup", f"{self.mercury_skill}={skill_path}", "--skillopt-out", out_dir, "--task", *ids]
         proc = subprocess.run(argv, capture_output=True, text=True)
         if not os.path.isfile(results_path):
             raise RuntimeError(f"model-bench exited {proc.returncode} without results: {proc.stderr.strip()[-2000:]}")

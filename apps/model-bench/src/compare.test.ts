@@ -4,7 +4,7 @@ import type { RunConditions } from "./conditions.ts";
 import type { Split } from "./contract.ts";
 import type { RunFile, RunResult } from "./main.ts";
 
-const CONDITIONS: RunConditions = { commit: "c1", clean: true, modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s1" }, data: "d1" };
+const CONDITIONS: RunConditions = { commit: "c1", clean: true, suite: "jira", modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s1" }, data: "d1" };
 
 /** Another skill body: the variable of a skill comparison. */
 const OTHER_SKILL = { skills: { jira: "s2" } };
@@ -75,6 +75,9 @@ describe("compareRuns", () => {
   test("runs on another commit or another version of the suite are refused, the differences named", () => {
     expect(() => compareRuns(run({ "count-1": [true] }), run({ "count-1": [true] }, { commit: "c2", data: "d2" }))).toThrow(
       "the runs weren't made on the same code and suite (commit, data)",
+    );
+    expect(() => compareRuns(run({ "count-1": [true] }), run({ "count-1": [true] }, { suite: "confluence" }))).toThrow(
+      "the runs weren't made on the same code and suite (suite)",
     );
   });
 
@@ -154,7 +157,7 @@ describe("formatComparison", () => {
       "─".repeat(line(["Type ", "Tasks", "A success", "A ✓/~/✗", "B success", "B ✓/~/✗"]).length),
       line(["Total", "    3", "      67%", "  2/0/1", "      83%", "  2/1/0"]),
     ]);
-    expect(lines).toContainEqual(expect.stringMatching(/^On this suite, on the same model: A and B can't be told apart, B \+16\.7 points \(95% bounds -\d+\.\d to \+\d+\.\d\), within the noise$/));
+    expect(lines).toContainEqual(expect.stringMatching(/^On the jira suite, on the same model: A and B can't be told apart, B \+16\.7 points \(95% bounds -\d+\.\d to \+\d+\.\d\), within the noise$/));
     expect(lines).toContain("by task type, B against A: count +50.0 points (2 tasks), list -50.0 points (1 task)");
     expect(lines).toContain("changed box: count-2 (count) always ✗ → always ✓");
     expect(lines).toContain("changed box: list-1 (list) always ✓ → mixed");
@@ -167,14 +170,14 @@ describe("formatComparison", () => {
     const lines = formatComparison(compareRuns(a, b));
     expect(lines[0]).toBe("A = k (m, q) · B = g (gemma4:31b, Q4_K_M)");
     const c = compareRuns(a, b);
-    expect(lines).toContain(`On this suite, with the same setup: B solves 100.0 points more than A, at least +${(c.lower * 100).toFixed(1)} (95% bounds +${(c.lower * 100).toFixed(1)} to +${(c.upper * 100).toFixed(1)}): beyond the noise`);
+    expect(lines).toContain(`On the jira suite, with the same setup: B solves 100.0 points more than A, at least +${(c.lower * 100).toFixed(1)} (95% bounds +${(c.lower * 100).toFixed(1)} to +${(c.upper * 100).toFixed(1)}): beyond the noise`);
   });
 
   test("fewer is said as fewer, by its upper bound", () => {
     const a = run(tasks("count", 30, 2, true));
     const b = run(tasks("count", 30, 2, false), OTHER_SKILL);
     const c = compareRuns(a, b);
-    expect(formatComparison(c)).toContain(`On this suite, on the same model: B solves 100.0 points fewer than A, at least ${(-c.upper * 100).toFixed(1)} (95% bounds ${(c.lower * 100).toFixed(1)} to ${(c.upper * 100).toFixed(1)}): beyond the noise`);
+    expect(formatComparison(c)).toContain(`On the jira suite, on the same model: B solves 100.0 points fewer than A, at least ${(-c.upper * 100).toFixed(1)} (95% bounds ${(c.lower * 100).toFixed(1)} to ${(c.upper * 100).toFixed(1)}): beyond the noise`);
   });
 
   test("the test-split warning only for a candidate skill; the A/A note; failed runs", () => {

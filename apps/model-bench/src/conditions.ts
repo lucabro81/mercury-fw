@@ -17,6 +17,8 @@ export type RunConditions = {
    * doesn't track don't count (a run's own --json file, a candidate skill): the skill and the training
    * data have hashes of their own. */
   clean: boolean;
+  /** The suite's name. */
+  suite: string;
   /** The model's key in models.yaml: a name only, what it points to is what counts. */
   modelKey: string;
   /** The model's name on its Ollama. */
@@ -43,6 +45,8 @@ export type ConditionsDeps = {
   git: (args: string[]) => Promise<string>;
   /** The model the run uses. */
   model: RunModel;
+  /** The suite's name. */
+  suite: string;
 };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -73,6 +77,7 @@ export async function collectConditions(skills: SkillsRan, dataDir: string, deps
   return {
     commit: commit.trim(),
     clean: status.trim() === "",
+    suite: deps.suite,
     modelKey: deps.model.key,
     model: deps.model.model,
     host: deps.model.host,
@@ -96,6 +101,7 @@ export function conditionsDiffer(a: RunConditions, b: RunConditions): Array<keyo
   const differ: Array<keyof RunConditions> = [];
   if (a.commit !== b.commit) differ.push("commit");
   if (!a.clean || !b.clean) differ.push("clean");
+  if (a.suite !== b.suite) differ.push("suite");
   if (a.model !== b.model) differ.push("model");
   if (a.host !== b.host) differ.push("host");
   if (!sameSettings(a.settings, b.settings)) differ.push("settings");

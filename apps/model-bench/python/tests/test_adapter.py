@@ -33,7 +33,7 @@ class AdapterTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
-        self.adapter = MercuryAdapter(split_dir=write_splits(self.root), split_mode="split_dir", mercury_command=FAKE, mercury_plugin="jira", mercury_model="q", mercury_skill="jira")
+        self.adapter = MercuryAdapter(split_dir=write_splits(self.root), split_mode="split_dir", mercury_command=FAKE, mercury_suite="jira", mercury_model="q", mercury_skill="jira")
         self.adapter.setup({"split_dir": self.adapter.dataloader.split_dir, "split_mode": "split_dir"})
         os.environ.pop("FAKE_HARNESS_MODE", None)
 

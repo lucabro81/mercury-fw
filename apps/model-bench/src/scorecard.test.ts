@@ -24,6 +24,7 @@ const runs = (id: string, taskType: string, passes: boolean[], over: Partial<Run
 const CONDITIONS: RunConditions = {
   commit: "abc1234def",
   clean: true,
+  suite: "jira",
   modelKey: "q",
   model: "qwen3.8:27b",
   host: "http://h",

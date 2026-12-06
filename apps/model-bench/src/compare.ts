@@ -25,6 +25,8 @@ export type Variable = "model" | "skills" | "none";
 export type Box = "always ✓" | "mixed" | "always ✗";
 
 export type Comparison = {
+  /** The suite both runs are of. */
+  suite: string;
   variable: Variable;
   /** What A and B are, by what differs. */
   labels: { a: string; b: string };
@@ -71,7 +73,7 @@ function scores(results: RunResult[]): Map<string, TaskScore> {
   );
 }
 
-const CODE = ["commit", "clean", "data"];
+const CODE = ["commit", "clean", "suite", "data"];
 const MODEL = ["model", "host", "settings", "quantization"];
 
 /** The model as a label: its key, its name and quantization. */
@@ -123,6 +125,7 @@ export function compareRuns(a: RunFile, b: RunFile, { resamples = 10000, seed = 
   };
   const range = (s: Map<string, TaskScore>): [number, number] => [Math.min(...common.map((id) => s.get(id)!.repeats)), Math.max(...common.map((id) => s.get(id)!.repeats))];
   return {
+    suite: a.conditions.suite,
     variable,
     labels: { a: label(a.conditions), b: label(b.conditions) },
     tasks: common.length,
@@ -164,10 +167,10 @@ export function formatComparison(c: Comparison): string[] {
   const bounds = `95% bounds ${points(c.lower)} to ${points(c.upper)}`;
   const verdict =
     c.verdict === "more"
-      ? `On this suite, ${scope}: B solves ${(c.gain * 100).toFixed(1)} points more than A, at least ${points(c.lower)} (${bounds}): beyond the noise`
+      ? `On the ${c.suite} suite, ${scope}: B solves ${(c.gain * 100).toFixed(1)} points more than A, at least ${points(c.lower)} (${bounds}): beyond the noise`
       : c.verdict === "fewer"
-        ? `On this suite, ${scope}: B solves ${(-c.gain * 100).toFixed(1)} points fewer than A, at least ${(-c.upper * 100).toFixed(1)} (${bounds}): beyond the noise`
-        : `On this suite, ${scope}: A and B can't be told apart, B ${points(c.gain)} points (${bounds}), within the noise`;
+        ? `On the ${c.suite} suite, ${scope}: B solves ${(-c.gain * 100).toFixed(1)} points fewer than A, at least ${(-c.upper * 100).toFixed(1)} (${bounds}): beyond the noise`
+        : `On the ${c.suite} suite, ${scope}: A and B can't be told apart, B ${points(c.gain)} points (${bounds}), within the noise`;
   const lines = [
     `A = ${c.labels.a} · B = ${c.labels.b}`,
     `${plural(c.tasks, "task")} in common, ${plural(c.repeats.a, "repeat")} a task in A, ${c.repeats.b} in B`,

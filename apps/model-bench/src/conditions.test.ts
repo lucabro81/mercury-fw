@@ -20,6 +20,7 @@ const MODEL = { key: "qwen3.8", model: "qwen3.8:27b", host: "http://ollama.examp
 const deps = (over: Partial<ConditionsDeps> = {}): ConditionsDeps => ({
   git: async (args) => (args[0] === "rev-parse" ? "abc123\n" : ""),
   model: MODEL,
+  suite: "jira",
   ...over,
 });
 
@@ -29,6 +30,7 @@ describe("collectConditions", () => {
     expect(conditions).toEqual({
       commit: "abc123",
       clean: true,
+      suite: "jira",
       modelKey: "qwen3.8",
       model: "qwen3.8:27b",
       host: "http://ollama.example:11434",
@@ -85,7 +87,7 @@ describe("collectConditions", () => {
 });
 
 describe("conditionsDiffer", () => {
-  const base: RunConditions = { commit: "c1", clean: true, modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "Q4_K_M", capabilities: [], skills: { jira: "s1" }, data: "d1" };
+  const base: RunConditions = { commit: "c1", clean: true, suite: "jira", modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "Q4_K_M", capabilities: [], skills: { jira: "s1" }, data: "d1" };
 
   test("two runs that differ only in the skill compare", () => {
     expect(conditionsDiffer(base, { ...base, skills: { jira: "off" } })).toEqual([]);
@@ -93,6 +95,10 @@ describe("conditionsDiffer", () => {
 
   test("the model's key is a name only: two keys for the same model and settings compare", () => {
     expect(conditionsDiffer(base, { ...base, modelKey: "other" })).toEqual([]);
+  });
+
+  test("another suite is a difference", () => {
+    expect(conditionsDiffer(base, { ...base, suite: "confluence" })).toEqual(["suite"]);
   });
 
   test("another quantization of the same model is a difference", () => {
