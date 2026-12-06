@@ -3,8 +3,8 @@ name: CI
 # Checks every pull request before it reaches main: the typecheck, every test,
 # and the pack check publishing runs (type declarations built, every public
 # package's pack as expected, every private one on check-pack's list). Without
-# it the first to see a broken pack was the publish after the merge. The skill
-# trainer's SkillOpt adapter is tested in a job of its own, inside the SkillOpt
+# it the first to see a broken pack was the publish after the merge. The model
+# bench's SkillOpt adapter is tested in a job of its own, inside the SkillOpt
 # commit it's pinned to, since it needs uv.
 
 on:

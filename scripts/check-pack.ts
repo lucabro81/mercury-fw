@@ -2,7 +2,7 @@
  * Checks what each workspace would publish, before anything is published.
  *
  * - Every workspace is public except the ones that must never reach a
- *   registry (the test bed, the skill trainer, the docs site, the shared
+ *   registry (the test bed, the model bench, the docs site, the shared
  *   tsconfig; the monorepo root isn't a workspace). `bun run test` checks every
  *   workspace against that list too, and CI runs this check on every pull
  *   request (`.github/workflows/ci.yml`), so a mismatch shows up before a publish.

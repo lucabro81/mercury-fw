@@ -2,8 +2,8 @@
 
 A rollout is `model-bench run <suite> --models <key> --setup
 <skill>=<candidate> --task <ids> --skillopt-out <out_dir>`: the tasks run as
-real Mercury turns, and the harness writes what SkillOpt reads (the results, and the conversation of each
-task for reflection) into the rollout folder. Everything about what a task
+real Mercury turns, and the harness writes what SkillOpt reads (the results,
+and the conversation of each task for reflection) into the rollout folder. Everything about what a task
 is, how it's scored and what the analyst sees lives in the TypeScript
 harness; this adapter only runs it and hands its output over.
 """

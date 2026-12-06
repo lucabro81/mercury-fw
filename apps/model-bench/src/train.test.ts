@@ -86,7 +86,7 @@ describe("trainConfig", () => {
     expect(cfg.model).toMatchObject({ optimizer: "gpt-5.5", target: "m", optimizer_openai_compatible_base_url: "https://api.example.com/v1", openai_compatible_base_url: "http://h:11434/v1" });
   });
 
-  test("the env section is the trainer's: a run's config can't point SkillOpt at other tasks or another harness", () => {
+  test("the env section is the bench's: a run's config can't point SkillOpt at other tasks or another harness", () => {
     const cfg = trainConfig(defaults, { env: { split_dir: "/elsewhere", mercury_command: ["rm"] } }, env, { OLLAMA_HOST: "http://h:11434", OLLAMA_MODEL: "m" });
     expect(cfg.env).toEqual(env);
   });

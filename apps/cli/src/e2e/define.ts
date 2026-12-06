@@ -6,7 +6,7 @@
  * app's REPL, or to its HTTP surface as one of the test's users (each a token
  * the app's auth provider knows), possibly in lanes that run at the same time.
  * `mfw e2e` runs them (`runner.ts`). A tool driving Mercury turns of its own
- * (the skill trainer) reads them with `turnFromDump` and checks them with
+ * (the model bench) reads them with `turnFromDump` and checks them with
  * `createExpect`, the same two the runner uses.
  */
 import type { Call, TurnData } from "./dump.ts";

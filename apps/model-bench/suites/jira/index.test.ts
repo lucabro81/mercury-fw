@@ -340,7 +340,7 @@ describe("the Jira suite", () => {
     expect(() => selectTasks(suite.tasks, {})).not.toThrow();
   });
 
-  // The sizes the comparison needs (the trainer's README, "Measuring a gain"):
+  // The sizes the comparison needs (the bench's README, "Measuring a difference"):
   // fewer test or val tasks can't tell a 10-point gain from noise.
   test("the wiki note goes to exactly the tasks that look a project up in it", () => {
     expect(suite.tasks.filter((t) => t.vault !== undefined).map((t) => t.id).sort()).toEqual(["h-wiki-hit", "h-wiki-hit-backoffice", "h-wiki-hit-it"]);

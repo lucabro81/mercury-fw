@@ -1,5 +1,5 @@
 /**
- * How the jira CLI (2.3.2) prints, for the fixtures the skill trainer answers
+ * How the jira CLI (2.3.2) prints, for the fixtures the model bench answers
  * with: the `--select` projection, the refusals without it or past the
  * `--select-all` cap, the commands exempt from it, and the paging of a
  * search. Modelled on what the real CLI printed (see jira-cli.test.ts), so a

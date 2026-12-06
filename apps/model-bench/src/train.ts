@@ -74,7 +74,7 @@ export function skillFile(skill: Pick<Skill, "name" | "description">, body: stri
  * SkillOpt's config: the defaults, then the model the skill runs on (Ollama's
  * OpenAI-compatible endpoint, for the optimizer and the target, which SkillOpt
  * never calls here: the rollouts are the harness's), then the run's own config,
- * then the env section, which is the trainer's alone. Throws when no model is
+ * then the env section, which is the bench's alone. Throws when no model is
  * set either way.
  */
 export function trainConfig(defaults: Config, user: Config, env: Record<string, unknown>, vars: Record<string, string | undefined>): Config {

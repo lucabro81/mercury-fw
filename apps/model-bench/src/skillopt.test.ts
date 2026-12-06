@@ -46,7 +46,7 @@ describe("skilloptArgv", () => {
     ]);
   });
 
-  test("the adapter's folder is the python/ next to the trainer's sources", () => {
+  test("the adapter's folder is the python/ next to the bench's sources", () => {
     expect(PYTHON_DIR).toBe(join(import.meta.dir, "..", "python"));
   });
 });
