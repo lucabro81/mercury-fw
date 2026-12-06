@@ -1,7 +1,7 @@
 # SkillOpt's settings for `model-bench train`, before a run's own --config.
 # Complete on purpose: SkillOpt's own base config isn't installed with it, and
 # its trainer reads most of these without a fallback. `train` adds what it
-# computes (the env section, the model from OLLAMA_HOST and OLLAMA_MODEL), then
+# computes (the env section, the model from the --model entry of models.yaml), then
 # the run's --config on top. Keys and meanings are SkillOpt's: see its
 # configs/_base_/default.yaml at the pinned commit (skillopt.json).
 

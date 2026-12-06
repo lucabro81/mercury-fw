@@ -58,7 +58,7 @@ describe("trainConfig", () => {
   const env = { name: "mercury", skill_init: "/out/skill_init.md", split_mode: "split_dir", split_dir: "/out/splits", out_root: "/out/skillopt", mercury_command: ["bun", "/repo/bin.ts"], mercury_suite: "jira" };
 
   test("the model is the one the skill runs on, Ollama's OpenAI-compatible endpoint, for the optimizer and the target", () => {
-    const cfg = trainConfig(defaults, {}, env, { OLLAMA_HOST: "http://192.168.90.217:11434/", OLLAMA_MODEL: "qwen3.8:27b" });
+    const cfg = trainConfig(defaults, {}, env, { host: "http://192.168.90.217:11434/", model: "qwen3.8:27b" });
     expect(cfg.model).toEqual({
       backend: "openai_compatible",
       openai_compatible_max_tokens: 32000,
@@ -74,27 +74,27 @@ describe("trainConfig", () => {
 
   // The placeholder key went to whatever endpoint the run's config chose, a hosted one included.
   test("a run's config that moves the endpoint gets no placeholder key: its own, or none", () => {
-    const vars = { OLLAMA_HOST: "http://h:11434", OLLAMA_MODEL: "m" };
+    const vars = { host: "http://h:11434", model: "m" };
     expect(trainConfig(defaults, { model: { openai_compatible_base_url: "https://api.example.com/v1" } }, env, vars).model).not.toHaveProperty("openai_compatible_api_key");
     expect(trainConfig(defaults, { model: { openai_compatible_base_url: "https://api.example.com/v1", openai_compatible_api_key: "sk-x" } }, env, vars).model).toMatchObject({ openai_compatible_api_key: "sk-x" });
   });
 
   test("the run's config goes over the defaults and the model, a hosted optimizer with its key included", () => {
     const user = { train: { num_epochs: 4 }, model: { optimizer: "gpt-5.5", optimizer_openai_compatible_base_url: "https://api.example.com/v1", optimizer_openai_compatible_api_key: "sk-test", optimizer_openai_compatible_model: "gpt-5.5" } };
-    const cfg = trainConfig(defaults, user, env, { OLLAMA_HOST: "http://h:11434", OLLAMA_MODEL: "m" });
+    const cfg = trainConfig(defaults, user, env, { host: "http://h:11434", model: "m" });
     expect(cfg.train).toEqual({ num_epochs: 4, batch_size: 8 });
     expect(cfg.model).toMatchObject({ optimizer: "gpt-5.5", target: "m", optimizer_openai_compatible_base_url: "https://api.example.com/v1", openai_compatible_base_url: "http://h:11434/v1" });
   });
 
   test("the env section is the bench's: a run's config can't point SkillOpt at other tasks or another harness", () => {
-    const cfg = trainConfig(defaults, { env: { split_dir: "/elsewhere", mercury_command: ["rm"] } }, env, { OLLAMA_HOST: "http://h:11434", OLLAMA_MODEL: "m" });
+    const cfg = trainConfig(defaults, { env: { split_dir: "/elsewhere", mercury_command: ["rm"] } }, env, { host: "http://h:11434", model: "m" });
     expect(cfg.env).toEqual(env);
   });
 
-  test("without OLLAMA_HOST or OLLAMA_MODEL, and no model in the run's config, there's no model to train with", () => {
-    expect(() => trainConfig(defaults, {}, env, { OLLAMA_MODEL: "m" })).toThrow("OLLAMA_HOST");
-    expect(() => trainConfig(defaults, {}, env, { OLLAMA_HOST: "http://h" })).toThrow("OLLAMA_MODEL");
-    expect(trainConfig(defaults, { model: { optimizer: "o", target: "o", openai_compatible_model: "o", openai_compatible_base_url: "http://x/v1" } }, env, {}).model).toMatchObject({ optimizer: "o" });
+  test("a run's config that empties the endpoint or the model leaves no model to train with, and says where they come from", () => {
+    const entry = { host: "http://h:11434", model: "m" };
+    expect(() => trainConfig(defaults, { model: { openai_compatible_base_url: "" } }, env, entry)).toThrow("no model endpoint: the --model entry's host, or model.openai_compatible_base_url in --config");
+    expect(() => trainConfig(defaults, { model: { optimizer: "" } }, env, entry)).toThrow("no model: the --model entry's model, or model.optimizer and model.openai_compatible_model in --config");
   });
 });
 

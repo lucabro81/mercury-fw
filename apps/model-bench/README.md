@@ -67,7 +67,7 @@ bun src/bin.ts run jira --models qwen3.8,gemma4 --setup jira=on --setup jira=off
 
 Every combination runs one after the other (suite, then model, then setup), since the endpoint is one, and every model gets the same setups, so their runs stay comparable by construction. With several suites `--setup`, `--split` and `--task` are refused: each suite runs every task with all its skills on.
 
-Before starting, `run` says how many combinations and task runs there are and roughly how long they'll take (40 seconds a task, until the first tasks give a real mean), then prints a line as each task ends, with where it is and the time left. A launch like the second one above on the Jira suite is 6 combinations of 133 tasks 3 times, about 2400 turns: a day and more. After the last combination comes a summary table, a row per combination, with no score summed across suites (their tasks and difficulty differ, and any weight would be arbitrary).
+Before starting, `run` says how many combinations and task runs there are and roughly how long they'll take (40 seconds a task, until the first tasks give a real mean), then prints a line as each task ends, with where it is and the time left. A launch like the second one above on the Jira suite is 4 combinations of 133 tasks 3 times, about 1600 turns: 18 hours at 40 seconds a task. After the last combination comes a summary table, a row per combination, with no score summed across suites (their tasks and difficulty differ, and any weight would be arbitrary).
 
 ## Setups: which skills the model has
 
@@ -76,7 +76,7 @@ A setup says which skills the model has in a run. Every skill of the suite's plu
 ```bash
 --setup jira=off                          # the model never learns the skill exists
 --setup jira=results/jira-try-1/SKILL.md  # a candidate in its place
---setup jira=off,confluence=on            # several skills in one setup
+--setup jira=off,confluence=on            # several skills in one setup, on a suite that has both
 ```
 
 `off` builds the plugin without the skill: the model has its tool and the CLI's `--help`, and has to cope. It's how a skill's weight is measured, and that's what it's for. A candidate is its body alone, or a whole `SKILL.md` whose name and description are the skill's own (the description isn't trained, since it decides whether the model loads the skill at all, so a candidate with another one is refused). Skills go by name, so a plugin with several has each one turned off or replaced on its own.
@@ -118,7 +118,7 @@ bun src/bin.ts compare results/dec/jira__qwen3.8__jira-on.json results/dec/jira_
 
 `compare` takes two combinations' files, A and B, that differ in exactly one thing: the model (its name, endpoint, settings or quantization; the key is a name only) or the skills. It refuses two runs that differ in both, two runs on another commit or another version of the suite, and any run made on a tree with changes, since its commit isn't the code that ran: commit, then run. Two runs that differ in nothing are an A/A comparison, the noise alone, and it says so.
 
-It describes, it doesn't rank. It prints what A and B are, their cards side by side on the tasks they have in common, then how many points of tasks B solves more or fewer than A with the bounds of that difference, by the procedure in [Measuring a difference](#measuring-a-difference): "on this suite, with the same setup, B solves 12.0 points more than A, at least +5.0", beyond the noise only when the bounds don't include zero, "can't be told apart" otherwise. Which model or skill fits is the reader's call, and the answer holds for that suite and that setup only. After the verdict come the difference per task type, the tasks that changed box (always ✓ to mixed is a task where B became unstable), and the tasks only one run had, left out.
+It describes, it doesn't rank. It prints what A and B are, their cards side by side on the tasks they have in common, then how many points of tasks B solves more or fewer than A with the bounds of that difference, by the procedure in [Measuring a difference](#measuring-a-difference): "On the jira suite, with the same setup: B solves 12.0 points more than A, at least +5.0 (95% bounds +5.0 to +19.0): beyond the noise", beyond the noise only when the bounds don't include zero, "can't be told apart" otherwise. Which model or skill fits is the reader's call, and the answer holds for that suite and that setup only. After the verdict come the difference per task type, the tasks that changed box (always ✓ to mixed is a task where B became unstable), and the tasks only one run had, left out.
 
 It warns when fewer than 30 tasks are in common (too few to tell a difference from noise), when tasks were run a different number of times (a run cut short weighs its tasks unevenly), when results of tasks that couldn't run were counted as failures, and, when B is a candidate skill against another body, when the tasks aren't all from the test split.
 

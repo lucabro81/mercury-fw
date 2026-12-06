@@ -244,7 +244,7 @@ describe("stageRelease", () => {
 });
 
 // Guards the publish workflow: a plugin folder importing from outside the
-// package (once the skill trainer's contract) made the type build fail with the
+// package (once the model bench's contract) made the type build fail with the
 // package's rootDir (TS6059), stopping every release.
 describe("the type build", () => {
   test("extends the package's own tsconfig when it has one", () => {

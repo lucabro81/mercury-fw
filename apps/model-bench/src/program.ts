@@ -100,7 +100,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .requiredOption("--model <key>", "the model the skill runs on, by its key in models.yaml: the rollouts' and, unless --config says otherwise, the optimizer")
     .option("--config <file>", "SkillOpt settings over skillopt-defaults.yaml (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
     .option("--out <dir>", "a new or empty output folder (default: results/train-<suite>-<time>)")
-    .addHelpText("after", "\nExamples:\n  model-bench train jira\n  model-bench train jira --config my-training.yaml --out results/jira-try-1")
+    .addHelpText("after", "\nExamples:\n  model-bench train jira --model qwen3.8\n  model-bench train jira --model qwen3.8 --skill jira --config my-training.yaml --out results/jira-try-1")
     .action(async (suite: string, opts: { model: string; skill?: string; config?: string; out?: string }) => {
       result.code = await handlers.train({
         suite,

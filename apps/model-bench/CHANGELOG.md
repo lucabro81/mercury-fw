@@ -1,4 +1,4 @@
-# skill-trainer
+# model-bench
 
 ## 0.0.37
 
