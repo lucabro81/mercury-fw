@@ -413,14 +413,14 @@ describe("compareCommand", () => {
 
   test("prints the comparison of the two files and exits 0, whatever the verdict", async () => {
     const { deps: d, printed } = deps();
-    expect(await compareCommand({ baseline: file("b.json", "s1", [true, false]), candidate: file("c.json", "s2", [true, true]) }, d)).toBe(0);
-    expect(printed[0]).toBe("2 tasks in common, 1 repeat a task in the baseline, 1 in the candidate");
-    expect(printed[1]).toStartWith("not distinguishable: mean +50.0 points");
+    expect(await compareCommand({ a: file("b.json", "s1", [true, false]), b: file("c.json", "s2", [true, true]) }, d)).toBe(0);
+    expect(printed[1]).toBe("2 tasks in common, 1 repeat a task in A, 1 in B");
+    expect(printed).toContainEqual(expect.stringMatching(/^On this suite, on the same model: A and B can.t be told apart, B \+50\.0 points/));
   });
 
   test("a file that isn't a run's results is refused, naming it", async () => {
     const path = join(dir, "notes.json");
     writeFileSync(path, JSON.stringify([{ id: "a" }]));
-    await expect(compareCommand({ baseline: path, candidate: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a model-bench run`);
+    await expect(compareCommand({ a: path, b: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a model-bench run`);
   });
 });

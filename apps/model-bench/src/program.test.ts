@@ -128,16 +128,16 @@ describe("model-bench run", () => {
 });
 
 describe("model-bench compare", () => {
-  test("a baseline's results file and a candidate's", async () => {
-    const { compared, exit } = await parse(["compare", "results/baseline.json", "results/candidate.json"]);
-    expect(compared).toEqual({ baseline: "results/baseline.json", candidate: "results/candidate.json" });
+  test("two combinations' results files, A and B", async () => {
+    const { compared, exit } = await parse(["compare", "results/a.json", "results/b.json"]);
+    expect(compared).toEqual({ a: "results/a.json", b: "results/b.json" });
     expect(exit).toBe(0);
   });
 
   test("one file alone is refused", async () => {
-    const { compared, exit, err } = await parse(["compare", "results/baseline.json"]);
+    const { compared, exit, err } = await parse(["compare", "results/a.json"]);
     expect([compared, exit]).toEqual([undefined, 1]);
-    expect(err).toContain("missing required argument 'candidate'");
+    expect(err).toContain("missing required argument 'b'");
   });
 });
 

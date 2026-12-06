@@ -35,8 +35,8 @@ function positiveInteger(value: string): number {
   return Number(value);
 }
 
-/** What `compare` was asked for: two `run --json` files. */
-export type CompareOptions = { baseline: string; candidate: string };
+/** What `compare` was asked for: two combinations' results files. */
+export type CompareOptions = { a: string; b: string };
 
 export type ProgramHandlers = {
   /** `model-bench run`; returns the exit code. */
@@ -85,13 +85,13 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
   program
     .command("compare")
     .description(
-      "Whether a candidate skill does better than a baseline, from two runs' --json files made under the same conditions: the mean per-task gain, its 95% bounds from a bootstrap over tasks, the gain per task type and every task that got worse.",
+      "How two runs of the same suite differ, when exactly one thing differs between them (the model, or the skills): their cards side by side, how many points of tasks B solves more or fewer than A with the 95% bounds of a bootstrap over tasks, the difference per task type and the tasks that changed box.",
     )
-    .argument("<baseline>", "the results of the baseline skill (run --json)")
-    .argument("<candidate>", "the results of the candidate skill (run --json)")
-    .addHelpText("after", "\nExample:\n  model-bench compare results/baseline.json results/candidate.json")
-    .action(async (baseline: string, candidate: string) => {
-      result.code = await handlers.compare({ baseline, candidate });
+    .argument("<a>", "a combination's results file from run's --out folder")
+    .argument("<b>", "another one, differing from A in the model or in the skills only")
+    .addHelpText("after", "\nExamples:\n  model-bench compare results/dec/jira__qwen3.8__jira-on.json results/dec/jira__gemma4__jira-on.json\n  model-bench compare results/dec/jira__qwen3.8__jira-on.json results/dec/jira__qwen3.8__jira-off.json")
+    .action(async (a: string, b: string) => {
+      result.code = await handlers.compare({ a, b });
     });
 
   program

@@ -247,7 +247,7 @@ async function readRun(path: string): Promise<RunFile> {
 
 /** `model-bench compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */
 export async function compareCommand(opts: CompareOptions, deps: Pick<CommandDeps, "print"> = realDeps): Promise<number> {
-  const [baseline, candidate] = await Promise.all([readRun(opts.baseline), readRun(opts.candidate)]);
-  for (const line of formatComparison(compareRuns(baseline, candidate))) deps.print(line);
+  const [a, b] = await Promise.all([readRun(opts.a), readRun(opts.b)]);
+  for (const line of formatComparison(compareRuns(a, b))) deps.print(line);
   return 0;
 }
