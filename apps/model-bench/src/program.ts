@@ -10,7 +10,8 @@ import type { UpdateOptions } from "./update-skillopt.ts";
 
 /** What `run` was asked for. */
 export type RunOptions = {
-  suite: string;
+  /** The suites to run, in their order. */
+  suites: string[];
   /** The models.yaml keys of the models to run. */
   models: string[];
   /** A candidate skill's file: its body, or a whole `SKILL.md`. */
@@ -19,9 +20,9 @@ export type RunOptions = {
   setups?: string[];
   split?: Split;
   ids?: string[];
-  /** A file to write the results to as JSON, for comparing runs,
-   * besides the report: not stdout, where the core logs too. */
-  json?: string;
+  /** The folder for each combination's results (JSON, for comparing runs and
+   * resuming one cut short) and detail (text): not stdout, where the core logs too. */
+  out?: string;
   /** How many times every task runs; once when absent. */
   repeat?: number;
   /** A folder to write what SkillOpt reads of the run into (the adapter's rollout). */
@@ -56,26 +57,26 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
 
   program
     .command("run")
-    .description("Runs a suite's tasks, with a candidate skill or the plugins' own, once or --repeat times, and prints every check and every command no fixture answered.")
-    .argument("<suite>", "the suite, by the name of its folder in suites/ (jira for suites/jira)")
+    .description("Runs every combination of the suites and models given (or, on one suite, of the models and setups), each task once or --repeat times, and prints each combination's scorecard; a rerun on the same --out picks up where it stopped.")
+    .argument("<suites>", "the suites, by the name of their folder in suites/ (jira for suites/jira), comma-separated", (value: string) => value.split(",").map((s) => s.trim()))
     .option("--skill <file>", "a candidate for the suite's one skill: its body, or a whole SKILL.md with the skill's own name and description")
     .requiredOption("--models <keys>", "the models to run, by their key in models.yaml, comma-separated", (value: string) => value.split(",").map((k) => k.trim()))
     .option("--setup <skills>", "a setup: skill=on|off|<candidate file>, comma-separated; the skills not named are on (repeatable)", (value: string, previous: string[] = []) => [...previous, value])
     .addOption(new Option("--split <split>", "only the tasks of this split").choices(["train", "val", "test"]))
     .option("--task <ids...>", "only these tasks, in this order")
-    .option("--json <file>", "also write the results to this file as JSON, with the run's conditions (commit, model, skill and data hashes)")
+    .option("--out <dir>", "the folder for each combination's results and detail (default: results/<suites>-<time>); rerun on it to resume")
     .option("--repeat <n>", "run every task n times", positiveInteger)
-    .addOption(new Option("--skillopt-out <dir>", "also write what SkillOpt reads of the run into this folder (used by train; not with --repeat)").conflicts("repeat"))
-    .addHelpText("after", "\nExamples:\n  model-bench run jira\n  model-bench run jira --skill out/SKILL.md --split test --repeat 3 --json results/candidate.json")
-    .action(async (suite: string, opts: { models: string[]; skill?: string; setup?: string[]; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
+    .addOption(new Option("--skillopt-out <dir>", "write what SkillOpt reads of the run into this folder, and no --out of its own (used by train; one combination, not with --repeat)").conflicts("repeat"))
+    .addHelpText("after", "\nExamples:\n  model-bench run jira,confluence --models qwen3.8,gemma4 --repeat 3\n  model-bench run jira --models qwen3.8 --setup jira=on --setup jira=off --out results/jira-skill")
+    .action(async (suites: string[], opts: { models: string[]; skill?: string; setup?: string[]; split?: Split; task?: string[]; out?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({
-        suite,
+        suites,
         models: opts.models,
         ...(opts.skill === undefined ? {} : { skill: opts.skill }),
         ...(opts.setup === undefined ? {} : { setups: opts.setup }),
         ...(opts.split === undefined ? {} : { split: opts.split }),
         ...(opts.task === undefined ? {} : { ids: opts.task }),
-        ...(opts.json === undefined ? {} : { json: opts.json }),
+        ...(opts.out === undefined ? {} : { out: opts.out }),
         ...(opts.repeat === undefined ? {} : { repeat: opts.repeat }),
         ...(opts.skilloptOut === undefined ? {} : { skilloptOut: opts.skilloptOut }),
       });

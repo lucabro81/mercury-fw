@@ -13,6 +13,7 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Skill } from "@mercury-fw/plugin-types";
 import type { Suite } from "./contract.ts";
+import { stamp } from "./matrix.ts";
 import { loadModels, pickModels, type ModelEntry } from "./models.ts";
 import { buildPlugins, selectTasks } from "./harness.ts";
 import { soleSkill } from "./skill-override.ts";
@@ -97,8 +98,6 @@ export function splitKeys(cfg: Config): { config: Config; secrets: Record<string
   return { config: { ...cfg, model }, secrets };
 }
 
-/** `date` as `YYYYMMDD-HHMMSS`, UTC. */
-const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
 /** The real dependencies; `home` is the user's real home folder. */
 export const realTrainDeps = (loadSuite: TrainDeps["loadSuite"], home: string | undefined): TrainDeps => ({

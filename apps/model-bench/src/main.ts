@@ -1,18 +1,20 @@
 /**
- * What the commands do. The real pieces (the suite from this app's suites
- * folder, conversations with a composed Mercury, a throwaway vault per task)
- * are the default dependencies; a test hands in its own.
+ * What the commands do. The real pieces (the suites from this app's suites
+ * folder, the models from models.yaml, conversations with a composed Mercury,
+ * a throwaway vault per task) are the default dependencies; a test hands in
+ * its own.
  */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { compareRuns, formatComparison } from "./compare.ts";
-import { collectConditions, type RunConditions, type SkillsRan } from "./conditions.ts";
-import { loadModels, pickModels, showModel, type ModelEntry, type ModelShown, type RunModel } from "./models.ts";
-import type { Suite } from "./contract.ts";
+import { collectConditions, conditionsDiffer, type RunConditions, type SkillsRan } from "./conditions.ts";
+import type { Suite, Task } from "./contract.ts";
 import { buildPlugins, runBatch, selectTasks, type HarnessDeps, type SkillStates, type TaskResult } from "./harness.ts";
 import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
+import { comboName, formatDuration, formatSummary, missingPairs, setupSlug, stamp, type SummaryRow } from "./matrix.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
+import { loadModels, pickModels, showModel, type ModelEntry, type ModelShown, type RunModel } from "./models.ts";
 import type { CompareOptions, RunOptions } from "./program.ts";
 import { exitCodeFor, formatReport } from "./report.ts";
 import { formatScorecard } from "./scorecard.ts";
@@ -29,13 +31,16 @@ export type CommandDeps = {
   harness: HarnessDeps;
   /** The conditions of a run with `skills` on the suite `name`, on `model`. */
   conditions: (skills: SkillsRan, name: string, model: RunModel) => Promise<RunConditions>;
+  /** Where a run's folder goes when `--out` isn't given. */
+  resultsDir: string;
+  now: () => Date;
   print: (line: string) => void;
 };
 
 /** A task's result in one of the run's repeats (1 to n). */
 export type RunResult = TaskResult & { repeat: number };
 
-/** What `--json` writes: the run's conditions (null until they're taken) and its results so far. */
+/** What a combination's file holds: the run's conditions (null until they're taken) and its results so far. */
 export type RunFile = { conditions: RunConditions | null; results: RunResult[] };
 
 /** git's stdout for `args`, run in the repo; throws when git fails. */
@@ -67,6 +72,8 @@ const realDeps: CommandDeps = {
     now: () => Date.now(),
   },
   conditions: (skills, name, model) => collectConditions(skills, dirname(suitePath(name)), { git, model }),
+  resultsDir: join(import.meta.dir, "..", "results"),
+  now: () => new Date(),
   print: console.log,
 };
 
@@ -79,16 +86,19 @@ const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" })
 /** A file's text, undefined when there's no such file. */
 const readIfThere = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).text() : undefined);
 
-/** The skills' states a run asks for: `--skill`'s candidate in the suite's one
- * skill, or the one `--setup` resolved against the suite's skills. Throws
- * before any task on what can't run. */
-async function statesFor(suite: Suite, opts: RunOptions): Promise<SkillStates> {
+/** The skills' states a run of one suite asks for, one per setup: `--skill`'s
+ * candidate in the suite's one skill, or each `--setup` resolved against the
+ * suite's skills. Throws before any task on what can't run. */
+async function statesFor(suite: Suite, opts: RunOptions): Promise<SkillStates[]> {
   if (opts.skill !== undefined && opts.setups !== undefined) throw new Error("--skill and --setup don't go together: name the skill in the setup");
   const plugins = buildPlugins(suite, noCli, {});
-  if (opts.skill !== undefined) return { [soleSkill(plugins)]: { candidate: await Bun.file(opts.skill).text() } };
-  const setups = parseSetups(opts.setups ?? []);
-  if (setups.length > 1) throw new Error("one --setup at a time: a run is one combination");
-  return resolveSetup(setups[0]!, skillNames(plugins), readIfThere);
+  if (opts.skill !== undefined) {
+    const name = soleSkill(plugins);
+    return [{ ...Object.fromEntries(skillNames(plugins).map((n) => [n, "on" as const])), [name]: { candidate: await Bun.file(opts.skill).text() } }];
+  }
+  const states: SkillStates[] = [];
+  for (const setup of parseSetups(opts.setups ?? [])) states.push(await resolveSetup(setup, skillNames(plugins), readIfThere));
+  return states;
 }
 
 /** Each skill of the suite as it runs in `states`: out, or the body it has. */
@@ -102,49 +112,137 @@ function skillsRan(suite: Suite, states: SkillStates): SkillsRan {
   return ran;
 }
 
+/** The run file in `data`, read from `path`; throws, naming it, when it isn't one. */
+function asRunFile(data: unknown, path: string): RunFile {
+  const ok = typeof data === "object" && data !== null && "conditions" in data && Array.isArray((data as RunFile).results);
+  if (!ok) throw new Error(`${path} isn't the results of a model-bench run`);
+  return data as RunFile;
+}
+
+/** The results a combination's file at `path` already has, to resume from:
+ * none when there's no file or it was cut short before its conditions were
+ * taken. Throws, naming it, when it isn't a run's or was made under other
+ * conditions than `conditions`. */
+async function keptResults(path: string, conditions: RunConditions): Promise<RunResult[]> {
+  if (!(await Bun.file(path).exists())) return [];
+  const file = asRunFile(await Bun.file(path).json(), path);
+  if (file.conditions === null) return [];
+  const differ: string[] = conditionsDiffer(file.conditions, conditions);
+  if (JSON.stringify(file.conditions.skills) !== JSON.stringify(conditions.skills)) differ.push("skills");
+  if (differ.length > 0) throw new Error(`${path} was made under other conditions (${differ.join(", ")}): use another --out, or remove it`);
+  return file.results;
+}
+
+/** One combination of the run: a suite, a model, a setup, and where it stands. */
+type Combination = {
+  suite: string;
+  definition: Suite;
+  tasks: Task[];
+  model: ModelEntry;
+  states: SkillStates;
+  conditions: RunConditions;
+  setup: string;
+  /** Its file in `--out` (without extension), when the run writes one. */
+  file?: string;
+  kept: RunResult[];
+  todo: Array<{ repeat: number; ids: string[] }>;
+};
+
+/** What a task is taken to last before the run has timed one. */
+const ESTIMATED_SECONDS = 40;
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 /**
- * `model-bench run`: the tasks, `--repeat` times (once by default), and the
- * report printed; exits 1 when a task couldn't run. The run's conditions are
- * taken before any task. The JSON file, when asked for, is emptied first (a
- * path that can't be written stops the run before any task, and no earlier
- * run's results stay in it) and rewritten as each task ends, so a run cut
- * short keeps what it did.
+ * `model-bench run`: every combination (suites × models, or models × setups
+ * on one suite), one after the other, each task `--repeat` times. Everything
+ * that can fail on the input (suites, models, setups, the models' Ollama, the
+ * `--out` folder, the files a rerun resumes) fails before any task. Each
+ * combination's results go to its file in `--out`, rewritten as each task
+ * ends, and a rerun on the same folder runs only what's missing; its detail
+ * goes next to it as `.txt`, its scorecard to stdout, then a summary table
+ * when there was more than one. Exits 1 when a task couldn't run.
  */
 export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps): Promise<number> {
-  const json = opts.json;
-  if (json !== undefined) {
-    await mkdir(dirname(json), { recursive: true });
-    await writeRun(json, { conditions: null, results: [] });
+  if (opts.suites.length > 1 && (opts.setups !== undefined || opts.skill !== undefined || opts.split !== undefined || opts.ids !== undefined)) {
+    throw new Error("--setup, --skill, --split and --task go with one suite: with several, each runs every task with all its skills on");
   }
-  const suite = await deps.loadSuite(opts.suite);
-  const tasks = selectTasks(suite.tasks, {
-    ...(opts.split === undefined ? {} : { split: opts.split }),
-    ...(opts.ids === undefined ? {} : { ids: opts.ids }),
-  });
-  const states = await statesFor(suite, opts);
   const models = pickModels(await deps.loadModels(), opts.models);
-  if (models.length > 1) throw new Error("one model at a time: a run is one combination");
-  const model = models[0]!;
-  const conditions = await deps.conditions(skillsRan(suite, states), opts.suite, { ...model, ...(await deps.showModel(model)) });
-  const done: RunResult[] = [];
-  for (let repeat = 1; repeat <= (opts.repeat ?? 1); repeat++) {
-    const progress = json === undefined ? undefined : (soFar: TaskResult[]) => writeRun(json, { conditions, results: [...done, ...soFar.map((r) => ({ ...r, repeat }))] });
-    const results = await runBatch(suite, tasks, states, model, deps.harness, progress);
-    done.push(...results.map((r) => ({ ...r, repeat })));
+  const shown = new Map<string, ModelShown>();
+  for (const model of models) shown.set(model.key, await deps.showModel(model));
+  const repeats = opts.repeat ?? 1;
+
+  const planned: Array<Omit<Combination, "conditions" | "setup" | "kept" | "todo">> = [];
+  for (const name of opts.suites) {
+    const definition = await deps.loadSuite(name);
+    const tasks = selectTasks(definition.tasks, {
+      ...(opts.split === undefined ? {} : { split: opts.split }),
+      ...(opts.ids === undefined ? {} : { ids: opts.ids }),
+    });
+    const setups = await statesFor(definition, opts);
+    for (const model of models) for (const states of setups) planned.push({ suite: name, definition, tasks, model, states });
   }
-  if (json !== undefined) await writeRun(json, { conditions, results: done });
-  if (opts.skilloptOut !== undefined) await writeSkillOptRollout(opts.skilloptOut, done);
-  const card = formatScorecard({ suite: opts.suite, setup: setupLabel(states, conditions.skills), conditions, results: done });
-  for (const line of [...formatReport(done), "", ...card]) deps.print(line);
-  return exitCodeFor(done);
+  if (opts.skilloptOut !== undefined && planned.length > 1) throw new Error("--skillopt-out takes one combination: one suite, one model, one setup");
+
+  const out = opts.skilloptOut !== undefined && opts.out === undefined ? undefined : (opts.out ?? join(deps.resultsDir, `${opts.suites.join("+")}-${stamp(deps.now())}`));
+  if (out !== undefined) await mkdir(out, { recursive: true });
+
+  const combinations: Combination[] = [];
+  for (const p of planned) {
+    const conditions = await deps.conditions(skillsRan(p.definition, p.states), p.suite, { ...p.model, ...shown.get(p.model.key)! });
+    const file = out === undefined ? undefined : join(out, comboName(p.suite, p.model.key, setupSlug(p.states, conditions.skills)));
+    const kept = file === undefined ? [] : await keptResults(`${file}.json`, conditions);
+    const todo = missingPairs(p.tasks.map((t) => t.id), repeats, kept);
+    combinations.push({ ...p, conditions, setup: setupLabel(p.states, conditions.skills), ...(file === undefined ? {} : { file }), kept, todo });
+  }
+
+  const total = combinations.reduce((sum, c) => sum + c.todo.reduce((n, t) => n + t.ids.length, 0), 0);
+  deps.print(
+    total === 0
+      ? `${plural(combinations.length, "combination")}, nothing left to run`
+      : `${plural(combinations.length, "combination")}, ${plural(total, "task run")}: about ${formatDuration(total * ESTIMATED_SECONDS)} at ${ESTIMATED_SECONDS}s a task`,
+  );
+
+  let ran = 0;
+  let spent = 0;
+  const everything: RunResult[] = [];
+  const summary: SummaryRow[] = [];
+  for (const c of combinations) {
+    const results = [...c.kept];
+    const save = async () => {
+      if (c.file !== undefined) await writeRun(`${c.file}.json`, { conditions: c.conditions, results });
+    };
+    await save();
+    for (const { repeat, ids } of c.todo) {
+      const tasks = ids.map((id) => c.tasks.find((t) => t.id === id)!);
+      const before = results.length;
+      const progress = async (soFar: TaskResult[]) => {
+        results.splice(before, results.length - before, ...soFar.map((r) => ({ ...r, repeat })));
+        await save();
+        const last = soFar.at(-1)!;
+        ran++;
+        spent += last.seconds;
+        const left = total - ran;
+        const rest = formatDuration((left * spent) / ran);
+        const eta = left === 0 ? "done" : rest === "under a minute" ? "under a minute left" : `about ${rest} left`;
+        deps.print(`[${ran}/${total}] ${c.suite} · ${c.model.key} · ${c.setup} · ${last.id} #${repeat} ${last.hard === 1 ? "passed" : "FAILED"} · ${eta}`);
+      };
+      await runBatch(c.definition, tasks, c.states, c.model, deps.harness, progress);
+    }
+    const card = formatScorecard({ suite: c.suite, setup: c.setup, conditions: c.conditions, results });
+    if (c.file !== undefined) await writeFile(`${c.file}.txt`, `${[...formatReport(results), "", ...card].join("\n")}\n`);
+    for (const line of ["", ...card]) deps.print(line);
+    everything.push(...results);
+    summary.push({ suite: c.suite, model: c.model.key, setup: c.setup, results });
+  }
+  if (combinations.length > 1) for (const line of ["", ...formatSummary(summary)]) deps.print(line);
+  if (opts.skilloptOut !== undefined) await writeSkillOptRollout(opts.skilloptOut, everything);
+  return exitCodeFor(everything);
 }
 
 /** The run file at `path`; throws, naming it, when it isn't one. */
 async function readRun(path: string): Promise<RunFile> {
-  const data = (await Bun.file(path).json()) as unknown;
-  const ok = typeof data === "object" && data !== null && "conditions" in data && Array.isArray((data as RunFile).results);
-  if (!ok) throw new Error(`${path} isn't the results of a model-bench run (run --json)`);
-  return data as RunFile;
+  return asRunFile(await Bun.file(path).json(), path);
 }
 
 /** `model-bench compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */

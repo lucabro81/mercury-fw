@@ -42,18 +42,18 @@ async function parse(argv: string[], { code = 0, throws }: { code?: number; thro
 describe("model-bench run", () => {
   test("a suite alone: every task, its own skill, a printed report", async () => {
     const { received, exit } = await parse(["run", "jira", "--models", "q"]);
-    expect(received).toEqual({ suite: "jira", models: ["q"] });
+    expect(received).toEqual({ suites: ["jira"], models: ["q"] });
     expect(exit).toBe(0);
   });
 
   test("a candidate skill, a split, tasks and a JSON file for the results", async () => {
-    const { received } = await parse(["run", "jira", "--models", "q", "--skill", "best_skill.md", "--split", "val", "--task", "a", "b", "--json", "out/results.json"]);
-    expect(received).toEqual({ suite: "jira", models: ["q"], skill: "best_skill.md", split: "val", ids: ["a", "b"], json: "out/results.json" });
+    const { received } = await parse(["run", "jira", "--models", "q", "--skill", "best_skill.md", "--split", "val", "--task", "a", "b", "--out", "out/jira-try"]);
+    expect(received).toEqual({ suites: ["jira"], models: ["q"], skill: "best_skill.md", split: "val", ids: ["a", "b"], out: "out/jira-try" });
   });
 
   test("--repeat takes a whole number of runs", async () => {
     const { received } = await parse(["run", "jira", "--models", "q", "--repeat", "3"]);
-    expect(received).toEqual({ suite: "jira", models: ["q"], repeat: 3 });
+    expect(received).toEqual({ suites: ["jira"], models: ["q"], repeat: 3 });
   });
 
   test("a --repeat that isn't a whole number of at least 1 is refused before anything runs", async () => {
@@ -66,12 +66,12 @@ describe("model-bench run", () => {
 
   test("--setup, repeated: every setup in its order", async () => {
     const { received } = await parse(["run", "jira", "--models", "q", "--setup", "jira=on", "--setup", "jira=off,confluence=x.md"]);
-    expect(received).toEqual({ suite: "jira", models: ["q"], setups: ["jira=on", "jira=off,confluence=x.md"] });
+    expect(received).toEqual({ suites: ["jira"], models: ["q"], setups: ["jira=on", "jira=off,confluence=x.md"] });
   });
 
   test("--skillopt-out: a folder for what SkillOpt reads of the run", async () => {
     const { received } = await parse(["run", "jira", "--models", "q", "--task", "a", "--skillopt-out", "out/step/rollout"]);
-    expect(received).toEqual({ suite: "jira", models: ["q"], ids: ["a"], skilloptOut: "out/step/rollout" });
+    expect(received).toEqual({ suites: ["jira"], models: ["q"], ids: ["a"], skilloptOut: "out/step/rollout" });
   });
 
   test("--skillopt-out with --repeat is refused: SkillOpt runs every task once a step", async () => {
@@ -87,9 +87,14 @@ describe("model-bench run", () => {
     expect(err).toContain("Allowed choices are train, val, test");
   });
 
+  test("several suites, comma-separated, in their order", async () => {
+    const { received } = await parse(["run", "jira,confluence", "--models", "q"]);
+    expect(received).toEqual({ suites: ["jira", "confluence"], models: ["q"] });
+  });
+
   test("--models: the models.yaml keys, comma-separated, in their order", async () => {
     const { received } = await parse(["run", "jira", "--models", "qwen3.8,gemma4"]);
-    expect(received).toEqual({ suite: "jira", models: ["qwen3.8", "gemma4"] });
+    expect(received).toEqual({ suites: ["jira"], models: ["qwen3.8", "gemma4"] });
   });
 
   test("a missing --models is refused before anything runs", async () => {
@@ -102,7 +107,7 @@ describe("model-bench run", () => {
     const { received, exit, err } = await parse(["run", "--models", "q"]);
     expect(received).toBeUndefined();
     expect(exit).not.toBe(0);
-    expect(err).toContain("missing required argument 'suite'");
+    expect(err).toContain("missing required argument 'suites'");
   });
 
   test("the handler's exit code is the command's", async () => {
