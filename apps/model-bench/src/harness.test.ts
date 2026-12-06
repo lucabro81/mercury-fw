@@ -395,6 +395,19 @@ describe("runBatch, the suite's plugins", () => {
     expect(seen.models).toEqual([MODEL, MODEL]);
   });
 
+  test("the checks get each skill's state in the run: on, off, or a candidate", async () => {
+    const seen: Array<Record<string, string>> = [];
+    const suite: Suite = {
+      plugins: () => [bare("confluence", [{ name: "confluence", description: "c", body: "own c" }]), bare("jira", [{ name: "jira", description: "j", body: "own j" }]), bare("web")],
+      fixtures: [],
+      tasks: [task({ check: (run, e) => (seen.push(run.skills), e.answer("done")) })],
+    };
+    const { deps } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
+    await runBatch(suite, suite.tasks, { confluence: "off", jira: { candidate: "x" } }, MODEL, deps);
+    await runBatch(suite, suite.tasks, {}, MODEL, deps);
+    expect(seen).toEqual([{ confluence: "off", jira: "candidate" }, { confluence: "on", jira: "on" }]);
+  });
+
   test("a suite building no plugin is refused before any task", async () => {
     const suite: Suite = { plugins: () => [], fixtures: [], tasks: [task()] };
     const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));

@@ -7,12 +7,12 @@
  * `soft` the fraction that did. What opens a conversation is injected; the
  * real one composes Mercury (`mercury-conversation.ts`).
  */
-import { createExpect, turnFromDump, type Check, type Run, type Turn } from "@mercury-fw/cli/e2e";
+import { createExpect, turnFromDump, type Check, type Turn } from "@mercury-fw/cli/e2e";
 import type { Plugin } from "@mercury-fw/plugin-types";
-import type { Fixture, Fixtures, RunCli, Split, Suite, Task } from "./contract.ts";
+import type { Fixture, Fixtures, RunCli, Split, Suite, SuiteRun, Task } from "./contract.ts";
 import { createFakeCli } from "./fixtures.ts";
 import type { ModelEntry } from "./models.ts";
-import { withSkillIn, type SkillState } from "./skill-override.ts";
+import { skillNames, withSkillIn, type SkillState } from "./skill-override.ts";
 
 /** A conversation with Mercury: each turn's `/dump` steps and its final reply. */
 export type Conversation = {
@@ -140,7 +140,12 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, model: Mod
     } finally {
       await conversation.close();
     }
-    const run: Run = { turns, last: turns.at(-1)! };
+    const skills: SuiteRun["skills"] = {};
+    for (const name of skillNames(suite.plugins(cli.run))) {
+      const state = states[name] ?? "on";
+      skills[name] = typeof state === "string" ? state : "candidate";
+    }
+    const run: SuiteRun = { turns, last: turns.at(-1)!, skills };
     const recorder = createExpect(run);
     try {
       task.check(run, recorder.expect);

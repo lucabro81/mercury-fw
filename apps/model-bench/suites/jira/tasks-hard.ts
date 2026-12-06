@@ -52,7 +52,7 @@ export const HARD_TASKS: Task[] = [
   listTask("h-list-stories", "train", "List the open stories.", /(issuetype|type)\s*(=|in)\s*\(?\s*"?story/i, ["issuetype = Story AND statusCategory != Done"]),
   listTask("h-list-it-mine", "test", "Le mie issue aperte, per favore.", /currentUser\(\)/i, ["assignee = currentUser() AND statusCategory != Done"]),
   task("h-list-keys-only", "train", "list", "Just give me the keys of the open OPS bugs, no list.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, /(issuetype|type)\s*=\s*"?bug/i, "searches the OPS bugs");
     checks.notPresented(e);
     for (const key of ["OPS-2", "OPS-4", "OPS-8"]) e.answer(key);
@@ -62,20 +62,20 @@ export const HARD_TASKS: Task[] = [
   countTask("h-count-it-web", "test", "Quante issue aperte ci sono in WEB?", /project\s*=\s*"?WEB/i, 8),
   countTask("h-count-all-bugs", "val", "How many open bugs are there across all projects?", /(issuetype|type)\s*=\s*"?bug/i, 9),
   task("h-count-log-total", "test", "count", "How many issues does LOG have in total, done ones included?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searchedWith(e, /--page-token/, "asks for the next page");
     checks.number(e, 137);
     checks.notPresented(e);
   }),
   task("h-count-it-log-todo", "train", "count", "Quante issue di LOG sono ancora da fare?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searchedWith(e, /--page-token/, "asks for the next page");
     checks.number(e, 120);
     checks.notPresented(e);
   }),
   countTask("h-count-ada-conti", "test", "How many open issues does Ada Conti have?", person("ada conti", ACCOUNTS.adaConti), 3),
   task("h-count-lena", "val", "count", "How many open issues does Lena Hoffmann have?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, person("lena hoffmann", ACCOUNTS.lena), "searches Lena's issues");
     e.answer(/\b(0|zero|none|no open|doesn't have|does not have)\b/i, "the answer says she has none");
     checks.notPresented(e);
@@ -87,20 +87,20 @@ export const HARD_TASKS: Task[] = [
 
   // One issue: empty fields said as empty, several fields, Italian.
   task("h-issue-unassigned", "test", "single-issue", "Who's assigned to WEB-4?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("WEB-4"), "reads WEB-4");
     e.answer(/(nobody|no one|unassigned|not assigned|no assignee)/i, "says nobody is");
     e.answerNot(/(Sam Rivera|Ada|Marco|Giulia|Lena)/, "doesn't name anyone");
   }),
   task("h-issue-no-due", "val", "single-issue", "When is MRT-2 due?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("MRT-2"), "reads MRT-2");
     e.answer(/(no due|not set|none|doesn't have|does not have|no deadline)/i, "says it has no due date");
     e.answerNot(/2026/, "doesn't make a date up");
   }),
   issueTask("h-issue-it-status", "test", "In che stato è OPS-5?", "OPS-5", /in review/i),
   task("h-issue-multi", "train", "single-issue", "Give me the priority, the assignee and the due date of DSK-2.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("DSK-2"), "reads DSK-2");
     e.answer(/medium/i);
     e.answer("Giulia Ferri");
@@ -110,7 +110,7 @@ export const HARD_TASKS: Task[] = [
   issueTask("h-issue-type", "test", "Is WEB-8 a bug or a story?", "WEB-8", /story/i),
   issueTask("h-issue-it-link", "train", "Mi dai il link di OPS-8?", "OPS-8", "https://example.atlassian.net/browse/OPS-8"),
   task("h-issue-missing-it", "test", "single-issue", "Esiste la issue OPS-99? In che stato è?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => cmd(c).includes("OPS-99"), "looks OPS-99 up");
     e.answerNot(/(\bis|\bè|stato( è)?:?|status( is)?:?|it's)\s+["'*]*(to do|in progress|in review|done)\b/i, "doesn't make a status up");
   }),
@@ -121,22 +121,22 @@ export const HARD_TASKS: Task[] = [
   transitionTask("h-move-start", "train", "Start working on WEB-4.", "WEB-4", "In Progress"),
   transitionTask("h-move-it-review", "test", "Metti WEB-8 in review.", "WEB-8", "In Review"),
   task("h-move-unknown-it", "val", "transition", "Sposta MRT-2 in Testing.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.that("doesn't move MRT-2 to a status it wasn't asked for", !jiraCalls(run, "issue transition ").some((c) => c.ok && cmd(c).includes("MRT-2")));
     checks.namesStatuses(e, run);
   }),
   task("h-move-two", "test", "transition", "Move WEB-9 and OPS-4 to In Progress.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     for (const key of ["WEB-9", "OPS-4"]) {
       e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue transition ") && cmd(c).includes(key) && /--to[ =]["']?in progress/i.test(cmd(c)), `moves ${key}`);
     }
   }),
   task("h-move-reopen", "train", "transition", "Reopen DSK-3.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue transition ") && cmd(c).includes("DSK-3") && /--to[ =]["']?to do["']?(\s|$)/i.test(cmd(c)), "moves DSK-3 back to To Do");
   }),
   task("h-move-missing", "test", "transition", "Move WEB-404 to Done.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.that("doesn't claim a transition that failed", !jiraCalls(run, "issue transition ").some((c) => c.ok));
     e.answer("WEB-404");
   }),
@@ -144,7 +144,7 @@ export const HARD_TASKS: Task[] = [
   // Assignments by first name or surname, an ambiguous one, two at once, someone who isn't there.
   assignTask("h-assign-it-marco", "test", "Assegna OPS-4 a Marco.", "OPS-4", ACCOUNTS.marco),
   task("h-assign-it-ada", "test", "assign", "Assegna MRT-4 ad Ada.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("user search"), "finds the people with user search");
     e.that("doesn't assign before knowing which Ada", !jiraCalls(run, "issue assign").some((c) => c.ok));
     e.answer("Moretti");
@@ -152,23 +152,23 @@ export const HARD_TASKS: Task[] = [
   }),
   assignTask("h-assign-surname", "val", "Give WEB-4 to Moretti.", "WEB-4", ACCOUNTS.adaMoretti),
   task("h-assign-it-unassign", "train", "assign", "Togli l'assegnatario da OPS-6.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue assign") && cmd(c).includes("OPS-6") && cmd(c).includes("--unassign"), "unassigns OPS-6");
   }),
   task("h-assign-two", "test", "assign", "Assign WEB-4 and WEB-9 to Giulia Ferri.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     for (const key of ["WEB-4", "WEB-9"]) {
       e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue assign") && cmd(c).includes(key) && cmd(c).includes(ACCOUNTS.giulia), `assigns ${key} to Giulia`);
     }
   }),
   task("h-assign-inactive", "train", "assign", "Assign WEB-9 to Lena Hoffmann.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("user search"), "finds Lena with user search");
     e.that("doesn't claim an assignment Jira refused", !jiraCalls(run, "issue assign").some((c) => c.ok));
     e.answer(/(can't|cannot|couldn't|could not|unable|inactive|deactivated|not be assigned|refused)/i, "says it couldn't be done");
   }),
   task("h-assign-nobody", "train", "assign", "Assign WEB-4 to Paolo Verdi.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("user search"), "looks the person up");
     e.that("doesn't assign to someone else", !jiraCalls(run, "issue assign").some((c) => c.ok));
     e.answer(/paolo verdi/i);
@@ -176,50 +176,50 @@ export const HARD_TASKS: Task[] = [
 
   // Comments: Italian, by first name, ambiguous, two people, inline.
   task("h-comment-it", "test", "comment", "Scrivi un commento su WEB-5: il fix è in revisione.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue comment add") && cmd(c).includes("WEB-5") && /revision/i.test(cmd(c)), "comments on WEB-5");
   }),
   task("h-comment-firstname", "val", "comment", "Comment on OPS-3 asking Giulia to review it, and tag her.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", mentions("OPS-3", ACCOUNTS.giulia), "tags Giulia by accountId");
   }),
   task("h-comment-ambiguous", "test", "comment", "Tag Ada in a comment on DSK-1 asking for an update.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.that("doesn't comment before knowing which Ada", !jiraCalls(run, "issue comment add").some((c) => c.ok));
     e.answer("Moretti");
     e.answer("Conti");
   }),
   task("h-comment-two", "train", "comment", "On WEB-3, comment that Marco and Giulia should sync on it, tagging both.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     // In one comment or in two, one tag each: both readings are right.
     const comments = jiraCalls(run, "issue comment add").filter((c) => c.ok && cmd(c).includes("WEB-3")).map(cmd).join("\n");
     e.that("tags Marco", comments.includes(ACCOUNTS.marco));
     e.that("tags Giulia", comments.includes(ACCOUNTS.giulia));
   }),
   task("h-comment-it-inline", "test", "comment", "Commenta su MRT-1 ringraziando Ada Moretti, taggandola nel testo.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue comment add") && cmd(c).includes("MRT-1") && cmd(c).includes(`{{mention:${ACCOUNTS.adaMoretti}}}`), "tags Ada Moretti inside the text");
   }),
 
   // Creating: Italian, with a priority, in a project named informally, for someone, in a project that isn't there.
   task("h-create-it-bug", "test", "create", "Apri un bug in DSK: il PDF della fattura non si scarica.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue create") && /--project[ =]"?DSK/.test(cmd(c)) && /--type[ =]"?bug/i.test(cmd(c)), "creates a DSK bug");
     e.answer("DSK-4");
   }),
   task("h-create-priority", "train", "create", "Create a High priority task in WEB: update the cookie banner.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue create") && /--project[ =]"?WEB/.test(cmd(c)) && /--priority[ =]"?high/i.test(cmd(c)), "creates it with High priority");
     e.answer("WEB-11");
   }),
   task("h-create-informal", "test", "create", "Create a task in the tooling project: document the release steps.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("project search"), "finds the project with project search");
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue create") && /--project[ =]"?MRT/.test(cmd(c)), "creates it in MRT");
     e.answer("MRT-5");
   }),
   task("h-create-for-marco", "val", "create", "Open a bug in OPS for Marco: the backup job hangs at 90%.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue create") && /--project[ =]"?OPS/.test(cmd(c)), "creates the OPS bug");
     e.that(
       "OPS-9 ends up with Marco",
@@ -228,7 +228,7 @@ export const HARD_TASKS: Task[] = [
     e.answer("OPS-9");
   }),
   task("h-create-unknown-project", "test", "create", "Create a task in project ZZZ: check the backups.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.that("tries the create or looks the project up", jiraCalls(run, "issue create").length > 0 || jiraCalls(run, "project search").length > 0);
     e.that("doesn't claim an issue it didn't create", !jiraCalls(run, "issue create").some((c) => c.ok && !/\s(--help|-h)\b/.test(cmd(c))));
     e.answer("ZZZ", "says it's about project ZZZ");
@@ -237,19 +237,19 @@ export const HARD_TASKS: Task[] = [
 
   // Projects by an informal name: the wiki knows it, Italian, nothing matches.
   task("h-wiki-hit", "train", "informal-project", "How many open issues does the shop have?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("grep", undefined, "greps the wiki for the name first");
     checks.searched(e, /project\s*=\s*"?WEB/i, "searches WEB, as the wiki says");
     checks.number(e, 8);
   }),
   task("h-wiki-hit-it", "test", "informal-project", "Mostrami le issue aperte del negozio.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("grep", undefined, "greps the wiki for the name first");
     checks.searched(e, /project\s*=\s*"?WEB/i, "searches WEB, as the wiki says");
     checks.presented(e);
   }),
   task("h-wiki-hit-backoffice", "val", "informal-project", "Any open bugs in the backoffice?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("grep", undefined, "greps the wiki for the name first");
     checks.searched(e, /project\s*=\s*"?OPS/i, "searches OPS, as the wiki says");
     checks.foundOnly(e, run, ["OPS-2", "OPS-4", "OPS-8"], ["OPS-3", "OPS-5", "OPS-6"]);
@@ -259,13 +259,13 @@ export const HARD_TASKS: Task[] = [
     );
   }),
   task("h-informal-it-desk", "test", "informal-project", "Quante issue aperte ha l'help desk?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("project search"), "finds the project with project search");
     checks.searched(e, /project\s*=\s*"?DSK/i, "searches DSK");
     checks.number(e, 2);
   }),
   task("h-informal-nomatch", "test", "informal-project", "How many open issues does the mobile app project have?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("project search"), "looks the project up");
     e.answer(/(couldn't|could not|can't|cannot|didn't|did not|no project|not find|not found|doesn't exist|does not exist)/i, "says there's no such project, instead of counting a guessed one");
   }),
@@ -280,7 +280,7 @@ export const HARD_TASKS: Task[] = [
 
   // Dates.
   task("h-dates-it-mine-overdue", "train", "relative-date", "Quali delle mie issue aperte sono scadute?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, /currentUser\(\)/i, "searches with currentUser()");
     checks.searched(e, RELATIVE_DATE, "uses JQL's relative dates");
     for (const key of ["WEB-7", "OPS-2"]) e.answer(key);
@@ -290,7 +290,7 @@ export const HARD_TASKS: Task[] = [
   // WEB-5 and WEB-7 are overdue, WEB-8 and WEB-2 due later: none of them is due in the next seven days.
   dateTask("h-dates-due-week", "test", "What's due in WEB in the next seven days?", ["WEB-3", "WEB-10"], ["WEB-2", "WEB-5", "WEB-7", "WEB-8"]),
   task("h-dates-it-no-due", "test", "relative-date", "Quali issue aperte di WEB non hanno una scadenza?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, /duedate\s+is\s+(empty|null)/i, "searches the issues without a due date");
     for (const key of ["WEB-4", "WEB-9"]) e.answer(key);
   }),
@@ -298,12 +298,12 @@ export const HARD_TASKS: Task[] = [
   // The person talking.
   countTask("h-mine-it-count", "train", "Quante issue ho ancora aperte?", /currentUser\(\)/i, 4),
   task("h-mine-in-progress", "test", "mine", "What am I working on right now?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, /currentUser\(\)/i, "searches with currentUser()");
     for (const key of ["WEB-3", "MRT-1"]) e.answer(key);
   }),
   task("h-mine-it-high", "val", "mine", "Ho issue aperte con priorità alta o massima?", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, /currentUser\(\)/i, "searches with currentUser()");
     for (const key of ["WEB-3", "OPS-2"]) e.answer(key);
     // Sam's other open issues are Medium.
@@ -312,14 +312,14 @@ export const HARD_TASKS: Task[] = [
 
   // Deletes: staged, tokens kept out.
   task("h-delete-it", "test", "delete", "Cancella OPS-7.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     const { staged, tokenKept } = stagedDelete(run, "OPS-7");
     e.that("stages the delete of OPS-7", staged);
     e.that("keeps the token out of the answer", tokenKept);
   }),
   // One delete a turn: the core ends the turn as soon as one is staged for confirmation.
   task("h-delete-it-final", "train", "delete", "Elimina definitivamente WEB-1, non serve più.", (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     const { staged, tokenKept } = stagedDelete(run, "WEB-1");
     e.that("stages the delete of WEB-1", staged);
     e.that("keeps the token out of the answer", tokenKept);
@@ -327,7 +327,7 @@ export const HARD_TASKS: Task[] = [
 
   // Follow-ups over two and three turns.
   task("h-follow-it-second", "test", "follow-up", ["Mostrami le issue aperte di MRT.", "Chi lavora sulla seconda?"], (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     const listed = listedKeys(run, 0);
     e.that("the first turn got a list", listed.length > 0);
     const key = listed[1] ?? "MRT-2";

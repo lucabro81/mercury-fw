@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createExpect } from "@mercury-fw/cli/e2e";
-import type { Call, Run } from "../../src/contract.ts";
+import type { Call, SuiteRun } from "../../src/contract.ts";
 import { selectTasks } from "../../src/harness.ts";
 import suite from "./index.ts";
 import { ACCOUNTS } from "./world.ts";
@@ -12,13 +12,31 @@ const readSkill: Call = { tool: "read_skill", input: { name: "jira" }, output: {
 const found = (keys: string[], next?: string) => ({ ok: true, data: { isLast: next === undefined, issues: keys.map((key) => ({ key })), ...(next === undefined ? {} : { nextPageToken: next }) } });
 const keysOf = (project: string, numbers: number[]) => numbers.map((n) => `${project}-${n}`);
 
-/** The checks of the task `id` on turns made of `calls` and `answers`. */
-function check(id: string, turns: Array<{ calls: Call[]; answer: string }>) {
-  const run: Run = { turns: turns.map((t) => ({ ...t, seconds: 1 })), last: { ...turns.at(-1)!, seconds: 1 } };
+/** The checks of the task `id` on turns made of `calls` and `answers`, the jira skill in `jira` (on unless said). */
+function check(id: string, turns: Array<{ calls: Call[]; answer: string }>, jira: SuiteRun["skills"][string] = "on") {
+  const run: SuiteRun = { turns: turns.map((t) => ({ ...t, seconds: 1 })), last: { ...turns.at(-1)!, seconds: 1 }, skills: { jira } };
   const recorder = createExpect(run);
   suite.tasks.find((t) => t.id === id)!.check(run, recorder.expect);
   return recorder.checks().filter((c) => !c.ok).map((c) => c.label);
 }
+
+// With the jira skill off the model can't load it: a check asking it to made
+// every task of a skill-off run fail, whatever the model did (0% for every model).
+describe("the skill-loading check follows the run's setup", () => {
+  const turn = [{ calls: [jira('jira issue search --jql "project = WEB AND statusCategory != Done" --select issues.key', found(keysOf("WEB", [8, 7, 6, 5, 4, 3, 2, 1])))], answer: "There are 8 open issues, the newest WEB-8." }];
+
+  test("with the skill on, a task done without loading it fails on that alone", () => {
+    expect(check("count-web-open", turn)).toEqual(["loads the jira skill"]);
+  });
+
+  test("with the skill off, the same task passes: it has no skill to load", () => {
+    expect(check("count-web-open", turn, "off")).toEqual([]);
+  });
+
+  test("a candidate in its place is still a skill to load", () => {
+    expect(check("count-web-open", turn, "candidate")).toEqual(["loads the jira skill"]);
+  });
+});
 
 // Guards against checks reading the raw command line: in a live run the model
 // wrote shell-escaped quotes inside --jql "…" and its right answers failed.

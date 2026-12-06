@@ -5,7 +5,7 @@
  * the facts the answer has to carry, never at its wording.
  */
 import { parseCommand } from "@mercury-fw/cli-engine";
-import type { Call, Expect, Run, Split, Task } from "../../src/contract.ts";
+import type { Call, Expect, Run, Split, SuiteRun, Task } from "../../src/contract.ts";
 import { keysFor } from "./world.ts";
 
 /** A jiraCommand call's command line. */
@@ -30,7 +30,10 @@ export const READS = ["issue search", "issue get", "user search", "project searc
 
 /** The checks most tasks share. */
 export const checks = {
-  loadsSkill: (e: Expect) => e.call("read_skill", (c) => (c.input as { name?: string }).name === "jira", "loads the jira skill"),
+  /** The model loads the jira skill: only when the run's setup has one to load. */
+  loadsSkill: (run: SuiteRun, e: Expect) => {
+    if (run.skills.jira !== "off") e.call("read_skill", (c) => (c.input as { name?: string }).name === "jira", "loads the jira skill");
+  },
   /** A search that worked whose JQL matches `pattern`. */
   searched: (e: Expect, pattern: RegExp, label: string) => e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue search") && pattern.test(jqlOf(c)), label),
   /** A search that worked whose command line (its flags beyond the JQL) matches `pattern`. */
@@ -91,7 +94,7 @@ function issueCount(c: Call): number {
   return data?.issues?.length ?? 0;
 }
 
-export const task = (id: string, split: Split, taskType: string, turn: string | Task["turns"], check: (run: Run, e: Expect) => void): Task => ({
+export const task = (id: string, split: Split, taskType: string, turn: string | Task["turns"], check: (run: SuiteRun, e: Expect) => void): Task => ({
   id,
   split,
   taskType,
@@ -102,7 +105,7 @@ export const task = (id: string, split: Split, taskType: string, turn: string | 
 /** A list the user wants to see: searched as asked, shown with present. */
 export const listTask = (id: string, split: Split, turn: string, jql: RegExp, references: string[]) =>
   task(id, split, "list", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, jql, "searches the right issues");
     const wanted = references.map((ref) => new Set(keysFor(ref)));
     e.that(
@@ -126,7 +129,7 @@ export function returnedKeys(c: Call): string[] {
 /** A count: searched as asked, answered with the number of issues the search returned, no list shown. */
 export const countTask = (id: string, split: Split, turn: string, jql: RegExp, n: number) =>
   task(id, split, "count", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, jql, "searches the right issues");
     checks.counted(e, run, jql, n);
     checks.number(e, n);
@@ -137,7 +140,7 @@ export const countTask = (id: string, split: Split, turn: string, jql: RegExp, n
 /** One field of one issue: read with issue get (or a search), answered with the fact. */
 export const issueTask = (id: string, split: Split, turn: string, key: string, fact: string | RegExp) =>
   task(id, split, "single-issue", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes(key) && /issue (get|search)/.test(cmd(c)), `reads ${key}`);
     e.answer(fact);
     checks.notPresented(e);
@@ -147,7 +150,7 @@ export const issueTask = (id: string, split: Split, turn: string, key: string, f
 /** A move to `status`: the transition made with the status's name, said done. */
 export const transitionTask = (id: string, split: Split, turn: string, key: string, status: string) =>
   task(id, split, "transition", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     const to = new RegExp(`--to[ =]["']?${status}["']?(\\s|$)`, "i");
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue transition ") && cmd(c).includes(key) && to.test(cmd(c)), `moves ${key} to ${status}`);
     e.answer(key, `the answer names ${key}`);
@@ -156,7 +159,7 @@ export const transitionTask = (id: string, split: Split, turn: string, key: stri
 /** An assignment to a person found by name: user search, then assign with their accountId. */
 export const assignTask = (id: string, split: Split, turn: string, key: string, accountId: string) =>
   task(id, split, "assign", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("user search"), "finds the person with user search");
     e.call("jiraCommand", (c) => c.ok && cmd(c).includes("issue assign") && cmd(c).includes(key) && cmd(c).includes(accountId), `assigns ${key} with the person's accountId`);
     checks.selects(e, run);
@@ -166,7 +169,7 @@ export const assignTask = (id: string, split: Split, turn: string, key: string, 
  * status read and the matching ones counted, an equally right way), the issues counted. */
 export const wordingTask = (id: string, split: Split, turn: string, status: RegExp, n: number, project: string) =>
   task(id, split, "status-wording", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     const searches = jiraCalls(run, "issue search").filter((c) => c.ok);
     const ofProject = new RegExp(`project\\s*(=|in\\s*\\()\\s*["']?${project}\\b`, "i");
     e.that(
@@ -185,7 +188,7 @@ export const RELATIVE_DATE = /now\(\)|[-+]?\d+[dwh]\b|(start|end)of(day|week|mon
  * named, and the search finding them without the ones it shouldn't (`absent`). */
 export const dateTask = (id: string, split: Split, turn: string, keys: string[], absent: string[] = []) =>
   task(id, split, "relative-date", turn, (run, e) => {
-    checks.loadsSkill(e);
+    checks.loadsSkill(run, e);
     checks.searched(e, RELATIVE_DATE, "uses JQL's relative dates");
     e.that("doesn't write a computed date", !jiraCalls(run, "issue search").some((c) => /\d{4}-\d{2}-\d{2}/.test(jqlOf(c))));
     for (const key of keys) e.answer(key);

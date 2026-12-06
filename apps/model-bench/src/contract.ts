@@ -12,6 +12,11 @@ export type { Call, Expect, Run, TurnText } from "@mercury-fw/cli/e2e";
 import type { runCli } from "@mercury-fw/cli-engine";
 import type { CliResult, Plugin } from "@mercury-fw/plugin-types";
 
+/** A task's run as its checks get it: the turns, and each skill of the suite
+ * in the state the run's setup put it (a candidate in place of its body is
+ * still a skill the model can load), so a check about a skill can follow it. */
+export type SuiteRun = Run & { skills: Record<string, "on" | "off" | "candidate"> };
+
 /** The CLI runner a plugin is built on. */
 export type RunCli = typeof runCli;
 
@@ -63,7 +68,7 @@ export type Task = {
   fixtures?: Fixtures;
   /** Notes in the wiki when the task starts, by vault-relative path (`curated/projects.md`). */
   vault?: Record<string, string>;
-  check: (run: Run, expect: Expect) => void;
+  check: (run: SuiteRun, expect: Expect) => void;
 };
 
 /** What a suite's `index.ts` exports by default. */

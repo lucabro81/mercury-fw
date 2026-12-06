@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { createExpect } from "@mercury-fw/cli/e2e";
 import { createFakeCli } from "../../src/fixtures.ts";
-import type { Call, Run } from "../../src/contract.ts";
+import type { Call, SuiteRun } from "../../src/contract.ts";
 import suite from "./index.ts";
 import { ACCOUNTS, jiraFixtures, makeWorld } from "./world.ts";
 
@@ -35,7 +35,7 @@ async function searchAll(jql: string, cli = createFakeCli(jiraFixtures(makeWorld
 
 /** The failed checks of task `id` on the turns of a reference run. */
 function failedChecks(id: string, turns: Array<{ calls: Call[]; answer: string }>): string[] {
-  const run: Run = { turns: turns.map((t) => ({ ...t, seconds: 1 })), last: { ...turns.at(-1)!, seconds: 1 } };
+  const run: SuiteRun = { turns: turns.map((t) => ({ ...t, seconds: 1 })), last: { ...turns.at(-1)!, seconds: 1 }, skills: { jira: "on" } };
   const recorder = createExpect(run);
   const task = suite.tasks.find((t) => t.id === id);
   if (!task) throw new Error(`no task ${id}`);
