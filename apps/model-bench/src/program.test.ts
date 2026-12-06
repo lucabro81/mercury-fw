@@ -64,6 +64,11 @@ describe("model-bench run", () => {
     }
   });
 
+  test("--setup, repeated: every setup in its order", async () => {
+    const { received } = await parse(["run", "jira", "--setup", "jira=on", "--setup", "jira=off,confluence=x.md"]);
+    expect(received).toEqual({ suite: "jira", setups: ["jira=on", "jira=off,confluence=x.md"] });
+  });
+
   test("--skillopt-out: a folder for what SkillOpt reads of the run", async () => {
     const { received } = await parse(["run", "jira", "--task", "a", "--skillopt-out", "out/step/rollout"]);
     expect(received).toEqual({ suite: "jira", ids: ["a"], skilloptOut: "out/step/rollout" });

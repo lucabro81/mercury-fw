@@ -1,7 +1,8 @@
 /**
- * Puts a candidate skill in a plugin: the body is what's trained, the name and
- * description stay the plugin's own, since the description decides whether
- * the model loads the skill at all and changing it is another experiment.
+ * Puts a setup's skills in a suite's plugins: a candidate's body in place of
+ * the skill's own (the name and description stay the plugin's, since the
+ * description decides whether the model loads the skill at all and changing
+ * it is another experiment), or the skill taken out.
  */
 import { parseSkill, type Plugin } from "@mercury-fw/plugin-types";
 
@@ -30,18 +31,27 @@ export function withSkill(plugin: Plugin, skillName: string, candidate: string |
   return { ...plugin, skills: skills.map((s) => (s === skill ? { ...s, body } : s)) };
 }
 
-/** Every skill name of `plugins`, in their order. */
-const skillNames = (plugins: Plugin[]) => plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
+/** `plugin` without its `skillName` skill, everything else kept. Never changes the plugin it's given. */
+export function withoutSkill(plugin: Plugin, skillName: string): Plugin {
+  return { ...plugin, skills: (plugin.skills ?? []).filter((s) => s.name !== skillName) };
+}
 
-/** `plugins` with the `skillName` skill's body replaced by `candidate`'s in
- * the plugin that has it, the others as given; all as given when `candidate`
- * is undefined. Throws when no plugin has the skill. */
-export function withSkillIn(plugins: Plugin[], skillName: string, candidate: string | undefined): Plugin[] {
+/** A skill's state in a run: its own body, out of the plugin, or a candidate's (a body, or a whole `SKILL.md`). */
+export type SkillState = "on" | "off" | { candidate: string };
+
+/** Every skill name of `plugins`, in their order. */
+export const skillNames = (plugins: Plugin[]) => plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
+
+/** `plugins` with the `skillName` skill in `state` in the plugin that has it,
+ * the others as given. Throws when no plugin has the skill. */
+export function withSkillIn(plugins: Plugin[], skillName: string, state: SkillState): Plugin[] {
   const owner = plugins.find((p) => (p.skills ?? []).some((s) => s.name === skillName));
   if (!owner) {
     throw new Error(`no plugin of the suite has a "${skillName}" skill (they have: ${skillNames(plugins).join(", ") || "none"})`);
   }
-  return plugins.map((p) => (p === owner ? withSkill(p, skillName, candidate) : p));
+  if (state === "on") return plugins;
+  const changed = state === "off" ? withoutSkill(owner, skillName) : withSkill(owner, skillName, state.candidate);
+  return plugins.map((p) => (p === owner ? changed : p));
 }
 
 /** The name of the one skill `plugins` have; throws when they have none or several. */

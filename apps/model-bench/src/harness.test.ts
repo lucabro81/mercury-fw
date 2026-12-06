@@ -229,7 +229,7 @@ describe("runBatch", () => {
   test("each task gets its own vault, its own plugin and the candidate skill", async () => {
     const { suite, cli } = suiteWith([task({ id: "a" }), task({ id: "b" })]);
     const { deps, seen } = fakeDeps(async () => ({ steps: [textStep("done")], text: "done" }), cli);
-    await runBatch(suite, suite.tasks, { jira: "candidate body" }, deps);
+    await runBatch(suite, suite.tasks, { jira: { candidate: "candidate body" } }, deps);
     expect(seen.vaults).toEqual(["/tmp/vault-1", "/tmp/vault-2"]);
     expect(seen.removed).toEqual(["/tmp/vault-1", "/tmp/vault-2"]);
     expect(seen.plugins[0]).not.toBe(seen.plugins[1]);
@@ -292,7 +292,7 @@ describe("runBatch", () => {
     const { suite, cli } = suiteWith([task()]);
 
     const { deps, seen } = fakeDeps(async () => ({ steps: [], text: "" }), cli);
-    await expect(runBatch(suite, suite.tasks, { bitbucket: "x" }, deps)).rejects.toThrow('no plugin of the suite has a "bitbucket" skill');
+    await expect(runBatch(suite, suite.tasks, { bitbucket: { candidate: "x" } }, deps)).rejects.toThrow('no plugin of the suite has a "bitbucket" skill');
     expect(seen.vaults).toEqual([]);
   });
 });
@@ -368,9 +368,20 @@ describe("runBatch, the suite's plugins", () => {
       tasks: [task()],
     };
     const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
-    await runBatch(suite, suite.tasks, { jira: "candidate" }, deps);
+    await runBatch(suite, suite.tasks, { confluence: "on", jira: { candidate: "candidate" } }, deps);
     expect(seen.plugins[0]!.map((p) => p.name)).toEqual(["confluence", "jira"]);
     expect(seen.plugins[0]!.map((p) => p.skills?.[0]?.body)).toEqual(["own c", "candidate"]);
+  });
+
+  test("a skill off is out of the plugins the conversation gets, the others kept", async () => {
+    const suite: Suite = {
+      plugins: () => [bare("confluence", [{ name: "confluence", description: "c", body: "own c" }]), bare("jira", [{ name: "jira", description: "j", body: "own j" }])],
+      fixtures: [],
+      tasks: [task()],
+    };
+    const { deps, seen } = fakeDeps(answer, () => async () => ({ ok: true as const, data: null }));
+    await runBatch(suite, suite.tasks, { confluence: "on", jira: "off" }, deps);
+    expect(seen.plugins[0]!.map((p) => [p.name, (p.skills ?? []).map((s) => s.name)])).toEqual([["confluence", ["confluence"]], ["jira", []]]);
   });
 
   test("a suite building no plugin is refused before any task", async () => {

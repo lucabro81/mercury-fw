@@ -11,7 +11,7 @@ import { createExpect, turnFromDump, type Check, type Run, type Turn } from "@me
 import type { Plugin } from "@mercury-fw/plugin-types";
 import type { Fixture, Fixtures, RunCli, Split, Suite, Task } from "./contract.ts";
 import { createFakeCli } from "./fixtures.ts";
-import { withSkillIn } from "./skill-override.ts";
+import { withSkillIn, type SkillState } from "./skill-override.ts";
 
 /** A conversation with Mercury: each turn's `/dump` steps and its final reply. */
 export type Conversation = {
@@ -91,23 +91,23 @@ function score(checks: Check[]): { hard: 0 | 1; soft: number } {
   return { hard: passed === checks.length ? 1 : 0, soft: passed / checks.length };
 }
 
-/** Candidate skill bodies (or whole `SKILL.md` files), by skill name: the skills not named keep their own. */
-export type Candidates = Record<string, string>;
+/** The skills' states in a run, by skill name: the skills not named keep their own. */
+export type SkillStates = Record<string, SkillState>;
 
-/** The plugins `suite` builds on `runCliFn`, with `candidates` in them.
- * Throws when it builds none, two with one name, or a candidate names a skill
+/** The plugins `suite` builds on `runCliFn`, their skills in `states`.
+ * Throws when it builds none, two with one name, or `states` names a skill
  * no plugin has. */
-export function buildPlugins(suite: Suite, runCliFn: RunCli, candidates: Candidates): Plugin[] {
+export function buildPlugins(suite: Suite, runCliFn: RunCli, states: SkillStates): Plugin[] {
   let plugins = suite.plugins(runCliFn);
   if (plugins.length === 0) throw new Error("the suite builds no plugin");
   const twice = plugins.find((p, i) => plugins.findIndex((q) => q.name === p.name) !== i);
   if (twice !== undefined) throw new Error(`the suite builds two plugins named "${twice.name}"`);
-  for (const [skill, candidate] of Object.entries(candidates)) plugins = withSkillIn(plugins, skill, candidate);
+  for (const [skill, state] of Object.entries(states)) plugins = withSkillIn(plugins, skill, state);
   return plugins;
 }
 
-/** Runs `task` with the plugins `suite` builds, `candidates` in them. */
-async function runTask(suite: Suite, task: Task, candidates: Candidates, deps: HarnessDeps): Promise<TaskResult> {
+/** Runs `task` with the plugins `suite` builds, their skills in `states`. */
+async function runTask(suite: Suite, task: Task, states: SkillStates, deps: HarnessDeps): Promise<TaskResult> {
   const started = deps.now();
   // The fixture factories are the task's own code: one that throws fails its task, below, not the batch.
   let fixtures: Fixture[] = [];
@@ -118,7 +118,7 @@ async function runTask(suite: Suite, task: Task, candidates: Candidates, deps: H
     fixturesError = err;
   }
   const cli = createFakeCli(fixtures);
-  const plugins = buildPlugins(suite, cli.run, candidates);
+  const plugins = buildPlugins(suite, cli.run, states);
   const turns: SentTurn[] = [];
   let checks: Check[];
   let error: string | undefined;
@@ -169,22 +169,22 @@ async function runTask(suite: Suite, task: Task, candidates: Candidates, deps: H
   };
 }
 
-/** Runs `tasks` one after the other with `candidates` in the suite's
- * plugins, handing the results so far to `onResult` after each. A task that
+/** Runs `tasks` one after the other with the suite's plugins' skills in
+ * `states`, handing the results so far to `onResult` after each. A task that
  * fails is scored 0, never stops the batch; plugins that can't be built as
- * asked (none, two with one name, a candidate for a skill none has) stop it
+ * asked (none, two with one name, a state for a skill none has) stop it
  * before any turn. */
 export async function runBatch(
   suite: Suite,
   tasks: Task[],
-  candidates: Candidates,
+  states: SkillStates,
   deps: HarnessDeps,
   onResult: (soFar: TaskResult[]) => Promise<void> = async () => {},
 ): Promise<TaskResult[]> {
-  buildPlugins(suite, createFakeCli([]).run, candidates);
+  buildPlugins(suite, createFakeCli([]).run, states);
   const results: TaskResult[] = [];
   for (const task of tasks) {
-    results.push(await runTask(suite, task, candidates, deps));
+    results.push(await runTask(suite, task, states, deps));
     await onResult([...results]);
   }
   return results;

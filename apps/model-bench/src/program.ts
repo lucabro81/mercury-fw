@@ -13,6 +13,8 @@ export type RunOptions = {
   suite: string;
   /** A candidate skill's file: its body, or a whole `SKILL.md`. */
   skill?: string;
+  /** The `--setup` values: which skills are on, off or a candidate. */
+  setups?: string[];
   split?: Split;
   ids?: string[];
   /** A file to write the results to as JSON, for comparing runs,
@@ -55,16 +57,18 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .description("Runs a suite's tasks, with a candidate skill or the plugins' own, once or --repeat times, and prints every check and every command no fixture answered.")
     .argument("<suite>", "the suite, by the name of its folder in suites/ (jira for suites/jira)")
     .option("--skill <file>", "a candidate for the suite's one skill: its body, or a whole SKILL.md with the skill's own name and description")
+    .option("--setup <skills>", "a setup: skill=on|off|<candidate file>, comma-separated; the skills not named are on (repeatable)", (value: string, previous: string[] = []) => [...previous, value])
     .addOption(new Option("--split <split>", "only the tasks of this split").choices(["train", "val", "test"]))
     .option("--task <ids...>", "only these tasks, in this order")
     .option("--json <file>", "also write the results to this file as JSON, with the run's conditions (commit, model, skill and data hashes)")
     .option("--repeat <n>", "run every task n times", positiveInteger)
     .addOption(new Option("--skillopt-out <dir>", "also write what SkillOpt reads of the run into this folder (used by train; not with --repeat)").conflicts("repeat"))
     .addHelpText("after", "\nExamples:\n  model-bench run jira\n  model-bench run jira --skill out/SKILL.md --split test --repeat 3 --json results/candidate.json")
-    .action(async (suite: string, opts: { skill?: string; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
+    .action(async (suite: string, opts: { skill?: string; setup?: string[]; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({
         suite,
         ...(opts.skill === undefined ? {} : { skill: opts.skill }),
+        ...(opts.setup === undefined ? {} : { setups: opts.setup }),
         ...(opts.split === undefined ? {} : { split: opts.split }),
         ...(opts.task === undefined ? {} : { ids: opts.task }),
         ...(opts.json === undefined ? {} : { json: opts.json }),

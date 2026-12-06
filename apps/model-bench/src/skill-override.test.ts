@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
-import { soleSkill, withSkill, withSkillIn } from "./skill-override.ts";
+import { soleSkill, withoutSkill, withSkill, withSkillIn } from "./skill-override.ts";
 
 const jira = { name: "jira", description: "Query and act on Jira issues.", body: "original jira body\n" };
 const other = { name: "jql", description: "Write JQL.", body: "jql body\n" };
@@ -60,6 +60,14 @@ describe("withSkill", () => {
     expect(() => withSkill(plugin(), "bitbucket", "x")).toThrow('the jira plugin has no "bitbucket" skill (it has: jira, jql)');
   });
 
+  test("withoutSkill takes the skill out of the plugin, its other skills and everything else kept", () => {
+    const original = plugin();
+    const result = withoutSkill(original, "jira");
+    expect(result.skills).toEqual([other]);
+    expect(result.build).toBe(original.build);
+    expect(original.skills).toEqual([jira, other]);
+  });
+
   test("a skill the plugin doesn't have is an error even without a candidate", () => {
     expect(() => withSkill(plugin(), "bitbucket", undefined)).toThrow('no "bitbucket" skill');
   });
@@ -73,19 +81,27 @@ const confluence = { name: "confluence", description: "Read Confluence pages.", 
 describe("withSkillIn", () => {
   test("puts the candidate in the plugin that has the skill, the other plugins untouched", () => {
     const plugins = [pluginWith("confluence", [confluence]), plugin()];
-    const result = withSkillIn(plugins, "jira", "candidate body\n");
+    const result = withSkillIn(plugins, "jira", { candidate: "candidate body\n" });
     expect(result[0]).toBe(plugins[0]!);
     expect(result[1]!.skills).toEqual([{ ...jira, body: "candidate body\n" }, other]);
   });
 
-  test("without a candidate, every plugin is the one it was given", () => {
+  test("off takes the skill out of the plugin that has it only", () => {
     const plugins = [pluginWith("confluence", [confluence]), plugin()];
-    expect(withSkillIn(plugins, "confluence", undefined)).toEqual(plugins);
+    const result = withSkillIn(plugins, "jira", "off");
+    expect(result[1]!.name).toBe("jira");
+    expect(result[0]).toBe(plugins[0]!);
+    expect(result[1]!.skills).toEqual([other]);
+  });
+
+  test("on, every plugin is the one it was given", () => {
+    const plugins = [pluginWith("confluence", [confluence]), plugin()];
+    expect(withSkillIn(plugins, "confluence", "on")).toEqual(plugins);
   });
 
   test("a skill no plugin has is an error naming every skill the plugins have", () => {
     const plugins = [pluginWith("confluence", [confluence]), plugin()];
-    expect(() => withSkillIn(plugins, "bitbucket", "x")).toThrow('no plugin of the suite has a "bitbucket" skill (they have: confluence, jira, jql)');
+    expect(() => withSkillIn(plugins, "bitbucket", "on")).toThrow('no plugin of the suite has a "bitbucket" skill (they have: confluence, jira, jql)');
   });
 });
 

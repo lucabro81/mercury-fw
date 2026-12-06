@@ -53,6 +53,10 @@ function scores(results: RunResult[]): Map<string, TaskScore> {
   return new Map([...byTask].map(([id, t]) => [id, { taskType: t.taskType, split: t.split, score: t.passed / t.runs, repeats: t.runs }]));
 }
 
+/** Whether two runs had every skill in the same state. */
+const sameSkills = (a: Record<string, string>, b: Record<string, string>) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([name, state]) => b[name] === state);
+
 /** `baseline` against `candidate`. Throws when either has no conditions, when
  * their conditions differ in anything but the skill, or when they share no task. */
 export function compareRuns(baseline: RunFile, candidate: RunFile, { resamples = 10000, seed = 246 } = {}): Comparison {
@@ -91,7 +95,7 @@ export function compareRuns(baseline: RunFile, candidate: RunFile, { resamples =
     lower,
     upper,
     verdict: lower > 0 ? "gain" : upper < 0 ? "worse" : "not distinguishable",
-    sameSkill: baseline.conditions.skill === candidate.conditions.skill,
+    sameSkill: sameSkills(baseline.conditions.skills, candidate.conditions.skills),
     onlyTest: common.every((id) => base.get(id)!.split === "test"),
     byType: [...types].sort(([a], [b]) => a.localeCompare(b)).map(([taskType, d]) => ({ taskType, tasks: d.length, gain: d.reduce((a, b) => a + b, 0) / d.length })),
     worse,

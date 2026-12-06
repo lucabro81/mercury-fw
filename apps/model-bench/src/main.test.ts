@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
-import type { RunConditions } from "./conditions.ts";
+import type { RunConditions, SkillsRan } from "./conditions.ts";
 import type { Suite, Task } from "./contract.ts";
 import type { HarnessDeps } from "./harness.ts";
 import { compareCommand, runCommand, seedVaultFiles, type CommandDeps, type RunFile } from "./main.ts";
@@ -28,12 +28,12 @@ const suite: Suite = {
   tasks: [task("a", "done"), task("b", "something else")],
 };
 
-const CONDITIONS: RunConditions = { commit: "abc123", clean: true, model: "m", host: "h", settings: { think: true }, skill: "s", data: "d" };
+const CONDITIONS: RunConditions = { commit: "abc123", clean: true, model: "m", host: "h", settings: { think: true }, skills: { jira: "s" }, data: "d" };
 
-/** Deps answering every turn "done", calling `onOpen` first; the skill bodies the conditions were taken for land in `bodies`. */
-function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps: CommandDeps; printed: string[]; bodies: Array<[string, string]> } {
+/** Deps answering every turn "done", calling `onOpen` first; the skills the conditions were taken for land in `bodies`. */
+function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps: CommandDeps; printed: string[]; bodies: Array<[SkillsRan, string]> } {
   const printed: string[] = [];
-  const bodies: Array<[string, string]> = [];
+  const bodies: Array<[SkillsRan, string]> = [];
   const harness: HarnessDeps = {
     open: async () => {
       onOpen();
@@ -45,8 +45,8 @@ function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps:
     seedVault: async () => {},
     now: () => 0,
   };
-  const conditions = async (body: string, plugin: string) => {
-    bodies.push([body, plugin]);
+  const conditions = async (skills: SkillsRan, name: string) => {
+    bodies.push([skills, name]);
     return CONDITIONS;
   };
   return { deps: { loadSuite: async () => suite, harness, conditions, print: (l) => void printed.push(l) }, printed, bodies };
@@ -138,21 +138,56 @@ describe("runCommand", () => {
     const own = deps();
     await runCommand({ suite: "jira", json: path }, own.deps);
     expect(readFile(path).conditions).toEqual(CONDITIONS);
-    expect(own.bodies).toEqual([["b", "jira"]]);
+    expect(own.bodies).toEqual([[{ jira: { body: "b" } }, "jira"]]);
     const skill = join(dir, "candidate.md");
     writeFileSync(skill, "---\nname: jira\ndescription: d\n---\ncandidate body");
     const candidate = deps();
     await runCommand({ suite: "jira", skill, json: path }, candidate.deps);
-    expect(candidate.bodies).toEqual([["candidate body", "jira"]]);
+    expect(candidate.bodies).toEqual([[{ jira: { body: "candidate body" } }, "jira"]]);
+  });
+
+  test("a setup turning the skill off: the conversation gets the plugin without it, the conditions say off", async () => {
+    let skills: string[] | undefined;
+    const d = deps();
+    const open = d.deps.harness.open;
+    d.deps.harness.open = async (plugins, vault) => {
+      skills = plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
+      return open(plugins, vault);
+    };
+    await runCommand({ suite: "jira", setups: ["jira=off"], ids: ["a"] }, d.deps);
+    expect(skills).toEqual([]);
+    expect(d.bodies).toEqual([[{ jira: "off" }, "jira"]]);
+  });
+
+  test("a setup naming a candidate's file runs its body", async () => {
+    const skill = join(dir, "candidate.md");
+    writeFileSync(skill, "candidate body");
+    const d = deps();
+    await runCommand({ suite: "jira", setups: [`jira=${skill}`], ids: ["a"] }, d.deps);
+    expect(d.bodies).toEqual([[{ jira: { body: "candidate body" } }, "jira"]]);
+  });
+
+  test("a setup naming a skill the suite doesn't have stops the run before any task", async () => {
+    let opened = false;
+    await expect(runCommand({ suite: "jira", setups: ["bitbucket=off"] }, deps(() => void (opened = true)).deps)).rejects.toThrow('the setup names "bitbucket"');
+    expect(opened).toBe(false);
+  });
+
+  test("more than one setup is refused: a run is one combination", async () => {
+    await expect(runCommand({ suite: "jira", setups: ["jira=on", "jira=off"] }, deps().deps)).rejects.toThrow("one --setup at a time");
+  });
+
+  test("--setup and --skill together are refused", async () => {
+    await expect(runCommand({ suite: "jira", setups: ["jira=off"], skill: "x.md" }, deps().deps)).rejects.toThrow("--skill and --setup don't go together");
   });
 
   test("the conditions are taken before any task runs", async () => {
     const order: string[] = [];
     const { deps: d } = deps(() => void order.push("task"));
     const conditions = d.conditions;
-    d.conditions = async (body, plugin) => {
+    d.conditions = async (skills, name) => {
       order.push("conditions");
-      return conditions(body, plugin);
+      return conditions(skills, name);
     };
     await runCommand({ suite: "jira", ids: ["a"] }, d);
     expect(order).toEqual(["conditions", "task"]);
@@ -199,7 +234,7 @@ describe("compareCommand", () => {
   const file = (name: string, skill: string, pass: [boolean, boolean]) => {
     const path = join(dir, name);
     const results = (["count-1", "count-2"] as const).map((id, i) => ({ id, split: "test" as const, taskType: "count", hard: pass[i] ? (1 as const) : (0 as const), soft: 0, checks: [], turns: [], unmatched: [], seconds: 1, repeat: 1 }));
-    writeFileSync(path, JSON.stringify({ conditions: { ...CONDITIONS, skill }, results } satisfies RunFile));
+    writeFileSync(path, JSON.stringify({ conditions: { ...CONDITIONS, skills: { jira: skill } }, results } satisfies RunFile));
     return path;
   };
 

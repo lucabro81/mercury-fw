@@ -22,15 +22,15 @@ const deps = (over: Partial<ConditionsDeps> = {}): ConditionsDeps => ({
 });
 
 describe("collectConditions", () => {
-  test("the commit, a clean tree, the model and host, the hashes of the skill and the data", async () => {
-    const conditions = await collectConditions("the skill body", dir, deps());
+  test("the commit, a clean tree, the model and host, each skill's state and the data's hash", async () => {
+    const conditions = await collectConditions({ jira: { body: "the skill body" }, confluence: "off" }, dir, deps());
     expect(conditions).toEqual({
       commit: "abc123",
       clean: true,
       model: "qwen3.8:27b",
       host: "http://192.168.90.217:11434",
       settings: { think: true },
-      skill: expect.stringMatching(/^[0-9a-f]{64}$/),
+      skills: { jira: expect.stringMatching(/^[0-9a-f]{64}$/), confluence: "off" },
       data: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
   });
@@ -39,56 +39,57 @@ describe("collectConditions", () => {
   // untracked file made every such run "not clean", and compare refused it.
   test("files git doesn't track don't count: only changes to tracked ones do", async () => {
     const asked: string[][] = [];
-    await collectConditions("b", dir, deps({ git: async (args) => (asked.push(args), args[0] === "rev-parse" ? "abc123\n" : "") }));
+    await collectConditions({ jira: { body: "b" } }, dir, deps({ git: async (args) => (asked.push(args), args[0] === "rev-parse" ? "abc123\n" : "") }));
     expect(asked).toContainEqual(["status", "--porcelain", "--untracked-files=no"]);
   });
 
   test("a tree with changes isn't clean", async () => {
-    const conditions = await collectConditions("b", dir, deps({ git: async (args) => (args[0] === "rev-parse" ? "abc123\n" : " M src/x.ts\n") }));
+    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ git: async (args) => (args[0] === "rev-parse" ? "abc123\n" : " M src/x.ts\n") }));
     expect(conditions.clean).toBe(false);
   });
 
   test("another skill body is another skill hash, the same body the same", async () => {
-    const [a, again, b] = await Promise.all([collectConditions("one", dir, deps()), collectConditions("one", dir, deps()), collectConditions("two", dir, deps())]);
-    expect(a.skill).toBe(again.skill);
-    expect(a.skill).not.toBe(b.skill);
+    const of = (body: string) => collectConditions({ jira: { body } }, dir, deps());
+    const [a, again, b] = await Promise.all([of("one"), of("one"), of("two")]);
+    expect(a.skills.jira).toBe(again.skills.jira);
+    expect(a.skills.jira).not.toBe(b.skills.jira);
   });
 
   test("a changed data file changes the data hash, a changed test doesn't", async () => {
-    const before = (await collectConditions("b", dir, deps())).data;
+    const before = (await collectConditions({ jira: { body: "b" } }, dir, deps())).data;
     writeFileSync(join(dir, "index.test.ts"), "test(); test();");
-    expect((await collectConditions("b", dir, deps())).data).toBe(before);
+    expect((await collectConditions({ jira: { body: "b" } }, dir, deps())).data).toBe(before);
     writeFileSync(join(dir, "nested", "tasks.ts"), "export const tasks = [1];");
-    expect((await collectConditions("b", dir, deps())).data).not.toBe(before);
+    expect((await collectConditions({ jira: { body: "b" } }, dir, deps())).data).not.toBe(before);
   });
 
   // A rename keeps every content but changes what the plugin loads: the hash must see paths, not only contents.
   test("a renamed data file changes the data hash", async () => {
-    const before = (await collectConditions("b", dir, deps())).data;
+    const before = (await collectConditions({ jira: { body: "b" } }, dir, deps())).data;
     rmSync(join(dir, "nested", "tasks.ts"));
     writeFileSync(join(dir, "nested", "other.ts"), "export const tasks = [];");
-    expect((await collectConditions("b", dir, deps())).data).not.toBe(before);
+    expect((await collectConditions({ jira: { body: "b" } }, dir, deps())).data).not.toBe(before);
   });
 
   // #355: the model's settings move a score as much as the skill does, so a run records them.
   test("the main model's settings, as the instance gets them from the env", async () => {
     const env = { OLLAMA_THINK: "false", OLLAMA_TEMPERATURE: "0.2", OLLAMA_TOP_P: "", OLLAMA_TOP_K: "20" };
-    const conditions = await collectConditions("b", dir, deps({ env }));
+    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ env }));
     expect(conditions.settings).toEqual({ think: false, temperature: 0.2, topK: 20 });
     expect(Object.keys(conditions.settings ?? {})).toEqual(["think", "temperature", "topK"]);
   });
 
   test("an unset model or host is recorded as empty, not guessed", async () => {
-    const conditions = await collectConditions("b", dir, deps({ env: {} }));
+    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ env: {} }));
     expect([conditions.model, conditions.host]).toEqual(["", ""]);
   });
 });
 
 describe("conditionsDiffer", () => {
-  const base: RunConditions = { commit: "c1", clean: true, model: "m", host: "h", settings: { think: true }, skill: "s1", data: "d1" };
+  const base: RunConditions = { commit: "c1", clean: true, model: "m", host: "h", settings: { think: true }, skills: { jira: "s1" }, data: "d1" };
 
   test("two runs that differ only in the skill compare", () => {
-    expect(conditionsDiffer(base, { ...base, skill: "s2" })).toEqual([]);
+    expect(conditionsDiffer(base, { ...base, skills: { jira: "off" } })).toEqual([]);
   });
 
   test("every other difference is named", () => {

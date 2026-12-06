@@ -1,8 +1,8 @@
 /**
  * What a run was made under: the code (commit, and whether the tree had
- * changes), the model, the skill and the training data. Two runs compare only
- * when everything but the skill matches, since a difference anywhere else could
- * be what moved the score.
+ * changes), the model, each skill's state and the suite. Two runs compare only
+ * when everything but the skills matches, since a difference anywhere else
+ * could be what moved the score.
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -23,11 +23,14 @@ export type RunConditions = {
   host: string;
   /** The model's settings (think, temperature, top_p, top_k) from the env, only those set. Missing in a run recorded before they were. */
   settings?: MercuryModel;
-  /** sha256 of the skill body that ran. */
-  skill: string;
+  /** Each skill of the suite, by name: `off`, or the sha256 of the body that ran. */
+  skills: Record<string, string>;
   /** sha256 of the suite (its folder, tests left out). */
   data: string;
 };
+
+/** Each skill of the suite as it ran, by name: out, or with this body. */
+export type SkillsRan = Record<string, "off" | { body: string }>;
 
 export type ConditionsDeps = {
   /** Runs git with `args` in the repo and returns its stdout. */
@@ -57,8 +60,8 @@ async function dataHash(dir: string): Promise<string> {
   return hash.digest("hex");
 }
 
-/** The conditions of a run of `skillBody` on the training data in `dataDir`. */
-export async function collectConditions(skillBody: string, dataDir: string, deps: ConditionsDeps): Promise<RunConditions> {
+/** The conditions of a run with `skills` on the suite in `dataDir`. */
+export async function collectConditions(skills: SkillsRan, dataDir: string, deps: ConditionsDeps): Promise<RunConditions> {
   const [commit, status, data] = await Promise.all([deps.git(["rev-parse", "HEAD"]), deps.git(["status", "--porcelain", "--untracked-files=no"]), dataHash(dataDir)]);
   return {
     commit: commit.trim(),
@@ -66,7 +69,7 @@ export async function collectConditions(skillBody: string, dataDir: string, deps
     model: deps.env.OLLAMA_MODEL ?? "",
     host: deps.env.OLLAMA_HOST ?? "",
     settings: modelSettingsFromEnv(deps.env),
-    skill: sha256(skillBody),
+    skills: Object.fromEntries(Object.entries(skills).map(([name, ran]) => [name, ran === "off" ? "off" : sha256(ran.body)])),
     data,
   };
 }
@@ -78,7 +81,7 @@ function sameSettings(a: MercuryModel | undefined, b: MercuryModel | undefined):
   return keys.every((key) => a[key] === b[key]);
 }
 
-/** The conditions in which `a` and `b` differ, the skill aside; a tree with changes, or settings a run didn't record, always count as one. */
+/** The conditions in which `a` and `b` differ, the skills aside; a tree with changes, or settings a run didn't record, always count as one. */
 export function conditionsDiffer(a: RunConditions, b: RunConditions): Array<keyof RunConditions> {
   const differ: Array<keyof RunConditions> = [];
   if (a.commit !== b.commit) differ.push("commit");

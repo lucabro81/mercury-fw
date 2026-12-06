@@ -7,21 +7,22 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { compareRuns, formatComparison } from "./compare.ts";
-import { collectConditions, type RunConditions } from "./conditions.ts";
+import { collectConditions, type RunConditions, type SkillsRan } from "./conditions.ts";
 import type { Suite } from "./contract.ts";
-import { buildPlugins, runBatch, selectTasks, type Candidates, type HarnessDeps, type TaskResult } from "./harness.ts";
+import { buildPlugins, runBatch, selectTasks, type HarnessDeps, type SkillStates, type TaskResult } from "./harness.ts";
 import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
 import type { CompareOptions, RunOptions } from "./program.ts";
 import { exitCodeFor, formatReport } from "./report.ts";
-import { soleSkill } from "./skill-override.ts";
+import { parseSetups, resolveSetup } from "./setup.ts";
+import { skillNames, soleSkill } from "./skill-override.ts";
 import { writeSkillOptRollout } from "./skillopt-out.ts";
 
 export type CommandDeps = {
   loadSuite: (name: string) => Promise<Suite>;
   harness: HarnessDeps;
-  /** The conditions of a run of `skillBody` on the suite `name`. */
-  conditions: (skillBody: string, name: string) => Promise<RunConditions>;
+  /** The conditions of a run with `skills` on the suite `name`. */
+  conditions: (skills: SkillsRan, name: string) => Promise<RunConditions>;
   print: (line: string) => void;
 };
 
@@ -57,20 +58,40 @@ const realDeps: CommandDeps = {
     removeVault: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
-  conditions: (skillBody, name) => collectConditions(skillBody, dirname(suitePath(name)), { git, env: process.env }),
+  conditions: (skills, name) => collectConditions(skills, dirname(suitePath(name)), { git, env: process.env }),
   print: console.log,
 };
 
 /** Writes `file` to `path` as JSON. */
 const writeRun = (path: string, file: RunFile) => writeFile(path, `${JSON.stringify(file, null, 2)}\n`);
 
-/** The suite's one skill with `candidate` in it when given: the candidates a run passes, and the body that runs. */
-function skillOf(suite: Suite, candidate: string | undefined): { candidates: Candidates; body: string } {
-  const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" });
-  const name = soleSkill(buildPlugins(suite, noCli, {}));
-  const candidates: Candidates = candidate === undefined ? {} : { [name]: candidate };
-  const body = buildPlugins(suite, noCli, candidates).flatMap((p) => p.skills ?? []).find((s) => s.name === name)!.body;
-  return { candidates, body };
+/** A CLI runner for building plugins outside a task: nothing runs on it. */
+const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" });
+
+/** A file's text, undefined when there's no such file. */
+const readIfThere = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).text() : undefined);
+
+/** The skills' states a run asks for: `--skill`'s candidate in the suite's one
+ * skill, or the one `--setup` resolved against the suite's skills. Throws
+ * before any task on what can't run. */
+async function statesFor(suite: Suite, opts: RunOptions): Promise<SkillStates> {
+  if (opts.skill !== undefined && opts.setups !== undefined) throw new Error("--skill and --setup don't go together: name the skill in the setup");
+  const plugins = buildPlugins(suite, noCli, {});
+  if (opts.skill !== undefined) return { [soleSkill(plugins)]: { candidate: await Bun.file(opts.skill).text() } };
+  const setups = parseSetups(opts.setups ?? []);
+  if (setups.length > 1) throw new Error("one --setup at a time: a run is one combination");
+  return resolveSetup(setups[0]!, skillNames(plugins), readIfThere);
+}
+
+/** Each skill of the suite as it runs in `states`: out, or the body it has. */
+function skillsRan(suite: Suite, states: SkillStates): SkillsRan {
+  const skills = buildPlugins(suite, noCli, states).flatMap((p) => p.skills ?? []);
+  const ran: SkillsRan = {};
+  for (const name of skillNames(buildPlugins(suite, noCli, {}))) {
+    const skill = skills.find((s) => s.name === name);
+    ran[name] = skill === undefined ? "off" : { body: skill.body };
+  }
+  return ran;
 }
 
 /**
@@ -92,13 +113,12 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
     ...(opts.split === undefined ? {} : { split: opts.split }),
     ...(opts.ids === undefined ? {} : { ids: opts.ids }),
   });
-  const candidate = opts.skill === undefined ? undefined : await Bun.file(opts.skill).text();
-  const skill = skillOf(suite, candidate);
-  const conditions = await deps.conditions(skill.body, opts.suite);
+  const states = await statesFor(suite, opts);
+  const conditions = await deps.conditions(skillsRan(suite, states), opts.suite);
   const done: RunResult[] = [];
   for (let repeat = 1; repeat <= (opts.repeat ?? 1); repeat++) {
     const progress = json === undefined ? undefined : (soFar: TaskResult[]) => writeRun(json, { conditions, results: [...done, ...soFar.map((r) => ({ ...r, repeat }))] });
-    const results = await runBatch(suite, tasks, skill.candidates, deps.harness, progress);
+    const results = await runBatch(suite, tasks, states, deps.harness, progress);
     done.push(...results.map((r) => ({ ...r, repeat })));
   }
   if (json !== undefined) await writeRun(json, { conditions, results: done });
