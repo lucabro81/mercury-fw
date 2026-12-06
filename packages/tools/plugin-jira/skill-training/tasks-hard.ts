@@ -7,7 +7,7 @@
  * of guessing, follow-ups over several turns, and a wiki that already knows a
  * project's informal name. Values follow from world.ts.
  */
-import type { Call, TrainingTask } from "../../../../apps/skill-trainer/src/contract.ts";
+import type { Call, TrainingTask } from "../../../../apps/model-bench/src/contract.ts";
 import { RELATIVE_DATE, assignTask, calls, checks, cmd, countTask, dateTask, issueTask, jiraCalls, jqlOf, listTask, task, transitionTask, wordingTask } from "./checks.ts";
 import { ACCOUNTS, makeWorld } from "./world.ts";
 

@@ -1,5 +1,5 @@
 /**
- * `skill-trainer compare`: whether a candidate skill does better than a
+ * `model-bench compare`: whether a candidate skill does better than a
  * baseline, from two runs' JSON files, by the procedure in the README's
  * "Measuring a gain". A task's score is the fraction of its repeats that
  * passed; the gain is the mean of the per-task differences; its 95% bounds
@@ -57,7 +57,7 @@ function scores(results: RunResult[]): Map<string, TaskScore> {
  * their conditions differ in anything but the skill, or when they share no task. */
 export function compareRuns(baseline: RunFile, candidate: RunFile, { resamples = 10000, seed = 246 } = {}): Comparison {
   if (baseline.conditions === null || candidate.conditions === null) {
-    throw new Error("a run has no conditions: it was cut short before they were taken, or it was written by an older skill-trainer");
+    throw new Error("a run has no conditions: it was cut short before they were taken, or it was written by an older model-bench");
   }
   if (!baseline.conditions.clean || !candidate.conditions.clean) {
     throw new Error("a run was made on a tree with uncommitted changes, so its commit isn't the code that ran: commit, then run again");

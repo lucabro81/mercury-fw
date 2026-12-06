@@ -1,9 +1,9 @@
 /**
- * `skill-trainer train`: SkillOpt trains a plugin's skill on its training
+ * `model-bench train`: SkillOpt trains a plugin's skill on its training
  * tasks. Everything SkillOpt needs goes into a fresh output folder (the tasks
  * as its split items, the skill's body without its frontmatter, which SkillOpt
  * knows nothing of, and its config); SkillOpt runs on it through the adapter,
- * each rollout a `skill-trainer run`; its best skill comes back as a whole
+ * each rollout a `model-bench run`; its best skill comes back as a whole
  * `SKILL.md`, SkillOpt's own blocks taken out and the plugin's name and
  * description put back. Nothing is written into the plugin: adopting a
  * trained skill is a change made by hand, after `compare` on the test split.
@@ -107,7 +107,7 @@ export const realTrainDeps = (loadTraining: TrainDeps["loadTraining"], home: str
   print: console.log,
 });
 
-/** `skill-trainer train`; returns SkillOpt's exit code. */
+/** `model-bench train`; returns SkillOpt's exit code. */
 export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise<number> {
   const out = opts.out ?? join(deps.resultsDir ?? RESULTS_DIR, `train-${opts.plugin}-${stamp((deps.now ?? (() => new Date()))())}`);
   if (existsSync(out) && (await readdir(out)).length > 0) throw new Error(`${out} isn't empty: SkillOpt would resume from what's there, so give train a new folder`);

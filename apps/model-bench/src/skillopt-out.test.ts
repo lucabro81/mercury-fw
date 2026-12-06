@@ -8,7 +8,7 @@ import { conversationOf, rolloutOf, skillOptItems, writeSkillOptRollout } from "
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "skill-trainer-skillopt-"));
+  dir = mkdtempSync(join(tmpdir(), "model-bench-skillopt-"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

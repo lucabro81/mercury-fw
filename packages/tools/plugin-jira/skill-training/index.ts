@@ -1,10 +1,10 @@
 /**
- * The Jira skill's training data for the skill trainer (apps/skill-trainer):
+ * The Jira skill's training data for the skill trainer (apps/model-bench):
  * the plugin built on the trainer's fake CLI, answered from a made-up Jira
  * (world.ts) made anew for every task, and the tasks the skill is scored on
  * (tasks-basic.ts, tasks-hard.ts), checked with checks.ts.
  */
-import type { SkillTraining } from "../../../../apps/skill-trainer/src/contract.ts";
+import type { SkillTraining } from "../../../../apps/model-bench/src/contract.ts";
 import { formatter, formatterPlugin } from "../../../formatters/formatter/index.ts";
 import type { JiraDisplays } from "../index.ts";
 import { createJiraPlugin } from "../plugin.ts";

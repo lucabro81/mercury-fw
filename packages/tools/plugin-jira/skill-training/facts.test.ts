@@ -8,8 +8,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createExpect } from "../../../../apps/cli/src/e2e/expect.ts";
-import { createFakeCli } from "../../../../apps/skill-trainer/src/fixtures.ts";
-import type { Call, Run } from "../../../../apps/skill-trainer/src/contract.ts";
+import { createFakeCli } from "../../../../apps/model-bench/src/fixtures.ts";
+import type { Call, Run } from "../../../../apps/model-bench/src/contract.ts";
 import training from "./index.ts";
 import { ACCOUNTS, jiraFixtures, makeWorld } from "./world.ts";
 

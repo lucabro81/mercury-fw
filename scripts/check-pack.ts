@@ -24,7 +24,7 @@ import { REPO_ONLY_DIRS } from "./workspaces.ts";
 
 /** Workspaces that stay private: never published. A new private workspace goes
  * here too, or the publish stops on it: the list guards both ways. */
-const PRIVATE = new Set(["testbed", "skill-trainer", "@mercury-fw/typescript-config", "@mercury-fw/docs"]);
+const PRIVATE = new Set(["testbed", "model-bench", "@mercury-fw/typescript-config", "@mercury-fw/docs"]);
 
 /** What's wrong with `pkg`'s `private` flag: a workspace on the list that isn't
  * private would be published, a private one not on it would never be. */

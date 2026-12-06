@@ -101,7 +101,7 @@ describe("trainConfig", () => {
 describe("trainCommand", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "skill-trainer-train-"));
+    dir = mkdtempSync(join(tmpdir(), "model-bench-train-"));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -233,7 +233,7 @@ describe("the uv runs get the real home", () => {
   let dir: string;
   let saved: string | undefined;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "skill-trainer-home-"));
+    dir = mkdtempSync(join(tmpdir(), "model-bench-home-"));
     saved = process.env.HOME;
     process.env.HOME = join(dir, "throwaway");
   });
@@ -267,7 +267,7 @@ describe("the uv runs get the real home", () => {
 // With no HOME to restore, the spread put HOME: undefined in uv's environment.
 describe("the uv runs without a real home to give back", () => {
   test("keep the environment's own HOME", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "skill-trainer-nohome-"));
+    const dir = mkdtempSync(join(tmpdir(), "model-bench-nohome-"));
     try {
       const file = join(dir, "home.txt");
       const run = realTrainDeps(async () => ({}) as SkillTraining, undefined).runSkillOpt;

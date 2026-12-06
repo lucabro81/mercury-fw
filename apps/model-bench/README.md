@@ -27,7 +27,7 @@ It's private: it lives in this repo, works on the plugins in this repo, and neve
 - For `train`, `update-skillopt` and `bun run test:python`, [uv](https://docs.astral.sh/uv/): it fetches SkillOpt and the Python it runs on by itself, nothing installed globally. `run` and `compare` don't need it.
 - `.env.example` copied to `.env` in this folder and filled in: `OLLAMA_HOST` and `OLLAMA_MODEL` for the model, `OLLAMA_THINK=false` for a model without Ollama's extended thinking, and `OLLAMA_TEMPERATURE`, `OLLAMA_TOP_P`, `OLLAMA_TOP_K` when the instance sets them, read as a scaffolded app's config reads them (left empty, the model's own values apply). `QDRANT_URL` points somewhere that refuses at once (memory beyond the conversation fails soft, and nothing waits on it), and the variables a plugin needs to build (`JIRA_SITE_URL` for Jira) can be any value, since its CLI never runs.
 
-Every command below runs from `apps/skill-trainer`: Bun reads `.env` from the folder the command runs in.
+Every command below runs from `apps/model-bench`: Bun reads `.env` from the folder the command runs in.
 
 ## Running a plugin's tasks
 
@@ -68,7 +68,7 @@ The default export is a `SkillTraining` (`src/contract.ts`):
 - `fixtures`, what that runner answers: a list, or a function making a fresh one for each task when the fixtures hold state;
 - `tasks`.
 
-The plugin doesn't depend on the trainer or the CLI, so its training data imports both the contract and the check types (`Call`, `Expect`, `Run`) from `apps/skill-trainer/src/contract.ts` by a relative path; the plugin's own typecheck covers the folder. Jira's (`packages/tools/plugin-jira/skill-training/`) is the worked example: a made-up Jira (`world.ts`) with a small JQL evaluator (`jql.ts`), printed the way the real CLI prints (`jira-cli.ts`), the tasks (`tasks-basic.ts`, `tasks-hard.ts`) and what they check (`checks.ts`), gathered in `index.ts`; `facts.test.ts` holds the expected counts, issue sets and created keys of the tasks it lists (most of those with a number, a set of issues to find or a create, and the follow-ups that count) against the made-up Jira, with a reference run of the right search or create for each. Its fixtures answer `--help` only for the commands whose help was recorded from the real CLI (search, get, create, transition, assign, comment add, delete): asking for any other shows up as unmatched.
+The plugin doesn't depend on the trainer or the CLI, so its training data imports both the contract and the check types (`Call`, `Expect`, `Run`) from `apps/model-bench/src/contract.ts` by a relative path; the plugin's own typecheck covers the folder. Jira's (`packages/tools/plugin-jira/skill-training/`) is the worked example: a made-up Jira (`world.ts`) with a small JQL evaluator (`jql.ts`), printed the way the real CLI prints (`jira-cli.ts`), the tasks (`tasks-basic.ts`, `tasks-hard.ts`) and what they check (`checks.ts`), gathered in `index.ts`; `facts.test.ts` holds the expected counts, issue sets and created keys of the tasks it lists (most of those with a number, a set of issues to find or a create, and the follow-ups that count) against the made-up Jira, with a reference run of the right search or create for each. Its fixtures answer `--help` only for the commands whose help was recorded from the real CLI (search, get, create, transition, assign, comment add, delete): asking for any other shows up as unmatched.
 
 ## Fixtures
 
@@ -190,7 +190,7 @@ What that means for a plugin's training data:
 
 SkillOpt is never installed or vendored: `train` runs it with uv at the commit pinned in `skillopt.json` (`uv run --with git+<repository>@<commit>`), on Python 3.12, which uv fetches too.
 
-SkillOpt knows only its own benchmarks, and a new one is an environment adapter registered in its CLIs. The adapter is `python/` (`mercury_skillopt`), installed next to SkillOpt for the run: `python -m mercury_skillopt train` adds it to SkillOpt's registry and hands over to SkillOpt's own `main()`, since SkillOpt has no plugin mechanism. The adapter holds no logic: a rollout runs `skill-trainer run <plugin> --skill <candidate> --task <ids> --skillopt-out <dir>`, and this trainer writes what SkillOpt reads there (`src/skillopt-out.ts`), the conversation its optimizer reflects on (each turn's message, the tool calls with their output cut at 4000 characters, the answer, then the checks) and each task's score.
+SkillOpt knows only its own benchmarks, and a new one is an environment adapter registered in its CLIs. The adapter is `python/` (`mercury_skillopt`), installed next to SkillOpt for the run: `python -m mercury_skillopt train` adds it to SkillOpt's registry and hands over to SkillOpt's own `main()`, since SkillOpt has no plugin mechanism. The adapter holds no logic: a rollout runs `model-bench run <plugin> --skill <candidate> --task <ids> --skillopt-out <dir>`, and this trainer writes what SkillOpt reads there (`src/skillopt-out.ts`), the conversation its optimizer reflects on (each turn's message, the tool calls with their output cut at 4000 characters, the answer, then the checks) and each task's score.
 
 The adapter relies on parts of SkillOpt that aren't a public API (its CLIs' registries, the base classes' methods), so moving the pin goes through a check:
 

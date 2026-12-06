@@ -3,7 +3,7 @@
  * one turn each. Values follow from world.ts: change a seed there and the
  * counts here move.
  */
-import type { TrainingTask } from "../../../../apps/skill-trainer/src/contract.ts";
+import type { TrainingTask } from "../../../../apps/model-bench/src/contract.ts";
 import { assignTask, calls, checks, cmd, countTask, dateTask, issueTask, jiraCalls, jqlOf, listTask, task, transitionTask, wordingTask } from "./checks.ts";
 import { ACCOUNTS } from "./world.ts";
 

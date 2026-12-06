@@ -7,7 +7,7 @@ import { loadTraining, trainingPath } from "./load.ts";
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "skill-trainer-load-"));
+  root = mkdtempSync(join(tmpdir(), "model-bench-load-"));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 

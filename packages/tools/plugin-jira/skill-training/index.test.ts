@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createExpect } from "../../../../apps/cli/src/e2e/expect.ts";
-import type { Call, Run } from "../../../../apps/skill-trainer/src/contract.ts";
-import { selectTasks } from "../../../../apps/skill-trainer/src/harness.ts";
+import type { Call, Run } from "../../../../apps/model-bench/src/contract.ts";
+import { selectTasks } from "../../../../apps/model-bench/src/harness.ts";
 import training from "./index.ts";
 import { ACCOUNTS } from "./world.ts";
 

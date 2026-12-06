@@ -1,4 +1,4 @@
-"""A stand-in for `skill-trainer run ... --skillopt-out <dir>`, for the adapter's tests.
+"""A stand-in for `model-bench run ... --skillopt-out <dir>`, for the adapter's tests.
 
 It records its argv and the skill it was given, then writes what the real
 harness writes: a result per task (passed when the skill contains "GOOD") and a

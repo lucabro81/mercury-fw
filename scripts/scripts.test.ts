@@ -277,7 +277,7 @@ describe("the type build", () => {
     };
     expect(outside(typesConfig(true))).toEqual([]);
     const withoutExclusion = { ...typesConfig(true), exclude: typesConfig(true).exclude.filter((d) => !REPO_ONLY_DIRS.includes(d)) };
-    expect(outside(withoutExclusion)).toContain(join(root, "apps/skill-trainer/src/contract.ts"));
+    expect(outside(withoutExclusion)).toContain(join(root, "apps/model-bench/src/contract.ts"));
   }, 30_000);
 });
 

@@ -1,5 +1,5 @@
 /**
- * The `skill-trainer` command line, declared with commander: parsing and
+ * The `model-bench` command line, declared with commander: parsing and
  * validation happen here, before anything runs; what a command does is the
  * handler passed in (`main.ts`).
  */
@@ -34,19 +34,19 @@ function positiveInteger(value: string): number {
 export type CompareOptions = { baseline: string; candidate: string };
 
 export type ProgramHandlers = {
-  /** `skill-trainer run`; returns the exit code. */
+  /** `model-bench run`; returns the exit code. */
   run: (opts: RunOptions) => Promise<number>;
-  /** `skill-trainer compare`; returns the exit code. */
+  /** `model-bench compare`; returns the exit code. */
   compare: (opts: CompareOptions) => Promise<number>;
-  /** `skill-trainer train`; returns the exit code. */
+  /** `model-bench train`; returns the exit code. */
   train: (opts: TrainOptions) => Promise<number>;
-  /** `skill-trainer update-skillopt`; returns the exit code. */
+  /** `model-bench update-skillopt`; returns the exit code. */
   updateSkillOpt: (opts: UpdateOptions) => Promise<number>;
 };
 
 /** The command line, bound to `handlers`; a command's exit code lands in `result`. */
 function buildProgram(handlers: ProgramHandlers, result: { code: number }): Command {
-  const program = new Command("skill-trainer").description(
+  const program = new Command("model-bench").description(
     "Scores and trains a plugin's skill: its training tasks run as real Mercury turns on the configured model, its CLI answered by fixtures.",
   );
 
@@ -60,7 +60,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .option("--json <file>", "also write the results to this file as JSON, with the run's conditions (commit, model, skill and data hashes)")
     .option("--repeat <n>", "run every task n times", positiveInteger)
     .addOption(new Option("--skillopt-out <dir>", "also write what SkillOpt reads of the run into this folder (used by train; not with --repeat)").conflicts("repeat"))
-    .addHelpText("after", "\nExamples:\n  skill-trainer run jira\n  skill-trainer run jira --skill out/SKILL.md --split test --repeat 3 --json results/candidate.json")
+    .addHelpText("after", "\nExamples:\n  model-bench run jira\n  model-bench run jira --skill out/SKILL.md --split test --repeat 3 --json results/candidate.json")
     .action(async (plugin: string, opts: { skill?: string; split?: Split; task?: string[]; json?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({
         plugin,
@@ -80,7 +80,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     )
     .argument("<baseline>", "the results of the baseline skill (run --json)")
     .argument("<candidate>", "the results of the candidate skill (run --json)")
-    .addHelpText("after", "\nExample:\n  skill-trainer compare results/baseline.json results/candidate.json")
+    .addHelpText("after", "\nExample:\n  model-bench compare results/baseline.json results/candidate.json")
     .action(async (baseline: string, candidate: string) => {
       result.code = await handlers.compare({ baseline, candidate });
     });
@@ -93,7 +93,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .argument("<plugin>", "the plugin, by the name of its folder after plugin-")
     .option("--config <file>", "SkillOpt settings over skillopt-defaults.yaml (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
     .option("--out <dir>", "a new or empty output folder (default: results/train-<plugin>-<time>)")
-    .addHelpText("after", "\nExamples:\n  skill-trainer train jira\n  skill-trainer train jira --config my-training.yaml --out results/jira-try-1")
+    .addHelpText("after", "\nExamples:\n  model-bench train jira\n  model-bench train jira --config my-training.yaml --out results/jira-try-1")
     .action(async (plugin: string, opts: { config?: string; out?: string }) => {
       result.code = await handlers.train({
         plugin,
@@ -108,7 +108,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
       "Moves the SkillOpt pin (skillopt.json) to a new commit, after the adapter's smoke check and its tests pass on it; a commit that fails either leaves the pin where it was.",
     )
     .option("--ref <ref>", "a branch, a tag or a full commit of SkillOpt's repository", "main")
-    .addHelpText("after", "\nExamples:\n  skill-trainer update-skillopt\n  skill-trainer update-skillopt --ref v0.2.0")
+    .addHelpText("after", "\nExamples:\n  model-bench update-skillopt\n  model-bench update-skillopt --ref v0.2.0")
     .action(async (opts: { ref: string }) => {
       result.code = await handlers.updateSkillOpt(opts.ref === "main" ? {} : { ref: opts.ref });
     });
@@ -116,7 +116,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
   return program;
 }
 
-/** Runs `skill-trainer` on `argv` (the arguments after the command name) and
+/** Runs `model-bench` on `argv` (the arguments after the command name) and
  * returns the exit code. Commander's own messages go to `output`, and so does
  * the message of an error a command throws. */
 export async function runProgram(argv: string[], handlers: ProgramHandlers, output?: OutputConfiguration): Promise<number> {

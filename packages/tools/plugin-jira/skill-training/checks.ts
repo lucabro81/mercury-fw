@@ -5,7 +5,7 @@
  * the facts the answer has to carry, never at its wording.
  */
 import { parseCommand } from "@mercury-fw/cli-engine";
-import type { Call, Expect, Run, Split, TrainingTask } from "../../../../apps/skill-trainer/src/contract.ts";
+import type { Call, Expect, Run, Split, TrainingTask } from "../../../../apps/model-bench/src/contract.ts";
 import { keysFor } from "./world.ts";
 
 /** A jiraCommand call's command line. */

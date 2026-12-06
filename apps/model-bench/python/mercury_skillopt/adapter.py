@@ -1,6 +1,6 @@
 """SkillOpt's environment for a plugin's training tasks.
 
-A rollout is `skill-trainer run <plugin> --skill <candidate> --task <ids>
+A rollout is `model-bench run <plugin> --skill <candidate> --task <ids>
 --skillopt-out <out_dir>`: the tasks run as real Mercury turns, and the
 harness writes what SkillOpt reads (the results, and the conversation of each
 task for reflection) into the rollout folder. Everything about what a task
@@ -18,8 +18,8 @@ from skillopt.envs.base import EnvAdapter
 
 
 class MercuryAdapter(EnvAdapter):
-    """The tasks of `mercury_plugin`, from the split folder `skill-trainer train`
-    writes, run by `mercury_command` (the argv that starts skill-trainer)."""
+    """The tasks of `mercury_plugin`, from the split folder `model-bench train`
+    writes, run by `mercury_command` (the argv that starts model-bench)."""
 
     def __init__(
         self,
@@ -74,7 +74,7 @@ class MercuryAdapter(EnvAdapter):
         argv = [*self.mercury_command, "run", self.mercury_plugin, "--skill", skill_path, "--skillopt-out", out_dir, "--task", *ids]
         proc = subprocess.run(argv, capture_output=True, text=True)
         if not os.path.isfile(results_path):
-            raise RuntimeError(f"skill-trainer exited {proc.returncode} without results: {proc.stderr.strip()[-2000:]}")
+            raise RuntimeError(f"model-bench exited {proc.returncode} without results: {proc.stderr.strip()[-2000:]}")
         with open(results_path, encoding="utf-8") as f:
             results = json.load(f)
         # One task that couldn't run is a failure like any other; a batch where none could is a model

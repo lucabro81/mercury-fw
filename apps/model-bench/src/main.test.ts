@@ -10,7 +10,7 @@ import { compareCommand, runCommand, seedVaultFiles, type CommandDeps, type RunF
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "skill-trainer-main-"));
+  dir = mkdtempSync(join(tmpdir(), "model-bench-main-"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -214,6 +214,6 @@ describe("compareCommand", () => {
   test("a file that isn't a run's results is refused, naming it", async () => {
     const path = join(dir, "notes.json");
     writeFileSync(path, JSON.stringify([{ id: "a" }]));
-    await expect(compareCommand({ baseline: path, candidate: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a skill-trainer run`);
+    await expect(compareCommand({ baseline: path, candidate: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a model-bench run`);
   });
 });

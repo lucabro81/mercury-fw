@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFakeCli } from "../../../../apps/skill-trainer/src/fixtures.ts";
+import { createFakeCli } from "../../../../apps/model-bench/src/fixtures.ts";
 import { ACCOUNTS, jiraFixtures, makeWorld } from "./world.ts";
 
 /** A fake jira on a fresh world, and a runner taking the command as the model would type it after `jira`. */

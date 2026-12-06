@@ -33,7 +33,7 @@ jobs:
       - name: Pack check
         run: bun scripts/build-types.ts && bun scripts/check-pack.ts --types
 
-  skill-trainer-python:
+  model-bench-python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,5 +45,5 @@ jobs:
       - name: Install uv
         run: pipx install uv
       - name: The SkillOpt adapter's tests
-        working-directory: apps/skill-trainer
+        working-directory: apps/model-bench
         run: bun run test:python

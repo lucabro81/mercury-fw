@@ -15,7 +15,7 @@ FAKE = [sys.executable, os.path.join(HERE, "fake_harness.py")]
 
 
 def write_splits(root: str) -> str:
-    """A split folder as `skill-trainer train` writes it."""
+    """A split folder as `model-bench train` writes it."""
     splits = os.path.join(root, "splits")
     items = {
         "train": [{"id": "a", "task_type": "count", "question": "How many?"}, {"id": "b", "task_type": "list", "question": "Show me."}],

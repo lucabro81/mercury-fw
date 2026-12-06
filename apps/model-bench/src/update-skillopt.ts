@@ -1,5 +1,5 @@
 /**
- * `skill-trainer update-skillopt`: moves the SkillOpt pin to a new commit
+ * `model-bench update-skillopt`: moves the SkillOpt pin to a new commit
  * (latest `main` by default), and only once that commit has passed the
  * adapter's smoke check (SkillOpt still has the registries, entry points and
  * base classes the adapter relies on, many of them private) and the adapter's
@@ -49,7 +49,7 @@ export const realUpdateDeps = (home: string | undefined): UpdateDeps => ({
   print: console.log,
 });
 
-/** `skill-trainer update-skillopt`; 0 when the pin moved or was already there, 1 when the new commit failed a check. */
+/** `model-bench update-skillopt`; 0 when the pin moved or was already there, 1 when the new commit failed a check. */
 export async function updateSkillOptCommand(opts: UpdateOptions, deps: UpdateDeps): Promise<number> {
   const pin = await deps.readPin();
   const ref = opts.ref ?? "main";

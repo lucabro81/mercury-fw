@@ -27,13 +27,13 @@ export async function openMercuryConversation(plugin: Plugin, vaultPath: string)
     }));
   const failure = watched.failure();
   if (failure !== undefined) throw new Error(failure);
-  const sessionKey = `skill-trainer:${randomUUID()}`;
+  const sessionKey = `model-bench:${randomUUID()}`;
   return {
     send: async (text) => {
       const steps: unknown[] = [];
       let reply = "";
       await app.handleTurn(
-        { channel: "terminal", multiUser: false, text, sessionKey, principal: OPERATOR_PRINCIPAL, logPrefix: "[skill-trainer] " },
+        { channel: "terminal", multiUser: false, text, sessionKey, principal: OPERATOR_PRINCIPAL, logPrefix: "[model-bench] " },
         {
           onToolStart: () => {},
           // Taking the stream (and dropping it) is what turns on the core's

@@ -39,7 +39,7 @@ async function parse(argv: string[], { code = 0, throws }: { code?: number; thro
   return { received, compared, trained, updated, exit, err };
 }
 
-describe("skill-trainer run", () => {
+describe("model-bench run", () => {
   test("a plugin alone: every task, its own skill, a printed report", async () => {
     const { received, exit } = await parse(["run", "jira"]);
     expect(received).toEqual({ plugin: "jira" });
@@ -102,11 +102,11 @@ describe("skill-trainer run", () => {
   test("no arguments prints the help as an error", async () => {
     const { exit, err } = await parse([]);
     expect(exit).toBe(1);
-    expect(err).toContain("Usage: skill-trainer");
+    expect(err).toContain("Usage: model-bench");
   });
 });
 
-describe("skill-trainer compare", () => {
+describe("model-bench compare", () => {
   test("a baseline's results file and a candidate's", async () => {
     const { compared, exit } = await parse(["compare", "results/baseline.json", "results/candidate.json"]);
     expect(compared).toEqual({ baseline: "results/baseline.json", candidate: "results/candidate.json" });
@@ -120,7 +120,7 @@ describe("skill-trainer compare", () => {
   });
 });
 
-describe("skill-trainer train", () => {
+describe("model-bench train", () => {
   test("a plugin alone: the defaults, a new folder under results/", async () => {
     const { trained, exit } = await parse(["train", "jira"]);
     expect([trained, exit]).toEqual([{ plugin: "jira" }, 0]);
@@ -136,7 +136,7 @@ describe("skill-trainer train", () => {
   });
 });
 
-describe("skill-trainer update-skillopt", () => {
+describe("model-bench update-skillopt", () => {
   test("latest main by default, or the --ref given", async () => {
     expect((await parse(["update-skillopt"])).updated).toEqual({});
     expect((await parse(["update-skillopt", "--ref", "v0.3.0"])).updated).toEqual({ ref: "v0.3.0" });

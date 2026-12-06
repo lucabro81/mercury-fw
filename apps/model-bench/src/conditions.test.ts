@@ -6,7 +6,7 @@ import { collectConditions, conditionsDiffer, type ConditionsDeps, type RunCondi
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "skill-trainer-conditions-"));
+  dir = mkdtempSync(join(tmpdir(), "model-bench-conditions-"));
   mkdirSync(join(dir, "nested"));
   writeFileSync(join(dir, "index.ts"), "export default {};");
   writeFileSync(join(dir, "nested", "tasks.ts"), "export const tasks = [];");

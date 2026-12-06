@@ -52,7 +52,7 @@ const realDeps: CommandDeps = {
   loadTraining: (plugin) => loadTraining(plugin),
   harness: {
     open: openMercuryConversation,
-    makeVault: () => mkdtemp(join(tmpdir(), "skill-trainer-vault-")),
+    makeVault: () => mkdtemp(join(tmpdir(), "model-bench-vault-")),
     seedVault: (vault, files) => seedVaultFiles(vault, files),
     removeVault: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
@@ -71,7 +71,7 @@ function skillBodyOf(training: SkillTraining, candidate: string | undefined): st
 }
 
 /**
- * `skill-trainer run`: the tasks, `--repeat` times (once by default), and the
+ * `model-bench run`: the tasks, `--repeat` times (once by default), and the
  * report printed; exits 1 when a task couldn't run. The run's conditions are
  * taken before any task. The JSON file, when asked for, is emptied first (a
  * path that can't be written stops the run before any task, and no earlier
@@ -107,11 +107,11 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
 async function readRun(path: string): Promise<RunFile> {
   const data = (await Bun.file(path).json()) as unknown;
   const ok = typeof data === "object" && data !== null && "conditions" in data && Array.isArray((data as RunFile).results);
-  if (!ok) throw new Error(`${path} isn't the results of a skill-trainer run (run --json)`);
+  if (!ok) throw new Error(`${path} isn't the results of a model-bench run (run --json)`);
   return data as RunFile;
 }
 
-/** `skill-trainer compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */
+/** `model-bench compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */
 export async function compareCommand(opts: CompareOptions, deps: Pick<CommandDeps, "print"> = realDeps): Promise<number> {
   const [baseline, candidate] = await Promise.all([readRun(opts.baseline), readRun(opts.candidate)]);
   for (const line of formatComparison(compareRuns(baseline, candidate))) deps.print(line);
