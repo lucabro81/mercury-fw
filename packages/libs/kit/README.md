@@ -1,11 +1,12 @@
-# @mercury-fw/kit
+# Kit
 
-What a [Mercury](https://github.com/lucabro81/mercury-fw) plugin author imports: the contract a tool plugin implements (`Plugin`, `PLUGIN_API_VERSION` and the types around them) and the one a channel implements (`ChannelPlugin`, `CHANNEL_API_VERSION`), in one place. It carries no runtime, so a plugin that depends on it doesn't pull the framework in.
+What a [Mercury](https://github.com/lucabro81/mercury-fw) plugin author imports: the contract a tool plugin implements (`Plugin`, `PLUGIN_API_VERSION` and the types around them) and the one a channel implements (`ChannelPlugin`, `CHANNEL_API_VERSION`), in one place. It carries no runtime, so a plugin that depends on it doesn't pull the framework in, and its API is the two contracts', re-exported: their [generated reference](https://lucabro81.github.io/mercury-fw/reference/api/) is kit's. It moves with the framework, at the same version as `@mercury-fw/core`.
 
-On Mercury's documentation site: [the contracts' reference](https://lucabro81.github.io/mercury-fw/reference/api/).
+On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/your-plugins/libraries/kit/).
 
 ## Contents
 
+- [Adding it](#adding-it)
 - [A minimal plugin](#a-minimal-plugin)
 - [CLI credentials](#cli-credentials)
 - [Commands for mfw](#commands-for-mfw)
@@ -15,6 +16,16 @@ On Mercury's documentation site: [the contracts' reference](https://lucabro81.gi
 - [Context layers](#context-layers)
 - [Hooks and what else a plugin can use](#hooks-and-what-else-a-plugin-can-use)
 - [Texts the person reads](#texts-the-person-reads)
+
+## Adding it
+
+`mfw plugin create <kind> <name>` writes a plugin that already depends on it, of whichever kind ([Your first plugin](https://lucabro81.github.io/mercury-fw/your-plugins/local-plugin/)). By hand, in the plugin's package (or in the app, for a plugin that's a single file of it):
+
+```bash
+bun add @mercury-fw/kit
+```
+
+A plugin published on its own takes it as a peer dependency, from the framework version whose contract it's written for (`"@mercury-fw/kit": ">=0.82.0 <1.0.0"`), so the app's own copy is the one it uses. [Writing a plugin](https://lucabro81.github.io/mercury-fw/your-plugins/writing-plugins/) has the rules every plugin follows.
 
 ## A minimal plugin
 
