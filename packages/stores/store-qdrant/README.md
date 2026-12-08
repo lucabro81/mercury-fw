@@ -25,4 +25,4 @@ Building either doesn't reach Qdrant: if Qdrant isn't answering when the agent s
 
 ## Reading the memory
 
-`mfw memory list` and `mfw memory read <collection>` run this package's `memory-cli.ts` in the app's container: the collections with their size, and a collection's points, newest first where it can. Both only read.
+`mfw qdrant list` and `mfw qdrant read <collection>` are this package's own command: it declares it in its `package.json` (`mercury.commands`), and `mfw` runs its `qdrant-cli.ts` in the app's container: the collections with their size, and a collection's points, newest first where it can. Both only read.

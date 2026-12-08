@@ -28,7 +28,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@google-cloud/pubsub": "^5.3.1"
+    "@google-cloud/pubsub": "^5.3.1",
+    "commander": "^15.0.0"
   },
   "peerDependencies": {
     "@mercury-fw/channel-types": ">=0.73.0 <1.0.0"
@@ -38,5 +39,14 @@
     "@mercury-fw/typescript-config": "*",
     "@types/bun": "^1.4.2",
     "typescript": "^6.0.3"
+  },
+  "mercury": {
+    "commands": {
+      "google-chat": {
+        "script": "google-chat-cli.ts",
+        "description": "the Google Chat channel's setup",
+        "runsIn": "host"
+      }
+    }
   }
 }

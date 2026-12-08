@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { appCommands, terminalDeps, type AppDeps } from "./commands.ts";
+import type { PackageCommand } from "./package-commands.ts";
 
 const APP = { dir: "/apps/my-agent", name: "my-agent" };
 
@@ -17,10 +18,10 @@ function fake({
 }: { codes?: number[]; captured?: Record<string, string>; answer?: string } = {}) {
   const asked: string[] = [];
   const printed: string[] = [];
-  const calls: Array<{ kind: "run" | "capture"; argv: string[]; cwd: string }> = [];
+  const calls: Array<{ kind: "run" | "capture"; argv: string[]; cwd: string; env?: Record<string, string> }> = [];
   const deps: AppDeps = {
-    run: async (argv, { cwd }) => {
-      calls.push({ kind: "run", argv, cwd });
+    run: async (argv, { cwd, env }) => {
+      calls.push({ kind: "run", argv, cwd, ...(env === undefined ? {} : { env }) });
       return codes.shift() ?? 0;
     },
     capture: async (argv, { cwd }) => {
@@ -112,15 +113,7 @@ describe("logs, repl, shell", () => {
   });
 });
 
-describe("vault and memory", () => {
-  test("vault passes its subcommand and arguments to the core's vault CLI in a one-off container", async () => {
-    const f = fake();
-    await appCommands(APP, f.deps).vault(["write-curated", "curated/x.md", "--author", "luca"]);
-    expect(f.runs()).toEqual([
-      ["docker", "compose", "run", "--rm", "-T", "mercury", "bun", "node_modules/@mercury-fw/wiki/vault-cli.ts", "write-curated", "curated/x.md", "--author", "luca"],
-    ]);
-  });
-
+describe("identity", () => {
   test("identity passes its subcommand and arguments to the core's account links CLI", async () => {
     const f = fake();
     await appCommands(APP, f.deps).identity(["link", "google-chat:users/1", "oidc:3123"]);
@@ -129,17 +122,9 @@ describe("vault and memory", () => {
     ]);
   });
 
-  test("memory passes its subcommand and arguments to the memory CLI of the Qdrant package", async () => {
-    const f = fake();
-    await appCommands(APP, f.deps).memory(["read", "episodic_memory", "--limit", "5"]);
-    expect(f.runs()).toEqual([
-      ["docker", "compose", "run", "--rm", "-T", "mercury", "bun", "node_modules/@mercury-fw/store-qdrant/memory-cli.ts", "read", "episodic_memory", "--limit", "5"],
-    ]);
-  });
-
   test("the container's exit code comes back", async () => {
     const f = fake({ codes: [2] });
-    expect(await appCommands(APP, f.deps).vault(["read", "missing.md"])).toBe(2);
+    expect(await appCommands(APP, f.deps).identity(["unlink", "missing"])).toBe(2);
   });
 });
 
@@ -277,5 +262,51 @@ describe("terminalDeps().ask", () => {
     const input = Readable.from(["my-agent\n"]);
     const output = new Writable({ write: (_chunk, _enc, done) => done() });
     expect(await terminalDeps({ input, output }).ask("Type the app's name: ")).toBe("my-agent");
+  });
+});
+
+describe("the commands of the app's packages", () => {
+  const vault: PackageCommand = { name: "vault", package: "@mercury-fw/wiki", script: "vault-cli.ts", description: "wiki vault maintenance", runsIn: "container", dev: false };
+  const bench: PackageCommand = { name: "bench", package: "@mercury-fw/model-bench", script: "src/bin.ts", description: "measures models", runsIn: "host", dev: true };
+  const IN_CONTAINER = ["docker", "compose", "run", "--rm", "-T", "mercury", "bun", "node_modules/@mercury-fw/wiki/vault-cli.ts"];
+
+  test("a container command runs its script in a one-off container from the app's folder, with every argument", async () => {
+    const f = fake();
+    expect(await appCommands(APP, f.deps, "/apps/my-agent/src").packageCommand(vault, ["write-curated", "curated/x.md", "--author", "luca"])).toBe(0);
+    expect(f.calls).toEqual([{ kind: "run", argv: [...IN_CONTAINER, "write-curated", "curated/x.md", "--author", "luca"], cwd: APP.dir }]);
+  });
+
+  test("a host command runs its script with Bun from the folder mfw was run in, the app's folder in MFW_APP_DIR", async () => {
+    const f = fake();
+    expect(await appCommands(APP, f.deps, "/work/results").packageCommand(bench, ["run", "jira", "--out", "x", "--", "-y"])).toBe(0);
+    expect(f.calls).toEqual([
+      {
+        kind: "run",
+        argv: ["bun", "/apps/my-agent/node_modules/@mercury-fw/model-bench/src/bin.ts", "run", "jira", "--out", "x", "--", "-y"],
+        cwd: "/work/results",
+        env: { MFW_APP_DIR: APP.dir },
+      },
+    ]);
+  });
+
+  test("the command's exit code comes back", async () => {
+    expect(await appCommands(APP, fake({ codes: [4] }).deps).packageCommand(vault, ["list"])).toBe(4);
+  });
+
+  test.each([[["--help"]], [["-h"]], [["read", "-h"]], [["review", "--help", "list"]]])(
+    "asking a container command for help (%p) runs it on the host: no container is opened",
+    async (args) => {
+      const f = fake();
+      await appCommands(APP, f.deps).packageCommand(vault, args);
+      expect(f.calls).toEqual([
+        { kind: "run", argv: ["bun", "/apps/my-agent/node_modules/@mercury-fw/wiki/vault-cli.ts", ...args], cwd: APP.dir, env: { MFW_APP_DIR: APP.dir } },
+      ]);
+    },
+  );
+
+  test("a --help after -- is a value, not a request for help: the container runs it", async () => {
+    const f = fake();
+    await appCommands(APP, f.deps).packageCommand(vault, ["grep", "--", "--help"]);
+    expect(f.runs()).toEqual([[...IN_CONTAINER, "grep", "--", "--help"]]);
   });
 });

@@ -1,13 +1,17 @@
 /**
  * The `mfw` command line, declared with commander: every command, its
  * arguments and options, and the help for each level (`mfw --help`,
- * `mfw vault --help`, `mfw vault write-curated --help`). Parsing and
+ * `mfw identity --help`, `mfw credentials setup --help`). Parsing and
  * validation happen here, before anything runs; what a command does lives in
- * `create` (passed in) and `app/commands.ts`.
+ * `create` (passed in) and `app/commands.ts`. Inside an app, the commands its
+ * packages declare (`app/package-commands.ts`) are listed in the help and
+ * handed everything typed after their name, untouched: their script owns its
+ * arguments and its help.
  */
 import { Argument, Command, CommanderError, InvalidArgumentError, Option, type OutputConfiguration } from "commander";
 import { toCreateArgs, type CreateArgs, type CreateOptions } from "./args.ts";
 import { appCommands, RESET_TARGETS, type ResetTarget } from "./app/commands.ts";
+import type { AppPackageCommands } from "./app/package-commands.ts";
 import { pluginKindsHelp } from "./app/plugin-create.ts";
 import { PLUGIN_KINDS } from "./plugin/kinds.ts";
 import { CATALOG } from "./catalog.ts";
@@ -25,7 +29,13 @@ export type ProgramHandlers = {
   upgrade: () => Promise<number>;
   /** The app the app commands act on; throws outside one. */
   app: () => AppCommands;
+  /** What the app's packages declare, given mfw's own command names; undefined outside an app. */
+  packageCommands: (builtIns: string[]) => AppPackageCommands | undefined;
 };
+
+/** The help's heading over the commands of the app's packages. */
+const PACKAGE_COMMANDS = "Commands from the app's packages:";
+
 
 /** A parser for `flag`'s value: a positive whole number, kept as typed. */
 function positiveInt(flag: string): (value: string) => string {
@@ -167,115 +177,6 @@ Examples:
     .addHelpText("after", INSIDE_AN_APP)
     .action(inApp((app) => app.shell()));
 
-  const vault = program
-    .command("vault")
-    .summary("wiki vault maintenance")
-    .description(
-      "Maintains the wiki vault, in a one-off container on the vault's volume. Paths are vault-relative, as mfw vault list prints them (curated/…, raw/…).",
-    )
-    .helpCommand(false)
-    .addHelpText("after", INSIDE_AN_APP);
-  vault
-    .command("list")
-    .summary("every note")
-    .description("Lists every note.")
-    .action(async () => inApp((app) => app.vault(["list"]))());
-  vault
-    .command("read")
-    .summary("a note")
-    .description("Prints a note.")
-    .argument("<path>", "the note, vault-relative")
-    .action(async (path: string) => inApp((app) => app.vault(["read", path]))());
-  vault
-    .command("grep")
-    .summary("lines matching a pattern")
-    .description("Prints every line matching <pattern> (a regular expression) as path:line:text.")
-    .argument("<pattern>", "a regular expression; after --, one starting with - too")
-    .action(async (pattern: string) => inApp((app) => app.vault(["grep", pattern]))());
-  vault
-    .command("write-curated")
-    .summary("writes a curated note from stdin")
-    .description("Writes a curated note, the body read from stdin.")
-    .argument("<path>", "curated/…, vault-relative")
-    .option("--author <name>", "who wrote it")
-    .addHelpText("after", "\nExample:\n  cat note.md | mfw vault write-curated curated/standards/new-note.md --author luca")
-    .action(async (path: string, opts: { author?: string }) =>
-      inApp((app) => app.vault(["write-curated", path, ...(opts.author === undefined ? [] : ["--author", opts.author])]))(),
-    );
-  vault
-    .command("write-raw")
-    .summary("writes raw material from stdin")
-    .description("Writes raw material for the nightly review to triage, the body read from stdin. An entry over 64 KiB is refused: the review triages only smaller ones.")
-    .argument("<path>", "raw/…, vault-relative")
-    .action(async (path: string) => inApp((app) => app.vault(["write-raw", path]))());
-  const review = vault
-    .command("review")
-    .summary("what the nightly passes left for a person to decide")
-    .description(
-      "Lists and decides the review entries the nightly review opens (review/…), on a locked note it would have changed.",
-    )
-    .helpCommand(false);
-  review
-    .command("list")
-    .summary("the open entries")
-    .description("Lists the open entries, one per line: id, kind, note, when it was opened.")
-    .action(async () => inApp((app) => app.vault(["review", "list"]))());
-  review
-    .command("show")
-    .summary("an entry")
-    .description("Prints an entry: its note, why it was opened, the turns behind it, the text proposed in the note's place.")
-    .argument("<id>", "as mfw vault review list prints it")
-    .action(async (id: string) => inApp((app) => app.vault(["review", "show", id]))());
-  review
-    .command("accept")
-    .summary("applies an entry")
-    .description(
-      "Applies an entry and closes it: a curated or locked note gets the proposed text, a learned standard is deleted (corrections learn it again).",
-    )
-    .argument("<id>", "as mfw vault review list prints it")
-    .action(async (id: string) => inApp((app) => app.vault(["review", "accept", id]))());
-  review
-    .command("reject")
-    .summary("keeps the note as it is")
-    .description("Closes an entry keeping the note as it is: marked validated, except a locked note's, whose entry just closes.")
-    .argument("<id>", "as mfw vault review list prints it")
-    .action(async (id: string) => inApp((app) => app.vault(["review", "reject", id]))());
-  vault
-    .command("lock")
-    .summary("a curated doc only people change")
-    .description("Locks a curated doc: the nightly review leaves it alone, only people change it.")
-    .argument("<path>", "curated/…, vault-relative")
-    .action(async (path: string) => inApp((app) => app.vault(["lock", path]))());
-  vault
-    .command("unlock")
-    .summary("unlocks a curated doc")
-    .description("Unlocks a curated doc locked with mfw vault lock.")
-    .argument("<path>", "curated/…, vault-relative")
-    .action(async (path: string) => inApp((app) => app.vault(["unlock", path]))());
-
-  const memory = program
-    .command("memory")
-    .summary("reads Layer-3 memory")
-    .description("Reads Layer-3 memory on Qdrant, in a one-off container. Read-only.")
-    .helpCommand(false)
-    .addHelpText("after", INSIDE_AN_APP);
-  memory
-    .command("list")
-    .summary("the collections and their points")
-    .description("Lists the collections and how many points each holds.")
-    .action(async () => inApp((app) => app.memory(["list"]))());
-  memory
-    .command("read")
-    .summary("a collection's points")
-    .description(
-      "Prints a collection's points, each as its id and one line per payload field: newest first where the collection has a timestamp index, in Qdrant's own order otherwise.",
-    )
-    .argument("<collection>", "as mfw memory list prints it")
-    .option("--limit <n>", "how many points (default: 20)", positiveInt("--limit"))
-    .action(async (collection: string, opts: { limit?: string }) =>
-      inApp((app) => app.memory(["read", collection, ...(opts.limit === undefined ? [] : ["--limit", opts.limit])]))(),
-    );
-
   const identity = program
     .command("identity")
     .summary("the accounts linked to a person")
@@ -350,30 +251,6 @@ Examples:
     .option("--user <key>", "the person to log out, by their user key (<provider>:<id>, e.g. oidc:312345678901234567)")
     .action(async (plugin: string, opts: { user?: string }) =>
       inApp((app) => app.credentialsReset(plugin, opts.user === undefined ? {} : { user: opts.user }))(),
-    );
-
-  const googleChat = program
-    .command("google-chat")
-    .summary("the Google Chat channel's setup")
-    .description("Sets up the Google Chat channel of an app that has it.")
-    .helpCommand(false)
-    .addHelpText("after", INSIDE_AN_APP);
-  googleChat
-    .command("set-key")
-    .summary("writes the Chat app's key into the env file")
-    .description(
-      "Reads the service account key file gcloud iam service-accounts keys create writes, and sets GOOGLE_CHAT_APP_CLIENT_EMAIL and GOOGLE_CHAT_APP_PRIVATE_KEY in the app's env file (the key on one line), plus GOOGLE_CHAT_PUBSUB_SUBSCRIPTION with --subscription. Older values are replaced, the key is never printed. Delete the key file afterwards.",
-    )
-    .argument("<key-file>", "the service account's JSON key")
-    .option("--subscription <name>", "projects/<project>/subscriptions/<name>, the subscription the Chat app's events arrive on")
-    .addHelpText(
-      "after",
-      "\nExample:\n  mfw google-chat set-key key.json --subscription projects/my-project/subscriptions/mercury-chat-sub",
-    )
-    .action(async (keyFile: string, opts: { subscription?: string }) =>
-      inApp((app) =>
-        app.googleChatSetKey(keyFile, opts.subscription === undefined ? {} : { subscription: opts.subscription }),
-      )(),
     );
 
   program
@@ -451,6 +328,29 @@ export async function runProgram(argv: string[], handlers: ProgramHandlers, outp
   const result = { code: 0 };
   const program = buildProgram(handlers, result);
   const writeErr = output?.writeErr ?? ((s: string) => process.stderr.write(s));
+  let packages: AppPackageCommands | undefined;
+  try {
+    packages = handlers.packageCommands(program.commands.map((c) => c.name()));
+  } catch (err) {
+    writeErr(`Couldn't read the commands of the app's packages: ${err instanceof Error ? err.message : String(err)}\n`);
+    return 1;
+  }
+  if (packages !== undefined && packages.problems.length > 0) {
+    writeErr(`The app's packages declare mfw commands that can't be used:\n${packages.problems.map((p) => `  ${p}\n`).join("")}`);
+    return 1;
+  }
+  for (const c of packages?.commands ?? []) {
+    program.command(c.name).summary(`${c.description} (${c.package})`).helpGroup(PACKAGE_COMMANDS);
+  }
+  const declared = packages?.commands.find((c) => c.name === argv[0]);
+  if (declared !== undefined) {
+    try {
+      return await handlers.app().packageCommand(declared, argv.slice(1));
+    } catch (err) {
+      writeErr(`${err instanceof Error ? err.message : String(err)}\n`);
+      return 1;
+    }
+  }
   const configure = (cmd: Command): void => {
     cmd.exitOverride();
     if (output !== undefined) cmd.configureOutput(output);
@@ -465,7 +365,12 @@ export async function runProgram(argv: string[], handlers: ProgramHandlers, outp
     await program.parseAsync(argv, { from: "user" });
     return result.code;
   } catch (err) {
-    if (err instanceof CommanderError) return err.exitCode;
+    if (err instanceof CommanderError) {
+      if (err.code === "commander.unknownCommand" && packages !== undefined && packages.notInstalled.length > 0) {
+        writeErr(`Not installed yet, so their commands aren't here: ${packages.notInstalled.join(", ")} (run bun install)\n`);
+      }
+      return err.exitCode;
+    }
     writeErr(`${err instanceof Error ? err.message : String(err)}\n`);
     return 1;
   }

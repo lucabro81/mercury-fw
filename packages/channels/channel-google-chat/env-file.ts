@@ -1,6 +1,6 @@
 /**
- * What `mfw google-chat set-key` needs: reading a service account key file,
- * and writing a variable into the app's env file.
+ * What `mfw google-chat set-key` (`google-chat-cli.ts`) needs: reading a
+ * service account key file, and writing a variable into the app's env file.
  */
 import { chmodSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -15,10 +15,11 @@ afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
 });
 
-/** Runs the CLI with `args` on the temporary vault, `stdin` as its input. */
-async function run(args: string[], stdin = "") {
+/** Runs the CLI with `args` on the temporary vault (none with `noVault`), `stdin` as its input. */
+async function run(args: string[], stdin = "", { noVault = false }: { noVault?: boolean } = {}) {
+  const { WIKI_VAULT_PATH: _unset, ...env } = process.env;
   const proc = Bun.spawn(["bun", CLI, ...args], {
-    env: { ...process.env, WIKI_VAULT_PATH: vault },
+    env: noVault ? env : { ...env, WIKI_VAULT_PATH: vault },
     stdin: new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
@@ -207,5 +208,58 @@ describe("vault-cli lock and unlock", () => {
       stderr: "curated/standards/jira-fields.md is the consolidation's (a learned standard): lock it with the wiki's locked paths instead\n",
     });
     expect(await run(["lock", "curated/nope.md"])).toEqual({ code: 1, stdout: "", stderr: "no note at curated/nope.md (mfw vault list shows them)\n" });
+  });
+});
+
+// `mfw vault` is the wiki's own command (mercury.commands in its package.json):
+// mfw hands it everything typed after `vault`, and asks it for its help on the
+// host, where there's no vault.
+describe("vault-cli as mfw vault", () => {
+  test.each([
+    [[], ["list", "read", "grep", "write-curated", "write-raw", "review", "lock", "unlock"], "Maintains the wiki vault"],
+    [["review"], ["list", "show", "accept", "reject"], "Lists and decides the review entries"],
+    [["write-curated"], ["--author <name>"], "cat note.md | mfw vault write-curated curated/standards/new-note.md --author luca"],
+  ])("%p --help describes it, exit 0, with no vault to open", async (path, lines, text) => {
+    const r = await run([...path, "--help"], "", { noVault: true });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain(`Usage: mfw vault`);
+    expect(r.stdout).toContain(text);
+    for (const line of lines) expect(r.stdout).toContain(line);
+  });
+
+  test("the vault isn't touched by a request for help", async () => {
+    rmSync(vault, { recursive: true, force: true });
+    expect((await run(["--help"])).code).toBe(0);
+    expect(await Bun.file(join(vault, ".git", "HEAD")).exists()).toBe(false);
+  });
+
+  test.each([
+    [["lst"], "unknown command 'lst'"],
+    [["read"], "missing required argument 'path'"],
+    [["review", "show"], "missing required argument 'id'"],
+    [["read", "a.md", "b.md"], "too many arguments"],
+    [["write-raw", "raw/x.md", "--author", "luca"], "unknown option '--author'"],
+  ])("%p is refused before the vault is opened, exit 1", async (args, message) => {
+    const r = await run(args, "", { noVault: true });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(message);
+  });
+
+  test("without WIKI_VAULT_PATH a command says so, exit 1", async () => {
+    expect(await run(["list"], "", { noVault: true })).toEqual({ code: 1, stdout: "", stderr: "WIKI_VAULT_PATH is not set\n" });
+  });
+
+  // Regression (moved from mfw's own tests): -h anywhere on the line was taken
+  // as a request for help, so searching the vault for "-h" printed the help.
+  test("after --, a pattern that looks like a flag is searched for", async () => {
+    expect((await run(["write-curated", "curated/flags.md"], "use -h for help\n")).code).toBe(0);
+    const r = await run(["grep", "--", "-h"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^curated\/flags.md:\d+:use -h for help$/m);
+  });
+
+  test("write-curated --author signs the note", async () => {
+    expect((await run(["write-curated", "curated/signed.md", "--author", "luca"], "Body.\n")).code).toBe(0);
+    expect((await run(["read", "curated/signed.md"])).stdout).toContain("author: luca");
   });
 });

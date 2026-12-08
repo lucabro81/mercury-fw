@@ -1,6 +1,6 @@
 /**
- * Read-only point enumeration of a Qdrant collection, for `mfw memory`
- * (`memory-cli.ts`) where a collection can't be read newest first.
+ * Read-only point enumeration of a Qdrant collection, for `mfw qdrant`
+ * (`qdrant-cli.ts`) where a collection can't be read newest first.
  * One page per call (not an auto-paging fetch-everything loop): a real
  * collection can be arbitrarily large, so the caller decides whether to
  * request another page via the returned `nextOffset`.

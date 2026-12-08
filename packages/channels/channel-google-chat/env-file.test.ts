@@ -7,7 +7,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, s
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrivateKey, generateKeyPairSync } from "node:crypto";
-import { readServiceAccountKey, setEnvVar } from "./credentials.ts";
+import { readServiceAccountKey, setEnvVar } from "./env-file.ts";
 
 let base: string;
 beforeEach(() => {

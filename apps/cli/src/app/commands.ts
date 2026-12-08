@@ -1,5 +1,5 @@
 /**
- * The commands that operate an app (`mfw start`, `mfw vault`, …): each one is
+ * The commands that operate an app (`mfw start`, `mfw identity`, …): each one is
  * a short sequence of `docker compose` calls run from the app's folder, so the
  * docker details live here and not in every app. The command line is parsed
  * and validated before any of this runs (`program.ts`); what runs a command is
@@ -9,8 +9,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { appCliCredentials, cliUserId, volumePath, type CliCredentials } from "@mercury-fw/utils";
-import { readServiceAccountKey, setEnvVar } from "./credentials.ts";
 import type { App } from "./find-app.ts";
+import type { PackageCommand } from "./package-commands.ts";
 import { pluginCreate, type PluginCreateArgs } from "./plugin-create.ts";
 import { agentFiles } from "../agent-files.ts";
 import { copyPacks, LOCAL_PACKS_DIR, readPacks, withLocalOverrides, withoutLocalOverrides } from "./local-packages.ts";
@@ -20,8 +20,8 @@ import { openReplSession } from "../e2e/session.ts";
 import { openHttpSession, surfaceUrlFromPs } from "../e2e/http-session.ts";
 
 export type AppDeps = {
-  /** Runs `argv` in `cwd` on the user's terminal (stdin, stdout, stderr) and returns its exit code. */
-  run: (argv: string[], opts: { cwd: string }) => Promise<number>;
+  /** Runs `argv` in `cwd` on the user's terminal (stdin, stdout, stderr), with `env` on top of this process's environment, and returns its exit code. */
+  run: (argv: string[], opts: { cwd: string; env?: Record<string, string> }) => Promise<number>;
   /** Runs `argv` in `cwd` and returns its stdout; throws when it fails. */
   capture: (argv: string[], opts: { cwd: string }) => Promise<string>;
   /** Asks the user `question` and returns the answer as typed. */
@@ -34,19 +34,13 @@ export type AppDeps = {
 
 const COMPOSE = ["docker", "compose"];
 
-/** The Google Chat channel's package, which `google-chat` commands require. */
-const GOOGLE_CHAT_PACKAGE = "@mercury-fw/channel-google-chat";
-
 /** The app's service, the one the image builds. */
 const SERVICE = "mercury";
 
-/** The framework's maintenance CLIs, from the container's working directory
- * (the app's folder, where node_modules/@mercury-fw/* is): the core's, and the
- * memory's in its Qdrant package. A path and not a bin: a monorepo image
- * installs before copying the sources, and Bun doesn't link a bin whose file
- * isn't there yet. Both packages move in lockstep with this CLI. */
-export const VAULT_CLI = "node_modules/@mercury-fw/wiki/vault-cli.ts";
-export const MEMORY_CLI = "node_modules/@mercury-fw/store-qdrant/memory-cli.ts";
+/** The core's maintenance CLI, from the container's working directory (the
+ * app's folder, where node_modules/@mercury-fw/* is). A path and not a bin: a
+ * monorepo image installs before copying the sources, and Bun doesn't link a
+ * bin whose file isn't there yet. The core moves in lockstep with this CLI. */
 export const IDENTITY_CLI = "node_modules/@mercury-fw/core/src/identity/links-cli.ts";
 
 /** What `mfw reset` can wipe: the compose service using the volume, the
@@ -74,8 +68,15 @@ function startCalls(noCache: boolean, recreate: boolean): string[][] {
   return noCache ? [[...COMPOSE, "build", "--no-cache"], up] : [up];
 }
 
-/** The commands bound to `app`, each returning its exit code. */
-export function appCommands(app: App, deps: AppDeps) {
+/** Whether `args` ask a command for its help: `-h` or `--help` before any `--`. */
+function asksForHelp(args: string[]): boolean {
+  const end = args.indexOf("--");
+  return (end === -1 ? args : args.slice(0, end)).some((a) => a === "-h" || a === "--help");
+}
+
+/** The commands bound to `app`, each returning its exit code; `cwd` is the
+ * folder mfw runs in, where a package's host command runs. */
+export function appCommands(app: App, deps: AppDeps, cwd: string = app.dir) {
   /** Runs `calls` in order from the app's folder, stopping at the first that fails; returns its exit code, 0 if none did. */
   const runAll = async (calls: string[][]): Promise<number> => {
     for (const argv of calls) {
@@ -101,12 +102,19 @@ export function appCommands(app: App, deps: AppDeps) {
       const shell = (await running()).includes(SERVICE) ? ["exec", SERVICE, "bash"] : ["run", "--rm", SERVICE, "bash"];
       return runAll([[...COMPOSE, ...shell]]);
     },
-    /** `args` is the vault CLI's own command line (`list`, `read <path>`, …). */
-    vault: (args: string[]) => oneOff(["bun", VAULT_CLI, ...args]),
-    /** `args` is the memory CLI's own command line (`list`, `read <collection>`, …). */
-    memory: (args: string[]) => oneOff(["bun", MEMORY_CLI, ...args]),
     /** `args` is the account links CLI's own command line (`links`, `link <identity> <owner>`, `unlink <identity>`). */
     identity: (args: string[]) => oneOff(["bun", IDENTITY_CLI, ...args]),
+    /** Runs a command one of the app's packages declares, with `args` as
+     * typed after its name: on the host with Bun from `cwd` (the app's folder
+     * in `MFW_APP_DIR`), or in a one-off container of the app. Asking for help
+     * always runs on the host, so it never opens a container. */
+    packageCommand: (command: PackageCommand, args: string[]) => {
+      if (command.runsIn === "container" && !asksForHelp(args)) {
+        return oneOff(["bun", `node_modules/${command.package}/${command.script}`, ...args]);
+      }
+      const script = join(app.dir, "node_modules", command.package, command.script);
+      return deps.run(["bun", script, ...args], { cwd: command.runsIn === "host" ? cwd : app.dir, env: { MFW_APP_DIR: app.dir } });
+    },
     /** Deletes `target`'s volume once the user types the app's name, then
      * brings its service back up on an empty volume. The volume's real name
      * comes from the compose file, and a wrong answer deletes nothing. */
@@ -174,34 +182,6 @@ export function appCommands(app: App, deps: AppDeps) {
       }
       const argv = user === undefined ? declared.logout : [...declared.logout, "--user", cliUserId(user)];
       return deps.run([...COMPOSE, "run", "--rm", "--no-deps", "-T", SERVICE, ...inContainer(declared, argv)], { cwd: app.dir });
-    },
-    /** Writes the Google Chat channel's service account key (the JSON file
-     * at `keyFile`) into the app's env file, and the Pub/Sub subscription when
-     * given. Everything is checked before anything is written; the key is
-     * never printed. */
-    googleChatSetKey: async (keyFile: string, { subscription }: { subscription?: string }) => {
-      const manifest = JSON.parse(readFileSync(join(app.dir, "package.json"), "utf-8")) as {
-        dependencies?: Record<string, string>;
-      };
-      if (manifest.dependencies?.[GOOGLE_CHAT_PACKAGE] === undefined) {
-        throw new Error(`${app.name} doesn't have the Google Chat channel (${GOOGLE_CHAT_PACKAGE}) among its dependencies.`);
-      }
-      if (subscription !== undefined && !/^projects\/[^/]+\/subscriptions\/[^/]+$/.test(subscription)) {
-        throw new Error(`--subscription takes projects/<project>/subscriptions/<name> (got "${subscription}").`);
-      }
-      const source = resolve(keyFile);
-      const { clientEmail, privateKey } = readServiceAccountKey(source);
-      const envFile = join(app.dir, ".env");
-      setEnvVar(envFile, "GOOGLE_CHAT_APP_CLIENT_EMAIL", clientEmail);
-      setEnvVar(envFile, "GOOGLE_CHAT_APP_PRIVATE_KEY", privateKey);
-      if (subscription !== undefined) setEnvVar(envFile, "GOOGLE_CHAT_PUBSUB_SUBSCRIPTION", subscription);
-      const written =
-        subscription === undefined
-          ? "GOOGLE_CHAT_APP_CLIENT_EMAIL and GOOGLE_CHAT_APP_PRIVATE_KEY"
-          : "GOOGLE_CHAT_APP_CLIENT_EMAIL, GOOGLE_CHAT_APP_PRIVATE_KEY and GOOGLE_CHAT_PUBSUB_SUBSCRIPTION";
-      deps.print(`${written} set in ${envFile}, from ${source}.`);
-      deps.print(`Delete ${source} now, the env file holds the key. mfw start applies it to a running app.`);
-      return 0;
     },
     /** Makes the app install the packages in `from`'s tarballs (`bun pm
      * pack`) instead of the registry's: copied into `.packs/` (which the
@@ -356,8 +336,8 @@ export function terminalDeps({
   output = process.stdout,
 }: { input?: NodeJS.ReadableStream; output?: NodeJS.WritableStream } = {}): AppDeps {
   return {
-    run: async (argv, { cwd }) => {
-      const proc = Bun.spawn(argv, { cwd, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    run: async (argv, { cwd, env }) => {
+      const proc = Bun.spawn(argv, { cwd, env: { ...process.env, ...env }, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
       return await proc.exited;
     },
     capture: async (argv, { cwd }) => {

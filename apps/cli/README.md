@@ -1,6 +1,6 @@
 # @mercury-fw/cli
 
-`mfw`, the command-line tool of [Mercury](https://github.com/lucabro81/mercury-fw): it creates an app, then runs it. Every command except `create` works from inside an app, meaning its folder or any folder under it (the one holding `mercury.config.ts`), and wraps the `docker compose` calls that app needs, so you don't have to remember them; each section below says which calls those are. New commands get documented here as they're added.
+`mfw`, the command-line tool of [Mercury](https://github.com/lucabro81/mercury-fw): it creates an app, then runs it. Every command except `create` works from inside an app, meaning its folder or any folder under it (the one holding `mercury.config.ts`), and wraps the `docker compose` calls that app needs, so you don't have to remember them; each section below says which calls those are. Some commands aren't `mfw`'s own: a package of the app brings them (`mfw vault` comes with the wiki), and an app has them exactly when it has that package (see [Commands from the app's packages](#commands-from-the-apps-packages)). New commands get documented here as they're added.
 
 On Mercury's documentation site: [the `mfw` reference](https://lucabro81.github.io/mercury-fw/reference/cli/).
 
@@ -16,8 +16,8 @@ On Mercury's documentation site: [the `mfw` reference](https://lucabro81.github.
   - [`mfw repl`](#mfw-repl)
   - [`mfw shell`](#mfw-shell)
   - [`mfw vault <command>`](#mfw-vault-command)
-  - [`mfw memory list`](#mfw-memory-list)
-  - [`mfw memory read <collection> [--limit N]`](#mfw-memory-read-collection---limit-n)
+  - [`mfw qdrant list`](#mfw-qdrant-list)
+  - [`mfw qdrant read <collection> [--limit N]`](#mfw-qdrant-read-collection---limit-n)
   - [`mfw identity links`, `link`, `unlink`](#mfw-identity-links-link-unlink)
   - [`mfw reset <memory|wiki|data>`](#mfw-reset-memorywikidata)
   - [`mfw credentials setup <plugin>`](#mfw-credentials-setup-plugin)
@@ -29,6 +29,7 @@ On Mercury's documentation site: [the `mfw` reference](https://lucabro81.github.
   - [`mfw plugin create <kind> <name>`](#mfw-plugin-create-kind-name)
   - [`mfw agent-files`](#mfw-agent-files)
   - [`mfw upgrade`](#mfw-upgrade)
+- [Commands from the app's packages](#commands-from-the-apps-packages)
 - [Help](#help)
 
 ## Getting it
@@ -138,7 +139,7 @@ mfw shell
 
 ### `mfw vault <command>`
 
-Maintains the wiki vault, which lives on a Docker volume and not in the app's folder, so every command runs in a one-off container on that volume (`docker compose run --rm -T mercury bun …`). Paths are vault-relative, the way `list` prints them, `curated/` or `raw/` included. It runs the CLI of `@mercury-fw/wiki`, so the app has to depend on it (an app made with `mfw create` does), and it finds the vault through `WIKI_VAULT_PATH` only: an app that sets `wiki({ vaultPath })` instead has to set the variable to the same folder for `mfw vault`.
+Maintains the wiki vault, which lives on a Docker volume and not in the app's folder, so every command runs in a one-off container on that volume (`docker compose run --rm -T mercury bun …`). Paths are vault-relative, the way `list` prints them, `curated/` or `raw/` included. It's the wiki's own command, declared by `@mercury-fw/wiki`, so the app has it when it depends on the wiki (an app made with `mfw create` does), and it finds the vault through `WIKI_VAULT_PATH` only: an app that sets `wiki({ vaultPath })` instead has to set the variable to the same folder for `mfw vault`.
 
 | Command | |
 |---|---|
@@ -167,12 +168,12 @@ mfw vault lock curated/policy.md
 
 There's no command writing inferred notes on purpose: those are the agent's own, written only by its consolidation.
 
-### `mfw memory list`
+### `mfw qdrant list`
 
-Lists the collections of the memory on Qdrant with how many points each holds, in a one-off container that reaches Qdrant the way the app does. Read-only. It runs the memory CLI of `@mercury-fw/store-qdrant`, which an app made with `mfw create` has: one without it has no `mfw memory`.
+Lists Qdrant's collections (the memory's, the conversation archive's, any other) with how many points each holds, in a one-off container that reaches Qdrant the way the app does. Read-only. It's the own command of `@mercury-fw/store-qdrant`, which an app made with `mfw create` has: one without it has no `mfw qdrant`.
 
 ```bash
-mfw memory list
+mfw qdrant list
 ```
 
 ```
@@ -184,13 +185,13 @@ tool_corrections  37 points
 verbatim_archive  112 points
 ```
 
-### `mfw memory read <collection> [--limit N]`
+### `mfw qdrant read <collection> [--limit N]`
 
 Prints a collection's points, each as its id followed by one line per payload field. Newest first where the collection has a timestamp index (the episodic memory, the conversation messages and the verbatim archive do; `conversation_messages` also holds one point with no person, marking the copy of an older archive done); in Qdrant's own order otherwise, and it says so. `--limit` defaults to 20. Read-only.
 
 ```bash
-mfw memory read episodic_memory
-mfw memory read semantic_facts --limit 5
+mfw qdrant read episodic_memory
+mfw qdrant read semantic_facts --limit 5
 ```
 
 ### `mfw identity links`, `link`, `unlink`
@@ -259,9 +260,9 @@ mfw credentials reset jira-cli --user oidc:312345678901234567
 
 ### `mfw google-chat set-key <key-file> [--subscription <name>]`
 
-Writes the Google Chat channel's credentials into the app's `.env`, from the service account's JSON key (the file `gcloud iam service-accounts keys create` writes): `GOOGLE_CHAT_APP_CLIENT_EMAIL`, and `GOOGLE_CHAT_APP_PRIVATE_KEY` on one line with literal `\n`, the way the channel reads it. With `--subscription` (`projects/<project>/subscriptions/<name>`) it sets `GOOGLE_CHAT_PUBSUB_SUBSCRIPTION` too; without it, that line stays as it is, which is what you want when only the key changes. Older values and the empty lines `mfw create` leaves are replaced, the other lines stay alone, and the key is never printed.
+Writes the Google Chat channel's credentials into the app's `.env`, from the service account's JSON key (the file `gcloud iam service-accounts keys create` writes): `GOOGLE_CHAT_APP_CLIENT_EMAIL`, and `GOOGLE_CHAT_APP_PRIVATE_KEY` on one line with literal `\n`, the way the channel reads it. With `--subscription` (`projects/<project>/subscriptions/<name>`) it sets `GOOGLE_CHAT_PUBSUB_SUBSCRIPTION` too; without it, that line stays as it is, which is what you want when only the key changes. Older values and the empty lines `mfw create` leaves are replaced, the other lines stay alone, and the key is never printed. It's the channel's own command, declared by `@mercury-fw/channel-google-chat` from 0.14.0 on, so an app has it exactly when it has the channel; it runs on your machine, and a relative `<key-file>` is read from the folder you run it in.
 
-It checks everything before writing: the app has to depend on `@mercury-fw/channel-google-chat`, the file has to be a service account key and the subscription has to have that shape, otherwise it exits 1 saying why and `.env` stays as it was. Delete the key file afterwards; `mfw start` applies the change to a running app. The whole setup of the Chat app is in the [channel's README](https://github.com/lucabro81/mercury-fw/tree/main/packages/channels/channel-google-chat#setting-up-the-chat-app).
+It checks everything before writing: the file has to be a service account key and the subscription has to have that shape, otherwise it exits 1 saying why and `.env` stays as it was. Delete the key file afterwards; `mfw start` applies the change to a running app. The whole setup of the Chat app is in the [channel's README](https://github.com/lucabro81/mercury-fw/tree/main/packages/channels/channel-google-chat#setting-up-the-chat-app).
 
 ```bash
 mfw google-chat set-key key.json --subscription projects/my-project/subscriptions/mercury-chat-sub
@@ -439,8 +440,30 @@ Installs the registry's latest `mfw` globally (`bun add -g @mercury-fw/cli@<late
 mfw upgrade
 ```
 
+## Commands from the app's packages
+
+A package can add commands to `mfw`: it declares them in its own `package.json`, and `mfw` finds them among the app's `dependencies` and `devDependencies` (its own plugins under `plugins/` included). So the command exists when the package is there, and `mfw` knows nothing of what it does. `mfw vault` comes from the wiki, `mfw qdrant` from the Qdrant store, `mfw google-chat` from the Google Chat channel.
+
+```json
+"mercury": {
+  "commands": {
+    "vault": { "script": "vault-cli.ts", "description": "wiki vault maintenance", "runsIn": "container" }
+  }
+}
+```
+
+- `script` is a file of the package, `description` the line `mfw --help` prints next to the name.
+- `runsIn` says where the script runs: `container`, in a one-off container of the app (`docker compose run --rm -T mercury bun node_modules/<package>/<script> …`), for a command that needs the app's volumes or services; `host`, on your machine with Bun, from the folder you ran `mfw` in, with the app's folder in `MFW_APP_DIR`.
+- Everything you type after the command's name reaches the script as it is: the script checks its own arguments and prints its own help.
+
+`mfw --help` lists these commands in a section of their own, each with its package. `mfw <command> --help` always runs the script on your machine, so asking a container command for help starts no container.
+
+`mfw` refuses to run anything in an app whose packages declare something it can't use, and lists every problem: a malformed declaration, a name of `mfw`'s own commands, the same name from two packages, or a `container` command from a devDependency (the image installs without them). A dependency not installed yet has no commands, and an unknown command names the ones missing (`bun install` brings them).
+
+Writing such a command for a plugin is in the [plugin guide](https://lucabro81.github.io/mercury-fw/concepts/writing-plugins/#a-command-for-mfw).
+
 ## Help
 
-`mfw --help` lists every command, and `--help` after any of them describes it, down to the subcommands (`mfw vault write-curated --help`). A mistyped command gets a suggestion (`mfw strat` → "Did you mean start?"). Every argument is checked before anything runs: a wrong one exits 1 saying why, with no container started.
+`mfw --help` lists every command, and `--help` after any of them describes it, down to the subcommands (`mfw credentials setup --help`, or `mfw vault write-curated --help`, which the wiki's script answers). A mistyped command gets a suggestion (`mfw strat` → "Did you mean start?"). Every argument of `mfw`'s own commands is checked before anything runs: a wrong one exits 1 saying why, with no container started. A package's command checks its own arguments in its script, and only its `--help` is sure to start no container.
 
 MIT

@@ -36,7 +36,17 @@
     "@mercury-fw/plugin-types": "workspace:*",
     "ai": "^7.0.126",
     "ai-sdk-ollama": "^4.4.0",
+    "commander": "^15.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.5"
+  },
+  "mercury": {
+    "commands": {
+      "vault": {
+        "script": "vault-cli.ts",
+        "description": "wiki vault maintenance",
+        "runsIn": "container"
+      }
+    }
   }
 }
