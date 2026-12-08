@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/wiki",
   "version": "0.82.1",
+  "description": "The team's wiki, a git repository of notes the agent reads and writes, reviewed every night.",
   "license": "MIT",
   "repository": {
     "type": "git",

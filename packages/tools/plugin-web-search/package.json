@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/plugin-web-search",
   "version": "0.5.0",
+  "description": "Searches the web and reads the pages it finds, asking the person before reading a site nobody allowed.",
   "license": "MIT",
   "repository": {
     "type": "git",

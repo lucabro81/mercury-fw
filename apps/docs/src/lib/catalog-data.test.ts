@@ -1,29 +1,54 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { CATALOG } from "../../../cli/src/catalog.ts";
-import { catalogRows } from "./catalog-data.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { catalogPackage, repoCatalog } from "./catalog-data.ts";
 
-const DOCS = resolve(import.meta.dir, "..", "content", "docs", "plugins");
-const PACKAGES = resolve(import.meta.dir, "..", "..", "..", "..", "packages");
-
-describe("catalogRows, on this repo", () => {
-  test("one row per package the CLI offers, none left out", () => {
-    expect(catalogRows().map((r) => r.package).sort()).toEqual([...new Set(CATALOG.map((e) => e.package))].sort());
-  });
-
-  test("every package has its page, and every plugin page belongs to a package", () => {
-    const slugs = catalogRows().map((r) => r.slug).sort();
-    const pages = readdirSync(DOCS).filter((f) => f.endsWith(".mdx") && f !== "index.mdx").map((f) => f.replace(/\.mdx$/, "")).sort();
-    expect(pages).toEqual(slugs);
+describe("repoCatalog, on this repo", () => {
+  test("every package an app can add or remove, and nothing else", () => {
+    expect(repoCatalog().map((p) => p.slug)).toEqual([
+      "channel-google-chat",
+      "channel-http",
+      "auth-oidc",
+      "auth-static",
+      "directory-static",
+      "plugin-atlassian-admin",
+      "plugin-bitbucket",
+      "plugin-confluence",
+      "plugin-jira",
+      "plugin-web-search",
+      "plugin-zitadel",
+      "web-search-searxng",
+      "archive",
+      "context-files",
+      "conversation-window",
+      "corrections",
+      "memory",
+      "profile",
+      "titles",
+      "wiki",
+      "store-qdrant",
+      "trace-jsonl",
+      "formatter",
+    ]);
   });
 
   test("each version is the one in the package's own package.json", () => {
-    for (const row of catalogRows()) {
-      const manifest = readdirSync(PACKAGES).map((bucket) => join(PACKAGES, bucket, row.slug, "package.json")).find((p) => existsSync(p));
-      expect(manifest, row.package).toBeDefined();
-      const { version } = JSON.parse(readFileSync(manifest!, "utf8"));
-      expect(row.version, row.package).toBe(version === "0.0.0" ? null : version);
+    for (const pkg of repoCatalog()) {
+      const { version } = JSON.parse(readFileSync(join(pkg.path, "package.json"), "utf8"));
+      expect(pkg.version, pkg.package).toBe(version === "0.0.0" ? null : version);
     }
+  });
+
+  test("a package's commands and variables are the ones its package.json declares", () => {
+    expect(catalogPackage("auth-static").commands).toEqual([{ name: "auth-static", description: "makes the tokens the static auth provider accepts" }]);
+    expect(catalogPackage("wiki").commands.map((c) => c.name)).toEqual(["vault"]);
+    expect(catalogPackage("wiki").env.map((e) => e.name)).toEqual(["WIKI_VAULT_PATH"]);
+    expect(catalogPackage("plugin-jira").env).toEqual([
+      { name: "JIRA_SITE_URL", description: "the Jira site the issue links point to (https://<site>.atlassian.net)", required: true },
+    ]);
+  });
+
+  test("an unknown page slug throws", () => {
+    expect(() => catalogPackage("plugin-nope")).toThrow("catalog: no package for page plugin-nope");
   });
 });

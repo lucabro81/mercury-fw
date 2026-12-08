@@ -1,34 +1,46 @@
 ---
 /**
- * The plugin catalog's index: every first-party package by its page's title,
- * with its role, one-line description (the page's own `description`) and
- * version, linked to its page.
+ * The catalog's index: every package an app can add or remove, a table per
+ * group, each by its page's title, with its one-line description and version,
+ * linked to its page.
  */
 import { getEntry } from "astro:content";
-import { catalogRows, KIND_LABEL } from "../lib/catalog-data.ts";
+import { catalogGroups } from "../lib/catalog.ts";
+import { repoCatalog } from "../lib/catalog-data.ts";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const rows = await Promise.all(
-  catalogRows().map(async (row) => {
-    const page = await getEntry("docs", `plugins/${row.slug}`);
-    if (!page) throw new Error(`catalog: ${row.package} has no page at plugins/${row.slug}`);
-    return { ...row, title: page.data.title, description: page.data.description ?? "" };
-  }),
+const groups = await Promise.all(
+  catalogGroups(repoCatalog()).map(async (group) => ({
+    label: group.label,
+    rows: await Promise.all(
+      group.packages.map(async (pkg) => {
+        const page = await getEntry("docs", `plugins/${pkg.slug}`);
+        if (!page) throw new Error(`catalog: ${pkg.package} has no page at plugins/${pkg.slug}`);
+        return { ...pkg, title: page.data.title };
+      }),
+    ),
+  })),
 );
 ---
 
-<table>
-  <thead>
-    <tr><th scope="col">Plugin</th><th scope="col">Role</th><th scope="col">What it does</th><th scope="col">Version</th></tr>
-  </thead>
-  <tbody>
-    {rows.map((row) => (
-      <tr>
-        <td><a href={`${base}/plugins/${row.slug}/`}>{row.title}</a></td>
-        <td>{row.kinds.map((k) => KIND_LABEL[k]).join(", ")}</td>
-        <td>{row.description}</td>
-        <td>{row.version ?? "not published yet"}</td>
-      </tr>
-    ))}
-  </tbody>
-</table>
+{
+  groups.map((group) => (
+    <>
+      <h2 id={group.label.toLowerCase().replace(/\s+/g, "-")}>{group.label}</h2>
+      <table>
+        <thead>
+          <tr><th scope="col">Package</th><th scope="col">What it does</th><th scope="col">Version</th></tr>
+        </thead>
+        <tbody>
+          {group.rows.map((row) => (
+            <tr>
+              <td><a href={`${base}/plugins/${row.slug}/`}>{row.title}</a></td>
+              <td>{row.description}</td>
+              <td>{row.version ?? "not published yet"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  ))
+}

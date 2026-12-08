@@ -4,21 +4,21 @@
  * role, version, how to add it, and the environment variables it reads.
  */
 import { Code } from "@astrojs/starlight/components";
-import { catalogRow, KIND_LABEL } from "../lib/catalog-data.ts";
+import { catalogPackage } from "../lib/catalog-data.ts";
 
 interface Props {
   /** The page's slug: the package name without its scope. */
   slug: string;
 }
 
-const row = catalogRow(Astro.props.slug);
+const row = catalogPackage(Astro.props.slug);
 ---
 
 <dl class="mfw-facts not-content">
   <dt>Package</dt>
   <dd><a href={`https://www.npmjs.com/package/${row.package}`}><code>{row.package}</code></a></dd>
-  <dt>Role</dt>
-  <dd>{row.kinds.map((k) => KIND_LABEL[k]).join(", ")}</dd>
+  <dt>Group</dt>
+  <dd>{row.group}</dd>
   <dt>Version</dt>
   <dd>{row.version ?? "not published yet"}</dd>
 </dl>

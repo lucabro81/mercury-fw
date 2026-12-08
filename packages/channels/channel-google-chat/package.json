@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/channel-google-chat",
   "version": "0.14.0",
+  "description": "Puts the agent on Google Chat as a Chat app people message directly or add to a space.",
   "license": "MIT",
   "repository": {
     "type": "git",

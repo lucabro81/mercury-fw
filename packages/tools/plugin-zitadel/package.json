@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/plugin-zitadel",
   "version": "0.6.0",
+  "description": "Reads users, roles, organizations and projects from ZITADEL, and can be the directory of who's who.",
   "license": "MIT",
   "repository": {
     "type": "git",

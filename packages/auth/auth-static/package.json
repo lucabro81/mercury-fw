@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/auth-static",
   "version": "0.3.0",
+  "description": "Tells the HTTP channel who is calling from a fixed list of tokens, for a service in front of the agent and for tests.",
   "license": "MIT",
   "repository": {
     "type": "git",

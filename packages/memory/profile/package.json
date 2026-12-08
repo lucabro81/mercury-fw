@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/profile",
   "version": "0.82.1",
+  "description": "Lets people tell the agent the name, the time zone and the language they want.",
   "license": "MIT",
   "repository": {
     "type": "git",

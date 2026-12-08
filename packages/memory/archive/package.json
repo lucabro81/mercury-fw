@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/archive",
   "version": "0.82.1",
+  "description": "Keeps every conversation word for word in the conversation store, so it can be reopened and searched.",
   "license": "MIT",
   "repository": {
     "type": "git",

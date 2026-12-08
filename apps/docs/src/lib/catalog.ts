@@ -1,75 +1,93 @@
 /**
- * The plugin catalog's index: one row per first-party package, built from the
- * same hand-written catalog `mfw create` offers (`apps/cli/src/catalog.ts`)
- * plus each package's current version. Only the source changes once plugins
- * describe themselves; the pages reading these rows stay as they are.
+ * The package catalog: every package an app can add or remove, one page each,
+ * found by scanning the repo's `packages/` folders. The folder a package sits
+ * in is its group on the site; the libraries, the contracts and the shared
+ * config aren't added to an app, so their folders aren't in the catalog. What
+ * a package reads from the environment and the `mfw` commands it brings come
+ * from its own package.json (`mercury.env`, `mercury.commands`).
  */
+import { readPackageCommands } from "../../../cli/src/app/package-commands.ts";
+import { readPackageEnv } from "../../../cli/src/package-env.ts";
 
-/** The fields of a CLI catalog entry this index reads. */
-export type CatalogSource = {
-  id: string;
-  kind: "channel" | "auth" | "tool" | "directory";
-  package: string;
-  env: Array<{ name: string; comment: string; value?: string }>;
-};
+/** The catalog's groups, in the order the site shows them: a folder of `packages/` and its label. */
+export const GROUPS = [
+  { bucket: "channels", label: "Channels" },
+  { bucket: "auth", label: "Auth providers" },
+  { bucket: "directories", label: "Directories" },
+  { bucket: "tools", label: "Tools" },
+  { bucket: "memory", label: "Memory and context" },
+  { bucket: "stores", label: "Stores" },
+  { bucket: "traces", label: "Traces" },
+  { bucket: "formatters", label: "Formatters" },
+] as const;
+
+/** The folders of `packages/` whose packages aren't added to an app. */
+const NOT_IN_CATALOG = new Set(["libs", "types", "config"]);
+
+/** A package as the scan finds it: its folder (`packages/<bucket>/<dir>`, at `path`) and its package.json. */
+export type PackageSource = { bucket: string; dir: string; path: string; manifest: Record<string, unknown> };
 
 /** An environment variable as the catalog shows it. */
 export type CatalogEnv = { name: string; description: string; required: boolean; example?: string };
 
-/** One package of the catalog, with the page that documents it. */
-export type CatalogRow = {
+/** One package of the catalog. */
+export type CatalogPackage = {
   package: string;
   /** The package name without its scope: the page's path under `/plugins/`. */
   slug: string;
-  /** The roles it plays in an app, in the order the CLI catalog lists them. */
-  kinds: CatalogSource["kind"][];
+  bucket: string;
+  /** Its folder's label on the site. */
+  group: string;
   /** `null` while the package has never been published. */
   version: string | null;
+  /** The package.json's description, the page's own. */
+  description: string;
   env: CatalogEnv[];
+  commands: Array<{ name: string; description: string }>;
+  /** The package's folder. */
+  path: string;
 };
 
-const KIND_ORDER: CatalogSource["kind"][] = ["channel", "auth", "directory", "tool"];
-
-const REQUIRED = /^Required:\s*/;
-
-/** Turns a CLI catalog env entry into what the catalog shows. */
-function toEnv(entry: CatalogSource["env"][number]): CatalogEnv {
-  const required = REQUIRED.test(entry.comment);
-  return {
-    name: entry.name,
-    description: entry.comment.replace(REQUIRED, ""),
-    required,
-    ...(entry.value ? { example: entry.value } : {}),
-  };
+/**
+ * The catalog's packages, ordered by group and then by name. A private package
+ * is left out. A package in a folder the site has no group for, one without a
+ * description, or a malformed `mercury.env` or `mercury.commands` stops the
+ * build: each would be a missing or wrong page.
+ */
+export function catalogPackages(sources: PackageSource[]): CatalogPackage[] {
+  const packages: CatalogPackage[] = [];
+  for (const { bucket, path, manifest } of sources) {
+    if (NOT_IN_CATALOG.has(bucket) || manifest.private === true) continue;
+    const name = String(manifest.name);
+    const group = GROUPS.find((g) => g.bucket === bucket);
+    if (!group) {
+      throw new Error(`catalog: ${name} is in packages/${bucket}/, which has no group on the site (GROUPS in apps/docs/src/lib/catalog.ts)`);
+    }
+    const description = typeof manifest.description === "string" ? manifest.description.trim() : "";
+    if (description === "") throw new Error(`catalog: ${name} has no description in its package.json`);
+    const version = String(manifest.version);
+    packages.push({
+      package: name,
+      slug: name.replace(/^@[^/]+\//, ""),
+      bucket,
+      group: group.label,
+      version: version === "0.0.0" ? null : version,
+      description,
+      env: readPackageEnv(manifest).map((v) => ({
+        name: v.name,
+        description: v.description,
+        required: v.required === true,
+        ...(v.example !== undefined ? { example: v.example } : {}),
+      })),
+      commands: readPackageCommands(manifest, path).map((c) => ({ name: c.name, description: c.description })),
+      path,
+    });
+  }
+  const rank = (p: CatalogPackage) => GROUPS.findIndex((g) => g.bucket === p.bucket);
+  return packages.sort((a, b) => rank(a) - rank(b) || a.package.localeCompare(b.package));
 }
 
-/**
- * Groups the catalog entries by package, ordered by the package's first role
- * (channels, auth providers, directories, tools) and then by name. `versions`
- * maps each package to its `package.json` version; a package missing from it
- * throws, since a row without a version would be a wrong page.
- */
-export function catalogIndex(entries: CatalogSource[], versions: Record<string, string>): CatalogRow[] {
-  const rows = new Map<string, CatalogRow>();
-  for (const entry of entries) {
-    const version = versions[entry.package];
-    if (version === undefined) throw new Error(`catalog: no version for ${entry.package}`);
-    let row = rows.get(entry.package);
-    if (!row) {
-      row = {
-        package: entry.package,
-        slug: entry.package.replace(/^@[^/]+\//, ""),
-        kinds: [],
-        version: version === "0.0.0" ? null : version,
-        env: [],
-      };
-      rows.set(entry.package, row);
-    }
-    if (!row.kinds.includes(entry.kind)) row.kinds.push(entry.kind);
-    for (const env of entry.env) {
-      if (!row.env.some((e) => e.name === env.name)) row.env.push(toEnv(env));
-    }
-  }
-  const rank = (row: CatalogRow) => KIND_ORDER.indexOf(row.kinds[0]!);
-  return [...rows.values()].sort((a, b) => rank(a) - rank(b) || a.package.localeCompare(b.package));
+/** The packages under their group's label, in the groups' order; a group with no package is left out. */
+export function catalogGroups(packages: CatalogPackage[]): Array<{ label: string; packages: CatalogPackage[] }> {
+  return GROUPS.map((g) => ({ label: g.label, packages: packages.filter((p) => p.bucket === g.bucket) })).filter((g) => g.packages.length > 0);
 }
