@@ -18,6 +18,9 @@ const ENV = "AUTH_STATIC_TOKENS";
 /** The shortest token accepted: shorter ones are guessable. */
 const MIN_LENGTH = 32;
 
+/** A key holding a token's SHA-256 instead of the token. */
+const DIGEST_PREFIX = "sha256:";
+
 /** One declared token: its digest and the principal it stands for. */
 type Entry = { digest: Buffer; principal: Principal };
 
@@ -53,13 +56,20 @@ function parseTokens(raw: string | undefined): Entry[] {
         `${ENV}: user "${user.id}" has "roles", which the auth provider no longer carries: declare them in the directory (e.g. @mercury-fw/directory-static)`,
       );
     }
+    const principal: Principal = { id: user.id, provider: "static" };
+    if (user.displayName !== undefined) principal.displayName = user.displayName;
+    if (token.startsWith(DIGEST_PREFIX)) {
+      const hex = token.slice(DIGEST_PREFIX.length);
+      if (!/^[0-9a-f]{64}$/i.test(hex)) {
+        throw new Error(`${ENV}: the key of user "${user.id}" starts with ${DIGEST_PREFIX} but isn't followed by 64 hex characters`);
+      }
+      return { digest: Buffer.from(hex, "hex"), principal };
+    }
     if (token.length < MIN_LENGTH) {
       throw new Error(
         `${ENV}: the token of user "${user.id}" is shorter than ${MIN_LENGTH} characters: make one with mfw auth-static new-token`,
       );
     }
-    const principal: Principal = { id: user.id, provider: "static" };
-    if (user.displayName !== undefined) principal.displayName = user.displayName;
     return { digest: digest(token), principal };
   });
 }

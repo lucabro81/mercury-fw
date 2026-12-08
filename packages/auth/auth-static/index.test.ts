@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import { AUTH_API_VERSION } from "@mercury-fw/channel-types";
 import { staticAuth } from "./index.ts";
@@ -10,6 +11,11 @@ const TOKENS = JSON.stringify({
   [ALICE]: { id: "alice", displayName: "Alice" },
   [BOB]: { id: "bob" },
 });
+
+/** `token`'s key in digest form, `sha256:<hex>`. */
+function digestKey(token: string): string {
+  return `sha256:${createHash("sha256").update(token).digest("hex")}`;
+}
 
 /** Builds the provider from `tokens` as the env value. */
 function build(tokens: string | undefined) {
@@ -101,6 +107,37 @@ describe("staticAuth", () => {
       id: "svc",
       provider: "static",
     });
+  });
+
+  it("takes a key in digest form, sha256:<hex>, so the env holds no token", async () => {
+    const svc = "service-token-000000000000000000";
+    const authenticate = build(JSON.stringify({ [digestKey(svc)]: { id: "svc", displayName: "Billing" } }));
+    expect(await authenticate(request(`Bearer ${svc}`))).toEqual({ id: "svc", provider: "static", displayName: "Billing" });
+    expect(await authenticate(request(`Bearer ${ALICE}`))).toBeNull();
+    // The digest itself isn't a token: sending it gets nothing.
+    expect(await authenticate(request(`Bearer ${digestKey(svc)}`))).toBeNull();
+  });
+
+  it("accepts a digest in uppercase hex", async () => {
+    const key = `sha256:${digestKey(BOB).slice("sha256:".length).toUpperCase()}`;
+    expect(await build(JSON.stringify({ [key]: { id: "bob" } }))(request(`Bearer ${BOB}`))).toEqual({
+      id: "bob",
+      provider: "static",
+    });
+  });
+
+  it("takes digest keys and tokens in one map", async () => {
+    const authenticate = build(JSON.stringify({ [digestKey(BOB)]: { id: "bob" }, [ALICE]: { id: "alice" } }));
+    expect(await authenticate(request(`Bearer ${BOB}`))).toEqual({ id: "bob", provider: "static" });
+    expect(await authenticate(request(`Bearer ${ALICE}`))).toEqual({ id: "alice", provider: "static" });
+  });
+
+  it("refuses a digest that isn't 64 hex characters, naming its user", () => {
+    const expected = 'AUTH_STATIC_TOKENS: the key of user "svc" starts with sha256: but isn\'t followed by 64 hex characters';
+    expect(() => build(JSON.stringify({ [digestKey(BOB).slice(0, -1)]: { id: "svc" } }))).toThrow(expected);
+    expect(() => build(JSON.stringify({ [`${digestKey(BOB).slice(0, -1)}g`]: { id: "svc" } }))).toThrow(expected);
+    expect(() => build(JSON.stringify({ [`${digestKey(BOB)}0`]: { id: "svc" } }))).toThrow(expected);
+    expect(() => build(JSON.stringify({ "sha256:": { id: "svc" } }))).toThrow(expected);
   });
 
   it("never puts a token in an error message", () => {
