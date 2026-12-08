@@ -43,6 +43,10 @@ It writes a working package with its tests and a README, adds it to `package.jso
 - **A memory fails soft**: when its store is empty or unreachable it logs and goes on, never failing a turn. Background model work goes through `ctx.job`.
 - **A skill** (`skills/<name>/SKILL.md`, loaded with `parseSkill`) tells the model how to use the tools: which to call first, never guessing ids, what to do on `ok: false`. Keep `description` to one line; the body loads only when needed.
 
+## A command for mfw
+
+A plugin that needs a command for whoever runs the app (not for the model) declares it in its `package.json`: `"mercury": { "commands": { "<name>": { "script": "<file>.ts", "description": "<one line>", "runsIn": "host" } } }`. `mfw <name>` then runs the script with Bun and hands it everything typed after the name. `runsIn` is `host` (from the folder `mfw` ran in, the app's folder in `MFW_APP_DIR`) or `container` (a one-off container of the app, for what lives on its volumes; only from a dependency, never a devDependency). The script owns its arguments: with `--help` or `-h` it prints its help and exits 0 touching nothing else, with wrong arguments it says why and exits non-zero. Use commander for that, as `mfw` does. The name can't be one of `mfw`'s own commands or one another package declares: `mfw` refuses to run until it's fixed.
+
 ## Checking it
 
 - `bun run test` runs every plugin's tests; `bun run typecheck` checks the types. Both must pass.

@@ -21,6 +21,10 @@ included, so the commands always match the app's framework. It says so in one li
 (`mfw 0.53.2: running the app's 0.58.0`): that's how `mfw --version` inside an app shows the global one is behind, and
 `mfw upgrade` is due. `mfw --help` lists every command, and `--help` after any of them describes it.
 
+Some commands aren't `mfw`'s own: a package of the app brings them, and the app has them exactly when it has that
+package. `mfw vault` comes with the wiki, `mfw qdrant` with the Qdrant store, `mfw google-chat` with the Google Chat
+channel. [Commands from the app's packages](#commands-from-the-apps-packages) says how.
+
 ## Create and update
 
 ### `mfw create <folder>`
@@ -101,8 +105,8 @@ Opens a shell in the app's container, the running one if the app is up. The plug
 ### `mfw vault <command>`
 
 Reads and writes the wiki, which lives on a Docker volume, in a one-off container. Paths are relative to the wiki,
-`curated/` included. It's the wiki plugin's own tool (`@mercury-fw/wiki`, which an app made with `mfw create`
-declares), and it finds the wiki through `WIKI_VAULT_PATH`.
+`curated/` included. It's the wiki plugin's own command (`@mercury-fw/wiki` declares it, and an app made with
+`mfw create` has the wiki), and it finds the wiki through `WIKI_VAULT_PATH`.
 
 | Command | |
 |---|---|
@@ -126,10 +130,11 @@ mfw vault review list
 mfw vault lock curated/policy.md
 ```
 
-### `mfw memory list` and `mfw memory read <collection> [--limit N]`
+### `mfw qdrant list` and `mfw qdrant read <collection> [--limit N]`
 
 Lists the collections on Qdrant (the long-term memory's and the conversation store's) with their size, and prints a
-collection's entries, newest first where it can (20 by default). Both only read.
+collection's entries, newest first where it can (20 by default). Both only read. It's the Qdrant store's own command
+(`@mercury-fw/store-qdrant`), so another store would bring its own. It used to be `mfw memory`.
 
 ### `mfw reset <memory|wiki|data>`
 
@@ -164,7 +169,8 @@ mfw credentials setup @mercury-fw/plugin-jira
 ### `mfw google-chat set-key <key-file> [--subscription <name>]`
 
 Writes the Google Chat channel's credentials into `.env` from a service account's JSON key, without printing the
-key. The [Google Chat page](../../plugins/channel-google-chat/) covers the whole setup.
+key. It's the channel's own command, from `@mercury-fw/channel-google-chat` 0.14.0 on, and it runs on your machine.
+The [Google Chat page](../../plugins/channel-google-chat/) covers the whole setup.
 
 ## Develop and test
 
@@ -217,3 +223,22 @@ export default e2e({
   ],
 });
 ```
+
+## Commands from the app's packages
+
+A package declares its commands in its own `package.json`, under `mercury.commands`: each a name, the script that
+runs it, the line `mfw --help` prints, and where it runs. `mfw` reads them from the app's dependencies and
+devDependencies, the app's own plugins under `plugins/` included, and lists them in `mfw --help` in a section of their
+own, each with its package.
+
+- A `container` command runs in a one-off container of the app (`docker compose run --rm -T mercury bun
+  node_modules/<package>/<script> …`), where the app's volumes and services are.
+- A `host` command runs on your machine with Bun, from the folder you ran `mfw` in, with the app's folder in
+  `MFW_APP_DIR`.
+- Whatever you type after the name reaches the script untouched, and `--help` is the script's: `mfw` always asks for
+  it on your machine, so it never starts a container.
+
+When a package declares something `mfw` can't use (a malformed declaration, a name of `mfw`'s own commands, the same
+name from two packages, a `container` command from a devDependency, which the app's image doesn't install), `mfw`
+runs nothing in that app and lists every problem. Writing one for your plugin is in
+[Writing a plugin](../../concepts/writing-plugins/#a-command-for-mfw).

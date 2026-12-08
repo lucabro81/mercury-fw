@@ -46,4 +46,4 @@ The spaces are made at their first use, as long as the embedding model's vectors
 - `recall_verbatim`, a tool for the person the turn is for: their messages from earlier conversations closest in meaning to what the model asks, as they were said (no lists shown, no calls). The system prompt says when to use it.
 - `summariesOf({ person, sessionKey })`, one conversation's summaries oldest first: what `conversationWindow({ earlier })` brings back of a reopened conversation's older part.
 
-`mfw memory` lists and reads the spaces (it reads Qdrant, through `@mercury-fw/store-qdrant`).
+`mfw qdrant` lists and reads the spaces (a command of `@mercury-fw/store-qdrant`).

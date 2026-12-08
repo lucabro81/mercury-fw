@@ -260,7 +260,7 @@ embedding model (`needs: ["vectorIndex", "embedding"]`): an app declaring them w
 | `wiki` | The wiki the facts are promoted to and read back from; without one they stay in the index. |
 | `captureEvery` | How many new messages of a person in a conversation, theirs and the answers, make a summary; `SESSION_CAPTURE_MESSAGE_THRESHOLD`, else 6, when left out. |
 
-`mfw memory` lists and reads what's stored.
+`mfw qdrant` lists and reads what's stored.
 
 ## Where it's kept
 

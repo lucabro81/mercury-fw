@@ -120,7 +120,7 @@ gcloud iam service-accounts keys create key.json --iam-account="$SA_EMAIL" --pro
 
 A service account takes a few seconds to become visible to the rest of Google Cloud: if the binding fails saying the account doesn't exist, wait a moment and run it again.
 
-Then, from the app's folder, write the key and the subscription into its `.env` with the app's own CLI, and delete the key file. The command replaces the lines `mfw create` left empty (or an older key), puts the private key on one line the way the channel reads it, and never prints it:
+Then, from the app's folder, write the key and the subscription into its `.env` with `mfw google-chat set-key`, the channel's own command (this package declares it from 0.14.0 on, so an app has it exactly when it has the channel), and delete the key file. The command replaces the lines `mfw create` left empty (or an older key), puts the private key on one line the way the channel reads it, and never prints it:
 
 ```bash
 mfw google-chat set-key key.json --subscription "projects/${PROJECT_ID}/subscriptions/${SUBSCRIPTION}"

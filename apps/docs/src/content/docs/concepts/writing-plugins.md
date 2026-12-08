@@ -117,6 +117,49 @@ A plugin running a command-line program says two things about it in its `package
 
 The `cli` scaffold writes both, from `--cli-binary`, `--cli-repo` and `--cli-version`.
 
+## A command for mfw
+
+Some plugins need a command of their own, for whoever runs the app rather than for the model: the wiki has `mfw
+vault`, to read and fix the vault from a terminal. A plugin adds one by declaring it in its `package.json`, and `mfw`
+offers it in every app that has the plugin, yours included:
+
+```json
+{
+  "mercury": {
+    "commands": {
+      "guest-wifi": { "script": "wifi-cli.ts", "description": "the guest network's passwords", "runsIn": "host" }
+    }
+  }
+}
+```
+
+- **The name** is what you type after `mfw`: lowercase words joined by hyphens, not one of `mfw`'s own commands, not
+  one another package of the app already declares.
+- **`script`** is a file of the package, run with Bun. `mfw` hands it everything typed after the command's name,
+  untouched.
+- **`description`** is the line `mfw --help` prints next to the name.
+- **`runsIn`** is `host`, on the machine of whoever runs `mfw`, from the folder they ran it in, with the app's folder in
+  `MFW_APP_DIR`; or `container`, in a one-off container of the app, for a command that needs what lives on the app's
+  volumes or services (the wiki's vault, Qdrant). A `container` command has to come from a dependency, not a
+  devDependency: the app's image installs without those.
+
+The script checks its own arguments and prints its own help. One rule makes it work with `mfw`: with `--help` or `-h`
+it prints its help and exits 0 without touching anything else, because `mfw` asks for help on the host, where a
+`container` command's volumes aren't. With wrong arguments it says what's wrong and exits with a code other than 0.
+[commander](https://github.com/tj/commander.js), which `mfw` itself uses, does all of that for you:
+
+```ts
+import { Command } from "commander";
+
+const program = new Command("mfw guest-wifi").description("Manages the guest network's passwords.");
+program.command("rotate").description("Sets a new password and prints it.").action(rotate);
+program.command("show").description("Prints the current password.").action(show);
+await program.parseAsync(process.argv.slice(2), { from: "user" });
+```
+
+`mfw` checks every declaration before running anything: one it can't use (a malformed one, a name taken twice) stops
+it, with a line saying which package and why.
+
 ## Checking it
 
 1. `bun run test` in the app runs every plugin's tests, `bun run typecheck` checks the types.

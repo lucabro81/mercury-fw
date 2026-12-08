@@ -31,7 +31,7 @@ topic and the subscription, the service account and its key, and the Chat app it
 [channel's README](https://github.com/lucabro81/mercury-fw/tree/main/packages/channels/channel-google-chat#setting-up-the-chat-app)
 walks through it step by step.
 
-Once you have the key file, `mfw` writes the settings into `.env` without printing the key:
+Once you have the key file, `mfw google-chat`, a command the channel brings with it, writes the settings into `.env` without printing the key:
 
 ```bash
 mfw google-chat set-key key.json --subscription projects/my-project/subscriptions/mercury-chat-sub

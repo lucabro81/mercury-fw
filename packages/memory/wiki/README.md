@@ -175,4 +175,4 @@ The memory plugin declared with the wiki is what writes there; the wiki itself n
 
 ## Maintenance
 
-`mfw vault` lists, reads, searches and writes the vault from outside the agent, decides its review entries and locks its curated documents, in a one-off container on its volume (see the [CLI's README](../../../apps/cli/README.md#mfw-vault-command)). It runs this package's `vault-cli.ts`, and walks the whole vault. It finds the vault through `WIKI_VAULT_PATH` only, so an app passing `vaultPath` sets the variable to the same folder for it.
+`mfw vault` lists, reads, searches and writes the vault from outside the agent, decides its review entries and locks its curated documents, in a one-off container on its volume (see the [CLI's README](../../../apps/cli/README.md#mfw-vault-command)). It's this package's own command: the wiki declares it in its `package.json` (`mercury.commands`), and `mfw` runs its `vault-cli.ts`, which walks the whole vault. It finds the vault through `WIKI_VAULT_PATH` only, so an app passing `vaultPath` sets the variable to the same folder for it.
