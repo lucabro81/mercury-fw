@@ -1,5 +1,12 @@
 # @mercury-fw/context-files
 
+## 0.82.3
+
+### Patch Changes
+
+- @mercury-fw/plugin-types@0.82.3
+- @mercury-fw/conversation-window@0.82.3
+
 ## 0.82.2
 
 ### Patch Changes

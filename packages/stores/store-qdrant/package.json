@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/store-qdrant",
-  "version": "0.82.2",
+  "version": "0.82.3",
   "description": "Qdrant as the store of the memory and of the conversations.",
   "type": "module",
   "license": "MIT",

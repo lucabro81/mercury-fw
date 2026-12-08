@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/cli-engine",
-  "version": "0.82.2",
+  "version": "0.82.3",
   "description": "Runs a command-line tool for a plugin: the model's command parsed without a shell, checked against an allowlist, staged when it needs confirming.",
   "license": "MIT",
   "repository": {

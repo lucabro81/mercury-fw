@@ -1,5 +1,15 @@
 # @mercury-fw/cli-engine
 
+## 0.82.3
+
+### Patch Changes
+
+- f5b69cf: - README: the allowlist file, the parsing without a shell, building the tool and people's logins, for a first plugin; also its page on the docs site, with a generated reference
+  - `package.json`: a `description`
+- Updated dependencies [f5b69cf]
+  - @mercury-fw/utils@0.82.3
+  - @mercury-fw/plugin-types@0.82.3
+
 ## 0.82.2
 
 ### Patch Changes

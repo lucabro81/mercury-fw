@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/conversation-window",
-  "version": "0.82.2",
+  "version": "0.82.3",
   "description": "The conversation the model reads, summarised or cut once it grows past its size.",
   "license": "MIT",
   "repository": {

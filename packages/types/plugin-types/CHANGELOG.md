@@ -1,5 +1,7 @@
 # @mercury-fw/plugin-types
 
+## 0.82.3
+
 ## 0.82.2
 
 ## 0.82.1

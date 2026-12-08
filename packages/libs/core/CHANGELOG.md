@@ -1,5 +1,17 @@
 # @mercury-fw/core
 
+## 0.82.3
+
+### Patch Changes
+
+- Updated dependencies [f5b69cf]
+- Updated dependencies [f5b69cf]
+  - @mercury-fw/cli-engine@0.82.3
+  - @mercury-fw/utils@0.82.3
+  - @mercury-fw/plugin-types@0.82.3
+  - @mercury-fw/channel-types@0.82.3
+  - @mercury-fw/confirm-engine@0.82.3
+
 ## 0.82.2
 
 ### Patch Changes
