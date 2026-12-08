@@ -5,6 +5,8 @@
  */
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 
 const PHONE = { width: 375, height: 812 };
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -34,6 +36,18 @@ test("a page that moved to Your plugins is still found at its old address", asyn
     await page.goto(from);
     await expect(page).toHaveURL(new RegExp(`/${to}$`));
   }
+});
+
+// Your plugins lists its pages by hand (its Libraries group comes from the
+// packages): guards against a page added to the folder and left out of it.
+test("every page of Your plugins is in the sidebar", async ({ page }) => {
+  const dist = join(import.meta.dirname, "..", "dist", "your-plugins");
+  const built = readdirSync(dist, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith("index.html"))
+    .map((f) => `/mercury-fw/your-plugins/${f.replace(/index\.html$/, "")}`);
+  await page.goto("your-plugins/local-plugin/");
+  const linked = await page.locator("#starlight__sidebar a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  expect(built.filter((path) => !linked.includes(path))).toEqual([]);
 });
 
 test.describe("on a phone", () => {

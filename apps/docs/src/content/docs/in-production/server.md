@@ -82,9 +82,15 @@ auth providers' settings, every package's variables (each package's page lists t
 `.dockerignore` `mfw create` writes leaves every `.env` out of the build. Keep the file readable only by whoever runs
 the app (`chmod 600 .env`), and change a setting by editing it and starting the app again (`docker compose up -d`).
 
-The command-line tools' logins (Jira's, Bitbucket's, ZITADEL's) aren't in `.env`: they're made once, in the
-container, with `mfw credentials setup`, and kept on a volume (each plugin's page says how). Run that on the server,
-from a copy of the app's folder, or make the logins on your machine and copy the volume.
+The command-line tools' logins (Jira's, Bitbucket's, ZITADEL's) aren't in `.env` either: they're made once, in the
+container, and kept on the `cli-credentials` volume (each plugin's page says how). Nothing is carried between
+machines: the server sets up its own. `mfw credentials setup` does it from the app's folder with its dependencies
+installed, since it reads what each plugin declares from them; on a server holding only the files above, run the
+setup command the plugin declares in a one-off container instead, which writes the login onto the same volume:
+
+```bash
+docker compose run --rm --no-deps mercury jira init
+```
 
 ## The data
 

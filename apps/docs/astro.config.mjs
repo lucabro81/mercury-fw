@@ -78,6 +78,7 @@ export default defineConfig({
         { label: "Composing the app", items: catalogSidebar },
         {
           label: "Your plugins",
+          // Listed by hand to put the Libraries group last; a test checks every page of the folder is here.
           items: [
             "your-plugins/local-plugin",
             "your-plugins/writing-plugins",
