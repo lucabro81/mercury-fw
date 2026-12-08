@@ -25,4 +25,4 @@
 ---
 
 - README: the package's full documentation (adding it, what it needs in production), also its page on the docs site
-- `package.json`: a `description`, and the environment variables the package reads in `mercury.env`
+- `package.json`: a `description`
