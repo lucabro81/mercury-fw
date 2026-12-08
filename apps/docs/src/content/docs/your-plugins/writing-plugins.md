@@ -7,7 +7,7 @@ sidebar:
 
 A plugin is how an agent gets to do something, and also how an app gets the pieces it's made of: a channel people
 talk through, the service that says who is calling, the store that keeps conversations. Every one of them is a
-package, written against `@mercury-fw/kit` (the plugin contract), that the app declares in `mercury.config.ts`.
+package, written against [`@mercury-fw/kit`](../libraries/kit/) (the plugin contract), that the app declares in `mercury.config.ts`.
 
 This page is the how-to. What a plugin is and what it can contribute is in [Plugins and skills](../../concepts/plugins/), what
 it can reach of the agent in [What a plugin can use](../primitives/), and every field of the contracts in the
@@ -107,7 +107,7 @@ A plugin running a command-line program says two things about it in its `package
 ```
 
 - **`cliBinary`** pins the program: the GitHub repository releasing it, its name there, the release. The package's
-  postinstall downloads it into `bin/` with `downloadPinnedBinary` from `@mercury-fw/utils`, and the app's image puts
+  postinstall downloads it into `bin/` with `downloadPinnedBinary` from [`@mercury-fw/utils`](../libraries/utils/), and the app's image puts
   it on the PATH. Bun runs no install script it isn't told to trust, so the app lists the plugin in
   `trustedDependencies` (`mfw plugin create` does it).
 - **`cliCredentials`** says where the program keeps its login (`folder` under `~/.config`, or `path` anywhere in the

@@ -60,7 +60,7 @@ How to write a search, which fields to select…
 
 Several first-party plugins (Jira, Bitbucket, ZITADEL) work through a command-line program: the model writes a
 command, the plugin runs it, the output goes back to the model. Letting a model run commands is exactly what you
-don't want to do carelessly, so these plugins share a library, `@mercury-fw/cli-engine`, that makes it safe:
+don't want to do carelessly, so these plugins share a library, [`@mercury-fw/cli-engine`](../../your-plugins/libraries/cli-engine/), that makes it safe:
 
 - **No shell.** The command never goes to a shell, so pipes, redirects and `;` mean nothing. The library splits
   it into arguments itself and runs the program directly.
