@@ -722,6 +722,10 @@ describe("renderApp: directory", () => {
     const app = renderApp(input({ directory: "zitadel" }));
     expect(app.get(".env.example")).toContain("# --- zitadel directory\n");
     expect(app.get(".env.example")).toContain("\nZITADEL_PROJECT_ID=\n");
+    // An agent accepting several issuers says which one is this ZITADEL's.
+    expect(app.get(".env.example")).toContain(
+      "\n# The auth provider whose tokens come from this ZITADEL, when the agent accepts several issuers: oidc-<name> for createOidcAuth({ name }) (empty: oidc)\nZITADEL_AUTH_PROVIDER=\n",
+    );
     expect(JSON.parse(app.get("package.json") ?? "").dependencies).toMatchObject({ "@mercury-fw/plugin-zitadel": "^0.1.0" });
   });
 

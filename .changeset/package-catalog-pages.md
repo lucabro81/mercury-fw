@@ -23,6 +23,7 @@
 "@mercury-fw/trace-jsonl": patch
 "@mercury-fw/formatter": patch
 "@mercury-fw/cli": patch
+"@mercury-fw/kit": patch
 ---
 
 - README: the package's full documentation (adding it, what it needs in production, its `mfw` commands), also its page on the docs site
