@@ -29,7 +29,6 @@ function harness({ code = 0, appError, packages }: { code?: number; appError?: s
     credentialsSetup: record("credentialsSetup"),
     credentialsCheck: record("credentialsCheck"),
     credentialsReset: record("credentialsReset"),
-    googleChatSetKey: record("googleChatSetKey"),
     localPackages: record("localPackages"),
     localPackagesOff: record("localPackagesOff"),
     e2e: record("e2e"),
@@ -197,11 +196,6 @@ describe("app commands reach the app with their arguments", () => {
     [["credentials", "check", "@mercury-fw/plugin-jira"], ["credentialsCheck", "@mercury-fw/plugin-jira"]],
     [["credentials", "reset", "jira-cli"], ["credentialsReset", "jira-cli", {}]],
     [["credentials", "reset", "jira-cli", "--user", "oidc:123"], ["credentialsReset", "jira-cli", { user: "oidc:123" }]],
-    [["google-chat", "set-key", "key.json"], ["googleChatSetKey", "key.json", {}]],
-    [
-      ["google-chat", "set-key", "key.json", "--subscription", "projects/p/subscriptions/s"],
-      ["googleChatSetKey", "key.json", { subscription: "projects/p/subscriptions/s" }],
-    ],
     [["local-packages", "../../.packs"], ["localPackages", "../../.packs"]],
     [["local-packages", "--off"], ["localPackagesOff"]],
     [["e2e"], ["e2e", [], {}]],
@@ -246,9 +240,6 @@ describe("refused before anything runs", () => {
     [["credentials", "set", "jira"], "unknown command 'set'"],
     [["credentials", "reset", "jira", "bitbucket"], "too many arguments"],
     [["credentials", "copy", "jira"], "unknown command 'copy'"],
-    [["google-chat", "set-key"], "missing required argument 'key-file'"],
-    [["google-chat", "set-key", "key.json", "--subscription"], "option '--subscription <name>' argument missing"],
-    [["google-chat", "set-key", "a.json", "b.json"], "too many arguments"],
     [["local-packages"], "local-packages takes a folder of tarballs, or --off"],
     [["local-packages", "x", "--off"], "local-packages takes a folder of tarballs, or --off"],
     [["local-packages", "a", "b"], "too many arguments"],
@@ -281,7 +272,7 @@ describe("refused before anything runs", () => {
 });
 
 describe("help", () => {
-  const COMMANDS = ["create", "start", "stop", "restart", "logs", "repl", "shell", "reset", "credentials", "google-chat", "local-packages", "e2e", "plugin", "agent-files", "upgrade"];
+  const COMMANDS = ["create", "start", "stop", "restart", "logs", "repl", "shell", "reset", "credentials", "local-packages", "e2e", "plugin", "agent-files", "upgrade"];
 
   test("--help lists every command, exit 0", async () => {
     const h = harness();
@@ -289,7 +280,7 @@ describe("help", () => {
     for (const c of COMMANDS) expect(h.out()).toContain(`  ${c}`);
   });
 
-  test.each([...COMMANDS.map((c) => [c]), ["credentials", "setup"], ["credentials", "check"], ["credentials", "reset"], ["google-chat", "set-key"], ["plugin", "create"]])(
+  test.each([...COMMANDS.map((c) => [c]), ["credentials", "setup"], ["credentials", "check"], ["credentials", "reset"], ["plugin", "create"]])(
     "mfw %s … --help describes it and runs nothing",
     async (...path) => {
       const h = harness();
@@ -368,6 +359,19 @@ describe("the commands of the app's packages", () => {
     const h = harness();
     expect(await h.run("--help")).toBe(0);
     expect(h.out()).not.toContain("Commands from the app's packages");
+  });
+
+  // mfw memory and mfw google-chat used to be mfw's own: whoever types them
+  // learns where they went instead of a bare "unknown command".
+  test.each([
+    [["memory", "list"], "mfw memory is now mfw qdrant, which @mercury-fw/store-qdrant brings."],
+    [["google-chat", "set-key", "key.json"], "mfw google-chat comes with @mercury-fw/channel-google-chat 0.14.0 or later: update it (bun update @mercury-fw/channel-google-chat)."],
+  ])("%p, gone from mfw, says where it went", async (argv, hint) => {
+    const h = harness({ packages: packages({ commands: [] }) });
+    expect(await h.run(...argv)).toBe(1);
+    expect(h.err()).toContain(`unknown command '${argv[0]}'`);
+    expect(h.err()).toContain(hint);
+    expect(h.calls).toEqual([]);
   });
 
   test("a typo suggests a package's command too", async () => {

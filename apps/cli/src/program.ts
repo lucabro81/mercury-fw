@@ -36,6 +36,13 @@ export type ProgramHandlers = {
 /** The help's heading over the commands of the app's packages. */
 const PACKAGE_COMMANDS = "Commands from the app's packages:";
 
+/** Commands that used to be mfw's own, and where they went. */
+const MOVED: Record<string, string> = {
+  memory: "mfw memory is now mfw qdrant, which @mercury-fw/store-qdrant brings.",
+  "google-chat":
+    "mfw google-chat comes with @mercury-fw/channel-google-chat 0.14.0 or later: update it (bun update @mercury-fw/channel-google-chat).",
+};
+
 /** A parser for `flag`'s value: a positive whole number, kept as typed. */
 function positiveInt(flag: string): (value: string) => string {
   return (value) => {
@@ -252,30 +259,6 @@ Examples:
       inApp((app) => app.credentialsReset(plugin, opts.user === undefined ? {} : { user: opts.user }))(),
     );
 
-  const googleChat = program
-    .command("google-chat")
-    .summary("the Google Chat channel's setup")
-    .description("Sets up the Google Chat channel of an app that has it.")
-    .helpCommand(false)
-    .addHelpText("after", INSIDE_AN_APP);
-  googleChat
-    .command("set-key")
-    .summary("writes the Chat app's key into the env file")
-    .description(
-      "Reads the service account key file gcloud iam service-accounts keys create writes, and sets GOOGLE_CHAT_APP_CLIENT_EMAIL and GOOGLE_CHAT_APP_PRIVATE_KEY in the app's env file (the key on one line), plus GOOGLE_CHAT_PUBSUB_SUBSCRIPTION with --subscription. Older values are replaced, the key is never printed. Delete the key file afterwards.",
-    )
-    .argument("<key-file>", "the service account's JSON key")
-    .option("--subscription <name>", "projects/<project>/subscriptions/<name>, the subscription the Chat app's events arrive on")
-    .addHelpText(
-      "after",
-      "\nExample:\n  mfw google-chat set-key key.json --subscription projects/my-project/subscriptions/mercury-chat-sub",
-    )
-    .action(async (keyFile: string, opts: { subscription?: string }) =>
-      inApp((app) =>
-        app.googleChatSetKey(keyFile, opts.subscription === undefined ? {} : { subscription: opts.subscription }),
-      )(),
-    );
-
   program
     .command("local-packages")
     .summary("installs @mercury-fw packages from local tarballs")
@@ -383,8 +366,12 @@ export async function runProgram(argv: string[], handlers: ProgramHandlers, outp
     return result.code;
   } catch (err) {
     if (err instanceof CommanderError) {
-      if (err.code === "commander.unknownCommand" && packages !== undefined && packages.notInstalled.length > 0) {
-        writeErr(`Not installed yet, so their commands aren't here: ${packages.notInstalled.join(", ")} (run bun install)\n`);
+      if (err.code === "commander.unknownCommand") {
+        const moved = MOVED[argv[0] ?? ""];
+        if (moved !== undefined) writeErr(`${moved}\n`);
+        if (packages !== undefined && packages.notInstalled.length > 0) {
+          writeErr(`Not installed yet, so their commands aren't here: ${packages.notInstalled.join(", ")} (run bun install)\n`);
+        }
       }
       return err.exitCode;
     }

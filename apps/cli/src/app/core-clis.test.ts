@@ -29,6 +29,7 @@ describe("the commands the framework's packages declare", () => {
   test.each([
     ["@mercury-fw/wiki", [["vault", "vault-cli.ts", "container"]]],
     ["@mercury-fw/store-qdrant", [["qdrant", "qdrant-cli.ts", "container"]]],
+    ["@mercury-fw/channel-google-chat", [["google-chat", "google-chat-cli.ts", "host"]]],
   ])("%s", (pkg, expected) => {
     const dir = join(cliRoot, "node_modules", pkg);
     const declared = readPackageCommands(JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")), dir);
