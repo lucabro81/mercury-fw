@@ -23,7 +23,7 @@ included, so the commands always match the app's framework. It says so in one li
 
 Some commands aren't `mfw`'s own: a package of the app brings them, and the app has them exactly when it has that
 package. `mfw vault` comes with the wiki, `mfw qdrant` with the Qdrant store, `mfw google-chat` with the Google Chat
-channel. [Commands from the app's packages](#commands-from-the-apps-packages) says how.
+channel, `mfw auth-static` with the static auth provider. [Commands from the app's packages](#commands-from-the-apps-packages) says how.
 
 ## Create and update
 
@@ -171,6 +171,13 @@ mfw credentials setup @mercury-fw/plugin-jira
 Writes the Google Chat channel's credentials into `.env` from a service account's JSON key, without printing the
 key. It's the channel's own command, from `@mercury-fw/channel-google-chat` 0.14.0 on, and it runs on your machine.
 The [Google Chat page](../../plugins/channel-google-chat/) covers the whole setup.
+
+### `mfw auth-static new-token <id> [--display-name <name>]`
+
+Makes a token for a caller of the HTTP channel, usually a service in front of the agent, and prints it once with the
+line to add to `AUTH_STATIC_TOKENS` in `.env`, which holds the token's SHA-256 rather than the token. It writes
+nothing. It's the static auth provider's own command (`@mercury-fw/auth-static`), and it runs on your machine. The
+[static auth page](../../plugins/auth-static/) has the rest.
 
 ## Develop and test
 

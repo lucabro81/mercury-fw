@@ -18,7 +18,7 @@ channels: [httpChannel],
 auth: oidcAuth,
 ```
 
-It needs an auth provider next to it, or several (`auth: [a, b]`, tried in order): [`@mercury-fw/auth-oidc`](../../auth/auth-oidc) for real users, [`@mercury-fw/auth-static`](../../auth/auth-static) for the test bed and e2e tests. Without one, or when none of them loads, the channel doesn't start and the log says why.
+It needs an auth provider next to it, or several (`auth: [a, b]`, tried in order): [`@mercury-fw/auth-oidc`](../../auth/auth-oidc) for real users, [`@mercury-fw/auth-static`](../../auth/auth-static) for a service in front of the agent and for tests. Without one, or when none of them loads, the channel doesn't start and the log says why.
 
 | Variable | |
 |---|---|

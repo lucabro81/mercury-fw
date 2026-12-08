@@ -1,14 +1,18 @@
 /**
  * The static auth provider: a fixed map from bearer token to user, read from
- * `AUTH_STATIC_TOKENS`. Meant for the test bed and e2e tests (two tokens, two
- * users, so isolation between people can be checked), never a default: an app
- * gets it only by declaring `auth: staticAuth` in `mercury.config.ts`.
+ * `AUTH_STATIC_TOKENS`. For callers that aren't people logging in (a service
+ * in front of the agent, with a token of its own) and for the test bed and
+ * e2e tests; never a default: an app gets it only by declaring
+ * `auth: staticAuth` in `mercury.config.ts`.
  *
  * `AUTH_STATIC_TOKENS` is JSON, `{"<token>": {"id": "alice", "displayName"?: "Alice"}}`:
- * who is calling, nothing more (their roles come from the directory).
- * A missing or malformed map throws in `build`, so the channel that needs the
- * provider stays closed. Tokens are compared by their SHA-256 digests in
- * constant time, all of them on every request, and never appear in a message.
+ * who is calling, nothing more (their roles come from the directory). A key
+ * is the token, at least 32 characters, or its SHA-256 as `sha256:<hex>`, so
+ * the env file needn't hold the token (`mfw auth-static new-token` prints
+ * both). A missing or malformed map throws in `build`, so the channel that
+ * needs the provider stays closed. Tokens are compared by their SHA-256
+ * digests in constant time, all of them on every request, and never appear in
+ * a message.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { AuthPlugin, Principal } from "@mercury-fw/channel-types";
