@@ -1,0 +1,156 @@
+import { describe, expect, test } from "bun:test";
+import type { CatalogPackage } from "./catalog.ts";
+import { readmePage, type ReadmeContext } from "./readme-page.ts";
+
+const jira: CatalogPackage = {
+  package: "@mercury-fw/plugin-jira",
+  slug: "plugin-jira",
+  bucket: "tools",
+  group: "Tools",
+  version: "0.8.1",
+  description: "Searches, reads and changes Jira issues.",
+  env: [
+    { name: "JIRA_SITE_URL", description: "the Jira site the links point to", required: true },
+    { name: "JIRA_LIMIT", description: "How many issues at most", required: false, example: "50" },
+  ],
+  commands: [],
+  path: "/repo/packages/tools/plugin-jira",
+};
+
+/** The pages of the catalog, by repo-relative folder. */
+const PAGES: Record<string, string> = {
+  "packages/tools/plugin-jira": "plugin-jira",
+  "packages/auth/auth-oidc": "auth-oidc",
+  "packages/directories/directory-static": "directory-static",
+};
+
+const ctx = (pkg: CatalogPackage = jira): ReadmeContext => ({
+  pkg,
+  repoPath: `packages/${pkg.bucket}/${pkg.slug}`,
+  pageOf: (folder) => PAGES[folder],
+});
+
+const README = `# Jira
+
+The agent works on Jira through the \`jira\` tool.
+
+On Mercury's documentation site: [Jira](https://lucabro81.github.io/mercury-fw/plugins/plugin-jira/).
+
+## Contents
+
+- [Adding it](#adding-it)
+- [In production](#in-production)
+
+## Adding it
+
+Read [Context](https://lucabro81.github.io/mercury-fw/concepts/context/) first, then [the OIDC provider](../../auth/auth-oidc),
+[the directory](../../directories/directory-static/README.md#roles), [the core](../../libs/core/README.md#how-it-remembers),
+[the allowlist](./jira.json), [a section](#in-production) and [Atlassian](https://developer.atlassian.com/).
+
+## In production
+
+Nothing more.
+`;
+
+/** The page's frontmatter and body. */
+const split = (page: string) => {
+  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(page);
+  if (!m) throw new Error(`no frontmatter in:\n${page}`);
+  return { frontmatter: m[1]!, body: m[2]! };
+};
+
+describe("readmePage", () => {
+  test("the README's title and the package's description make the frontmatter, and the title leaves the body", () => {
+    const { frontmatter, body } = split(readmePage(README, ctx()));
+    expect(frontmatter).toBe('title: "Jira"\ndescription: "Searches, reads and changes Jira issues."');
+    expect(body).not.toContain("# Jira");
+  });
+
+  test("a title or description with quotes stays valid YAML", () => {
+    const { frontmatter } = split(readmePage('# The "best" one\n\nIntro.\n', ctx({ ...jira, description: 'It\'s "quoted".', env: [] })));
+    expect(frontmatter).toBe('title: "The \\"best\\" one"\ndescription: "It\'s \\"quoted\\"."');
+  });
+
+  test("the Contents section goes, the sections after it stay", () => {
+    const { body } = split(readmePage(README, ctx()));
+    expect(body).not.toContain("## Contents");
+    expect(body).not.toContain("[Adding it](#adding-it)");
+    expect(body).toContain("## Adding it");
+    expect(body).toContain("## In production\n\nNothing more.");
+  });
+
+  test("the paragraph pointing to the package's own page on the site goes", () => {
+    const { body } = split(readmePage(README, ctx()));
+    expect(body).not.toContain("documentation site");
+  });
+
+  test("a link to the site becomes relative to the page", () => {
+    expect(readmePage(README, ctx())).toContain("[Context](../../concepts/context/)");
+  });
+
+  test("a link to another catalog package's folder or README becomes its page, the anchor kept", () => {
+    const page = readmePage(README, ctx());
+    expect(page).toContain("[the OIDC provider](../auth-oidc/)");
+    expect(page).toContain("[the directory](../directory-static/#roles)");
+  });
+
+  test("a link to any other file of the repo goes to GitHub", () => {
+    const page = readmePage(README, ctx());
+    expect(page).toContain("[the core](https://github.com/lucabro81/mercury-fw/blob/main/packages/libs/core/README.md#how-it-remembers)");
+    expect(page).toContain("[the allowlist](https://github.com/lucabro81/mercury-fw/blob/main/packages/tools/plugin-jira/jira.json)");
+  });
+
+  test("a link to a folder outside the catalog goes to GitHub's tree", () => {
+    expect(readmePage("# X\n\nSee [cli-engine](../../libs/cli-engine).\n", ctx())).toContain(
+      "[cli-engine](https://github.com/lucabro81/mercury-fw/tree/main/packages/libs/cli-engine)",
+    );
+  });
+
+  test("anchors and other sites are left as they are", () => {
+    const page = readmePage(README, ctx());
+    expect(page).toContain("[a section](#in-production)");
+    expect(page).toContain("[Atlassian](https://developer.atlassian.com/)");
+  });
+
+  test("the facts come right after the intro: package, version, bun add, variables", () => {
+    const { body } = split(readmePage(README, ctx()));
+    const intro = body.indexOf("The agent works on Jira");
+    const facts = body.indexOf("**Package**");
+    const adding = body.indexOf("## Adding it");
+    expect(intro).toBeGreaterThanOrEqual(0);
+    expect(facts).toBeGreaterThan(intro);
+    expect(adding).toBeGreaterThan(facts);
+    expect(body).toContain("**Package** [`@mercury-fw/plugin-jira`](https://www.npmjs.com/package/@mercury-fw/plugin-jira), **version** 0.8.1");
+    expect(body).toContain("```bash\nbun add @mercury-fw/plugin-jira\n```");
+    expect(body).toContain("| `JIRA_SITE_URL` | Required: the Jira site the links point to |");
+    expect(body).toContain("| `JIRA_LIMIT` | How many issues at most (e.g. `50`) |");
+  });
+
+  test("a package never published says so instead of a version", () => {
+    expect(readmePage(README, ctx({ ...jira, version: null }))).toContain("**version** not published yet");
+  });
+
+  test("no variables, no table; no commands, no commands", () => {
+    const page = readmePage(README, ctx({ ...jira, env: [] }));
+    expect(page).not.toContain("| Variable |");
+    expect(page).not.toContain("**Commands**");
+  });
+
+  test("a package's commands are listed with a link to their section and to the CLI's reference", () => {
+    const page = readmePage(
+      "# Wiki\n\nThe team's notes.\n\n## Commands\n\nAll of them.\n",
+      ctx({ ...jira, env: [], commands: [{ name: "vault", description: "maintains the wiki vault" }] }),
+    );
+    expect(page).toContain(
+      "**Commands** ([below](#commands), and in [the CLI's reference](../../reference/cli/#commands-from-the-apps-packages)): `mfw vault`, maintains the wiki vault.",
+    );
+  });
+
+  test("a README without a title stops the build, naming the package", () => {
+    expect(() => readmePage("Intro only.\n", ctx())).toThrow("catalog: the README of @mercury-fw/plugin-jira has no # title");
+  });
+
+  test("a README without an intro paragraph before its first section stops the build", () => {
+    expect(() => readmePage("# Jira\n\n## Adding it\n\nText.\n", ctx())).toThrow("catalog: the README of @mercury-fw/plugin-jira has no intro");
+  });
+});
