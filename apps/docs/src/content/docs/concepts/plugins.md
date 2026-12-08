@@ -9,8 +9,8 @@ A **plugin** gives the agent something it can do. The core knows no service: it 
 web, so every capability comes from a plugin the app declares. An agent with no plugins can talk, and nothing else.
 
 A plugin can come from npm (the [first-party ones](../../plugins/) are `@mercury-fw/plugin-*`) or live in your app,
-as a single file or as a package of its own under `plugins/`, both in [Your first plugin](../../getting-started/local-plugin/);
-[Writing a plugin](../writing-plugins/) is the how-to for every kind. Either way it's a plain object, and it always
+as a single file or as a package of its own under `plugins/`, both in [Your first plugin](../../your-plugins/local-plugin/);
+[Writing a plugin](../../your-plugins/writing-plugins/) is the how-to for every kind. Either way it's a plain object, and it always
 has a **description**: one sentence on what it lets the agent do, such as "Lists and reads Bitbucket pull requests."
 Before every conversation the model reads the descriptions of the plugins the person may use, and that list is what
 it answers from when someone asks what it can do. The description says what, never how: how to use a plugin is up to
@@ -29,10 +29,10 @@ A plugin may also contribute:
 - **hooks**, code Mercury runs after a turn and when a conversation closes, for a plugin that learns from what was
   said (below);
 - **the way the conversation is kept**, when the app names it in a context profile (see
-  [What a plugin can use](../primitives/#keeping-the-conversation)).
+  [What a plugin can use](../../your-plugins/primitives/#keeping-the-conversation)).
 
 What a plugin can reach of the agent while it does any of this (the models, the vector index, the conversation
-store, work at a set time) is in [What a plugin can use](../primitives/).
+store, work at a set time) is in [What a plugin can use](../../your-plugins/primitives/).
 
 ## Skills
 
@@ -122,7 +122,7 @@ pieces of code to run:
   called (what with, and whether they worked, never what they returned);
 - **on what a turn or a confirmation left**, whatever its outcome (a turn the person stopped, or one that failed,
   included): everything an archive keeps of it, which is how `@mercury-fw/archive` keeps the conversations (see
-  [What a plugin can use](../primitives/#what-every-turn-leaves));
+  [What a plugin can use](../../your-plugins/primitives/#what-every-turn-leaves));
 - **when a conversation closes**, after half an hour with no message (`SESSION_IDLE_TIMEOUT_MS`): it gets the
   conversation's messages.
 

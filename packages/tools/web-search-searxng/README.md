@@ -1,23 +1,35 @@
-# @mercury-fw/web-search-searxng
+# SearXNG search
 
-A [SearXNG](https://docs.searxng.org) instance as the search backend of [`@mercury-fw/plugin-web-search`](../plugin-web-search).
+[SearXNG](https://docs.searxng.org) as the search engine of a [Mercury](https://github.com/lucabro81/mercury-fw) agent's [web search](../plugin-web-search). SearXNG is a search engine you run yourself, next to the app: it asks the search engines it's set up for and merges what they answer, so queries need no API key and go nowhere else. This package calls its `/search` with `format=json` and hands the web search plugin the title, address and excerpt of each result.
 
-On Mercury's documentation site: [the web search page](https://lucabro81.github.io/mercury-fw/plugins/plugin-web-search/).
+On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/web-search-searxng/).
 
-SearXNG is a metasearch engine you run yourself: it asks the search engines it's set up for and merges what they answer, so queries need no API key and go nowhere else. The backend calls its `/search` with `format=json` and hands the plugin title, URL and snippet of each result.
+## Contents
 
-```ts
+- [Adding it](#adding-it)
+- [The instance](#the-instance)
+- [In production](#in-production)
+
+## Adding it
+
+`mfw create --plugins web-search` sets it up with the web search plugin. By hand, `bun add @mercury-fw/web-search-searxng` and give it to the plugin:
+
+```ts title="mercury.config.ts"
 import { webSearchPlugin } from "@mercury-fw/plugin-web-search";
 import { searxngBackend } from "@mercury-fw/web-search-searxng";
 
-webSearchPlugin({ backend: searxngBackend({ url: process.env.SEARXNG_URL || "http://searxng:8080" }) });
+plugins: [webSearchPlugin({ backend: searxngBackend({ url: process.env.SEARXNG_URL || "http://searxng:8080" }) })],
+```
+
+`SEARXNG_URL` is where the instance answers (`http://searxng:8080`, the compose service below), and `SEARXNG_SECRET` the key SearXNG itself needs, any long random string:
+
+```bash
+openssl rand -hex 32
 ```
 
 ## The instance
 
-`mfw create --plugins web-search` sets one up next to the app: a `searxng` service in `docker-compose.yml`, reachable only on the compose network, its settings in `searxng/settings.yml`, and two variables in the env example, `SEARXNG_URL` (already `http://searxng:8080`) and `SEARXNG_SECRET`, which you fill with a long random string (`openssl rand -hex 32`).
-
-An app created before that adds it by hand. The service goes under `services:` in `docker-compose.yml`, with `searxng` in the `mercury` service's `depends_on`:
+`mfw create --plugins web-search` writes a `searxng` service in `docker-compose.yml`, reachable only on the compose network, its settings in `searxng/settings.yml`, and the two variables in the env example. An app that didn't get it from `mfw create` adds it by hand. The service goes under `services:` in `docker-compose.yml`, with `searxng` in the `mercury` service's `depends_on`:
 
 ```yaml
   searxng:
@@ -44,6 +56,11 @@ search:
     - json
 ```
 
-The limiter is off because only the app asks, on the compose network. Don't publish the service's port on the host with these settings: anyone reaching it could use it without limits.
+The limiter is off because only the app asks, on the compose network. An instance of your own somewhere else works the same way, as long as its settings list `json` among the formats: point `SEARXNG_URL` at it.
 
-An instance of your own somewhere else works the same way, as long as its settings list `json` among the formats: point `SEARXNG_URL` at it.
+## In production
+
+- **Don't publish the service's port** on the host with these settings: with the limiter off, anyone reaching it could use it without limits.
+- **`SEARXNG_SECRET`** lives in the env file, never in the compose file or the image.
+- **Nothing to back up**: SearXNG keeps no state of its own here.
+- **Outgoing traffic**: the `searxng` container reaches the search engines it asks, over HTTPS.

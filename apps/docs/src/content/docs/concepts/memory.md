@@ -126,7 +126,7 @@ Both write to the app's conversation store (see [Where it's kept](#where-its-kep
 (`needs: ["conversationStore"]`): an app that declares them without a store doesn't start, and says why. An app with
 a store and no plugin using it starts with a line in the log saying the store stays empty. Both write what the core
 hands every plugin once a turn is over (`onTurnRecord`, see
-[What a plugin can use](../primitives/)), so a plugin of your own can keep the conversation somewhere else.
+[What a plugin can use](../../your-plugins/primitives/)), so a plugin of your own can keep the conversation somewhere else.
 
 ## What each person said about themselves
 

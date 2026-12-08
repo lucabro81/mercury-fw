@@ -4,7 +4,7 @@
 
 On Mercury's documentation site: [the `mfw` reference](https://lucabro81.github.io/mercury-fw/reference/cli/).
 
-## Table of contents
+## Contents
 
 - [Getting it](#getting-it)
 - [Usage](#usage)
@@ -15,16 +15,11 @@ On Mercury's documentation site: [the `mfw` reference](https://lucabro81.github.
   - [`mfw logs [service]`](#mfw-logs-service)
   - [`mfw repl`](#mfw-repl)
   - [`mfw shell`](#mfw-shell)
-  - [`mfw vault <command>`](#mfw-vault-command)
-  - [`mfw qdrant list`](#mfw-qdrant-list)
-  - [`mfw qdrant read <collection> [--limit N]`](#mfw-qdrant-read-collection---limit-n)
   - [`mfw identity links`, `link`, `unlink`](#mfw-identity-links-link-unlink)
   - [`mfw reset <memory|wiki|data>`](#mfw-reset-memorywikidata)
   - [`mfw credentials setup <plugin>`](#mfw-credentials-setup-plugin)
   - [`mfw credentials check <plugin>`](#mfw-credentials-check-plugin)
   - [`mfw credentials reset <plugin> [--user <key>]`](#mfw-credentials-reset-plugin---user-key)
-  - [`mfw google-chat set-key <key-file> [--subscription <name>]`](#mfw-google-chat-set-key-key-file---subscription-name)
-  - [`mfw auth-static new-token <id> [--display-name <name>]`](#mfw-auth-static-new-token-id---display-name-name)
   - [`mfw local-packages <folder>` / `mfw local-packages --off`](#mfw-local-packages-folder--mfw-local-packages---off)
   - [`mfw e2e [tests...] [--repeat N]`](#mfw-e2e-tests---repeat-n)
   - [`mfw plugin create <kind> <name>`](#mfw-plugin-create-kind-name)
@@ -138,63 +133,6 @@ Opens a shell in the app's container: the running one if the app is up (`docker 
 mfw shell
 ```
 
-### `mfw vault <command>`
-
-Maintains the wiki vault, which lives on a Docker volume and not in the app's folder, so every command runs in a one-off container on that volume (`docker compose run --rm -T mercury bun …`). Paths are vault-relative, the way `list` prints them, `curated/` or `raw/` included. It's the wiki's own command, declared by `@mercury-fw/wiki`, so the app has it when it depends on the wiki (an app made with `mfw create` does), and it finds the vault through `WIKI_VAULT_PATH` only: an app that sets `wiki({ vaultPath })` instead has to set the variable to the same folder for `mfw vault`.
-
-| Command | |
-|---|---|
-| `list` | Every note. |
-| `read <path>` | One note (a path that isn't one says so, exit 1). |
-| `grep <pattern>` | Every line matching `<pattern>`, a regular expression (case ignored), as `path:line:text`. A pattern starting with `-` goes after `--` (`mfw vault grep -- -h`). |
-| `write-curated <path> [--author NAME]` | Writes a curated note, the body read from stdin. |
-| `write-raw <path>` | Writes raw material for the nightly review to triage, the body read from stdin. An entry over 64 KiB is refused (the review triages only smaller ones), exit 1. |
-| `review list` | The open review entries, one per line: id, kind, note, when it was opened (`no review entries` when there are none). |
-| `review show <id>` | One entry: its note, why it was opened, the turns behind it, the text proposed in the note's place. |
-| `review accept <id>` | Applies the entry and closes it: a curated or locked note gets the proposed text, a learned standard is deleted. |
-| `review reject <id>` | Closes the entry keeping the note as it is, marked `validated` (a locked note's entry just closes). |
-| `lock <path>` / `unlock <path>` | Locks or unlocks a curated document: locked, only people change it. A learned standard (`curated/standards/`, written by counting) is locked through the wiki's `locked` paths instead. |
-
-The wiki's [README](../../packages/memory/wiki/README.md#review-entries) says what each kind of review entry is and what deciding it does.
-
-```bash
-mfw vault list
-mfw vault read curated/standards/jira-fields.md
-mfw vault grep "story points"
-cat note.md | mfw vault write-curated curated/standards/new-note.md --author luca
-mfw vault review list
-mfw vault review accept curated--release
-mfw vault lock curated/policy.md
-```
-
-There's no command writing inferred notes on purpose: those are the agent's own, written only by its consolidation.
-
-### `mfw qdrant list`
-
-Lists Qdrant's collections (the memory's, the conversation archive's, any other) with how many points each holds, in a one-off container that reaches Qdrant the way the app does. Read-only. It's the own command of `@mercury-fw/store-qdrant`, which an app made with `mfw create` has: one without it has no `mfw qdrant`.
-
-```bash
-mfw qdrant list
-```
-
-```
-conversation_messages  113 points
-conversation_titles  4 points
-episodic_memory  25 points
-semantic_facts  20 points
-tool_corrections  37 points
-verbatim_archive  112 points
-```
-
-### `mfw qdrant read <collection> [--limit N]`
-
-Prints a collection's points, each as its id followed by one line per payload field. Newest first where the collection has a timestamp index (the episodic memory, the conversation messages and the verbatim archive do; `conversation_messages` also holds one point with no person, marking the copy of an older archive done); in Qdrant's own order otherwise, and it says so. `--limit` defaults to 20. Read-only.
-
-```bash
-mfw qdrant read episodic_memory
-mfw qdrant read semantic_facts --limit 5
-```
-
 ### `mfw identity links`, `link`, `unlink`
 
 The links that make several accounts one person: one private area, one memory, the same roles. People link their own accounts with a code (the HTTP surface's `POST /link` gives one, they send it from the other account, twice); these are for the operator, in a one-off container, where nobody can be shown a code. Identities are written `<provider>:<id>`, as the channel or the auth provider vouches for them (`google-chat:users/123`, `oidc:3123`, `static:alice`). The running service applies a change within five minutes. Undoing a link gives the account back its own area, untouched.
@@ -257,25 +195,6 @@ Runs the logout the plugin declares in a one-off container, after you type the n
 ```bash
 mfw credentials reset jira-cli
 mfw credentials reset jira-cli --user oidc:312345678901234567
-```
-
-### `mfw google-chat set-key <key-file> [--subscription <name>]`
-
-Writes the Google Chat channel's credentials into the app's `.env`, from the service account's JSON key (the file `gcloud iam service-accounts keys create` writes): `GOOGLE_CHAT_APP_CLIENT_EMAIL`, and `GOOGLE_CHAT_APP_PRIVATE_KEY` on one line with literal `\n`, the way the channel reads it. With `--subscription` (`projects/<project>/subscriptions/<name>`) it sets `GOOGLE_CHAT_PUBSUB_SUBSCRIPTION` too; without it, that line stays as it is, which is what you want when only the key changes. Older values and the empty lines `mfw create` leaves are replaced, the other lines stay alone, and the key is never printed. It's the channel's own command, declared by `@mercury-fw/channel-google-chat` from 0.14.0 on, so an app has it exactly when it has the channel; it runs on your machine, and a relative `<key-file>` is read from the folder you run it in.
-
-It checks everything before writing: the file has to be a service account key and the subscription has to have that shape, otherwise it exits 1 saying why and `.env` stays as it was. Delete the key file afterwards; `mfw start` applies the change to a running app. The whole setup of the Chat app is in the [channel's README](https://github.com/lucabro81/mercury-fw/tree/main/packages/channels/channel-google-chat#setting-up-the-chat-app).
-
-```bash
-mfw google-chat set-key key.json --subscription projects/my-project/subscriptions/mercury-chat-sub
-mfw google-chat set-key new-key.json
-```
-
-### `mfw auth-static new-token <id> [--display-name <name>]`
-
-Makes a token for a caller of the HTTP channel when the app's auth provider is `@mercury-fw/auth-static` (usually a service in front of the agent), and prints it once, with the line to add to `AUTH_STATIC_TOKENS` in `.env`: `"sha256:<hex>": {"id":"<id>"}`, the token's SHA-256 rather than the token, so the env file never holds it. It writes nothing. It's the provider's own command, declared by `@mercury-fw/auth-static`, and it runs on your machine.
-
-```bash
-mfw auth-static new-token billing --display-name Billing
 ```
 
 ### `mfw local-packages <folder>` / `mfw local-packages --off`
@@ -451,7 +370,7 @@ mfw upgrade
 
 ## Commands from the app's packages
 
-A package can add commands to `mfw`: it declares them in its own `package.json`, and `mfw` finds them among the app's `dependencies` and `devDependencies` (its own plugins under `plugins/` included). So the command exists when the package is there, and `mfw` knows nothing of what it does. `mfw vault` comes from the wiki, `mfw qdrant` from the Qdrant store, `mfw google-chat` from the Google Chat channel, `mfw auth-static` from the static auth provider.
+A package can add commands to `mfw`: it declares them in its own `package.json`, and `mfw` finds them among the app's `dependencies` and `devDependencies` (its own plugins under `plugins/` included). So the command exists when the package is there, `mfw vault` with the wiki for one, and `mfw` knows nothing of what it does: the package's README explains it. The docs site lists [the commands of Mercury's own packages](https://lucabro81.github.io/mercury-fw/reference/cli/#commands-from-the-apps-packages).
 
 ```json
 "mercury": {
@@ -469,7 +388,7 @@ A package can add commands to `mfw`: it declares them in its own `package.json`,
 
 `mfw` refuses to run anything in an app whose packages declare something it can't use, and lists every problem: a malformed declaration, a name of `mfw`'s own commands, the same name from two packages, or a `container` command from a devDependency (the image installs without them). A dependency not installed yet has no commands, and an unknown command names the ones missing (`bun install` brings them).
 
-Writing such a command for a plugin is in the [plugin guide](https://lucabro81.github.io/mercury-fw/concepts/writing-plugins/#a-command-for-mfw).
+Writing such a command for a plugin is in the [plugin guide](https://lucabro81.github.io/mercury-fw/your-plugins/writing-plugins/#a-command-for-mfw).
 
 ## Help
 

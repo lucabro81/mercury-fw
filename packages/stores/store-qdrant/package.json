@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/store-qdrant",
   "version": "0.82.1",
+  "description": "Qdrant as the store of the memory and of the conversations.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -45,6 +46,37 @@
         "description": "reads Qdrant's collections",
         "runsIn": "container"
       }
-    }
+    },
+    "env": [
+      {
+        "name": "QDRANT_URL",
+        "description": "Qdrant, the compose service",
+        "example": "http://qdrant:6333"
+      },
+      {
+        "name": "QDRANT_MESSAGES_COLLECTION",
+        "description": "Collection the conversations' messages are kept in (empty: conversation_messages)"
+      },
+      {
+        "name": "QDRANT_TITLES_COLLECTION",
+        "description": "Collection the conversations' titles are kept in (empty: conversation_titles)"
+      },
+      {
+        "name": "QDRANT_VERBATIM_COLLECTION",
+        "description": "Collection the messages are searched in by meaning (empty: verbatim_archive)"
+      },
+      {
+        "name": "QDRANT_EPISODIC_COLLECTION",
+        "description": "Collection the episodic memory is kept in, for an app that renamed it (empty: episodic_memory)"
+      },
+      {
+        "name": "QDRANT_SEMANTIC_FACTS_COLLECTION",
+        "description": "Collection the semantic facts are kept in, for an app that renamed it (empty: semantic_facts)"
+      },
+      {
+        "name": "QDRANT_TOOL_CORRECTIONS_COLLECTION",
+        "description": "Collection the tool corrections are kept in, for an app that renamed it (empty: tool_corrections)"
+      }
+    ]
   }
 }

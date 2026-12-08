@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/trace-jsonl",
   "version": "0.82.1",
+  "description": "Writes what the agent does, event by event, to a file per day in the app's data folder.",
   "type": "module",
   "license": "MIT",
   "repository": {

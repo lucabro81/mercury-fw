@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/corrections",
   "version": "0.82.1",
+  "description": "Learns how to use a tool from a command that failed and a later one that worked, and keeps it in the wiki.",
   "license": "MIT",
   "repository": {
     "type": "git",

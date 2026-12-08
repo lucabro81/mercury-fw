@@ -1,46 +1,37 @@
 /**
- * The catalog rows for this build: the CLI's own catalog joined with the
- * version in each first-party package's `package.json`, read from the repo.
+ * The catalog for this build: every package under the repo's `packages/`,
+ * read from its package.json, through `catalogPackages`.
  */
-import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CATALOG } from "../../../cli/src/catalog.ts";
-import { catalogIndex, type CatalogRow } from "./catalog.ts";
+import { catalogPackages, type CatalogPackage, type PackageSource } from "./catalog.ts";
 
 /** The repo's `packages/`, from the docs workspace Astro runs in (bundling moves this module, so not relative to it). */
-const PACKAGES = resolve(process.cwd(), "../../packages");
+export const PACKAGES = resolve(process.cwd(), "../../packages");
 
-/** Every workspace package's version under `packages/`, by name. */
-function workspaceVersions(): Record<string, string> {
-  const versions: Record<string, string> = {};
-  for (const bucket of readdirSync(PACKAGES)) {
-    const bucketDir = join(PACKAGES, bucket);
-    for (const pkg of readdirSync(bucketDir)) {
-      const manifest = join(bucketDir, pkg, "package.json");
-      if (!existsSync(manifest)) continue;
-      const { name, version } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; version: string };
-      versions[name] = version;
-    }
-  }
-  return versions;
+/** The folders in `dir`, any file there (a stray `.DS_Store`) left out. */
+const folders = (dir: string) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+
+/** Every folder of `<root>/<bucket>/` holding a package.json, with it. */
+export function packageSources(root: string): PackageSource[] {
+  return folders(root).flatMap((bucket) =>
+    folders(join(root, bucket)).flatMap((dir) => {
+      const path = join(root, bucket, dir);
+      const manifest = join(path, "package.json");
+      if (!existsSync(manifest)) return [];
+      return [{ bucket, dir, path, manifest: JSON.parse(readFileSync(manifest, "utf8")) as Record<string, unknown> }];
+    }),
+  );
 }
 
-/** The catalog index, one row per first-party package. */
-export function catalogRows(): CatalogRow[] {
-  return catalogIndex(CATALOG, workspaceVersions());
+/** The catalog's packages, by group and then by name. */
+export function repoCatalog(): CatalogPackage[] {
+  return catalogPackages(packageSources(PACKAGES));
 }
 
-/** The row of one package, by its page slug; throws for an unknown one. */
-export function catalogRow(slug: string): CatalogRow {
-  const row = catalogRows().find((r) => r.slug === slug);
-  if (!row) throw new Error(`catalog: no package for page ${slug}`);
-  return row;
+/** The package of one page, by its slug; throws for an unknown one. */
+export function catalogPackage(slug: string): CatalogPackage {
+  const pkg = repoCatalog().find((p) => p.slug === slug);
+  if (!pkg) throw new Error(`catalog: no package for page ${slug}`);
+  return pkg;
 }
-
-/** How each role reads on the site. */
-export const KIND_LABEL: Record<CatalogRow["kinds"][number], string> = {
-  channel: "Channel",
-  auth: "Auth provider",
-  directory: "Directory",
-  tool: "Tool plugin",
-};

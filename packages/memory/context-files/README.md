@@ -1,19 +1,24 @@
-# @mercury-fw/context-files
+# Context files
 
 A context strategy for a [Mercury](https://github.com/lucabro81/mercury-fw) agent that keeps part of each conversation in files instead of in front of the model, which reads them in pieces with its own tools: long tool outputs, the older messages once the conversation grows past its size, and the session layers if you ask for it. It takes the place of `conversationWindow()` in a context profile, so you can compare the two on the same agent by changing one line, and it moves with the framework, at the same version as `@mercury-fw/core`.
 
-On Mercury's documentation site: [Memory](https://lucabro81.github.io/mercury-fw/concepts/memory/#context-strategies).
+It's one of the [context strategies](https://lucabro81.github.io/mercury-fw/concepts/memory/#context-strategies), and [Comparing context strategies](https://lucabro81.github.io/mercury-fw/cookbook/context-strategies/) puts it next to the conversation window.
+
+On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/context-files/).
 
 ## Contents
 
-- [Using it](#using-it)
+- [Adding it](#adding-it)
 - [Options](#options)
 - [What the model gets](#what-the-model-gets)
 - [Where the files live](#where-the-files-live)
+- [In production](#in-production)
 
-## Using it
+## Adding it
 
-```ts
+`mfw create` doesn't add it: it takes the place of the [conversation window](../conversation-window). `bun add @mercury-fw/context-files`, then name it as a context profile's conversation instead:
+
+```ts title="mercury.config.ts"
 import { contextFiles } from "@mercury-fw/context-files";
 
 const conversation = contextFiles({ outputs: { overChars: 4000 }, keepRecent: 2, maxChars: 8000 });
@@ -25,7 +30,7 @@ export default defineMercuryConfig({
 });
 ```
 
-A context profile names it as its `conversation`, the same object as in `plugins`, exactly as it would name `conversationWindow()`. Nothing else in the app changes: the window, the reopening of a conversation from the archive and `recall_tool_calls` are `@mercury-fw/conversation-window`'s.
+A context profile names it as its `conversation`, the same object as in `plugins`, exactly as it would name `conversationWindow()`. Nothing else in the app changes: the window, the reopening of a conversation from the archive and `recall_tool_calls` are the conversation window's, which this package is built on.
 
 ## Options
 
@@ -56,3 +61,9 @@ A short paragraph of the system prompt always says that part of the conversation
 ## Where the files live
 
 In the plugin's data folder (`<data folder>/plugins/context-files/sessions/`), one folder per conversation, named by a hash of its key: everyone in a shared space reads the files of the conversation they're in, and nobody reaches another conversation's, since a ref (`outputs/3`, `history/1`, `layers/2`) is always relative to the turn's own conversation and anything not of that shape is refused. Each file is written atomically. A conversation's folder survives a restart and the closing of its session for being quiet, so a conversation reopened the next day (the HTTP surface reopens it on the same id) finds its files again, listed in front of the message. A conversation nobody vouched for (the terminal's, `mfw repl`) is never reopened, so it starts without files every time. Every opening of the conversation and every file written count as using it, and a folder unused for `cleanup.afterDays` is removed, when the agent starts and every day at 04:00 in the app's time zone (only the running service runs the daily one). Until then the whole tool outputs stay on the data volume, the archive keeping only what each call ran: shorten `afterDays` if that's too long for what your tools return.
+
+## In production
+
+- **The files** live on the app's data volume, under `MERCURY_DATA_PATH`, and hold whole tool outputs until `cleanup.afterDays` removes them: give the volume room for that, and shorten `afterDays` if your tools return what shouldn't stay that long.
+- **The daily cleanup** runs only in the running service, at 04:00 in the app's time zone.
+- **It reads the conversation store** to reopen conversations (unless `reopen: false`), as the conversation window does.

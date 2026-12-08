@@ -2,14 +2,14 @@
 title: Writing a plugin
 description: How to start a plugin of every kind, what its package holds, the rules every plugin follows, and how to check it works.
 sidebar:
-  order: 3.6
+  order: 2
 ---
 
 A plugin is how an agent gets to do something, and also how an app gets the pieces it's made of: a channel people
 talk through, the service that says who is calling, the store that keeps conversations. Every one of them is a
 package, written against `@mercury-fw/kit` (the plugin contract), that the app declares in `mercury.config.ts`.
 
-This page is the how-to. What a plugin is and what it can contribute is in [Plugins and skills](../plugins/), what
+This page is the how-to. What a plugin is and what it can contribute is in [Plugins and skills](../../concepts/plugins/), what
 it can reach of the agent in [What a plugin can use](../primitives/), and every field of the contracts in the
 [reference](../../reference/api/).
 
@@ -29,7 +29,7 @@ config alone and prints the two lines to add. From there, change the example int
 shape: the tests tell you when you broke something.
 
 `<name>` is lowercase words joined by hyphens: it's the plugin's `name`, the start of every key of its texts, its
-folder. [Your first plugin](../../getting-started/local-plugin/) walks through one from start to end.
+folder. [Your first plugin](../local-plugin/) walks through one from start to end.
 
 ## The kinds
 
@@ -64,20 +64,20 @@ a size. The two stores keep their data in memory, ready to have a database put b
 
 A tool, CLI, memory plugin or context strategy also has a **`description`**, one sentence on what it lets the agent
 do, which the model reads; and **`actsAs`**, whose identity its tools use at the service they reach (`"anyone"`,
-`"person"` or `"mercury"`, explained in [People and roles](../people/)).
+`"person"` or `"mercury"`, explained in [People and roles](../../concepts/people/)).
 
 ## The rules
 
 - **An irreversible action waits for the person.** A tool that deletes, sends or changes something calls
   `stageConfirmation({ describe, run })` and returns `{ ok: false, pendingConfirmation: true, token, summary, error }`:
   the person confirms on their channel, and only then does Mercury run `run`. A `cli` plugin marks such commands
-  `confirm: true` in its allowlist instead. See [Confirmations](../confirmations/).
+  `confirm: true` in its allowlist instead. See [Confirmations](../../concepts/confirmations/).
 - **A tool never throws.** It answers `{ ok: true, … }`, or `{ ok: false, error }` with an error the model can read
   and tell the person about.
 - **What the model reads is in English**: descriptions, the prompt fragment, skills. The assistant's name is
   `{{assistant}}`, which Mercury replaces with the app's.
 - **What the person reads goes in `messages`**, in English, every key under the plugin's name; the app's
-  [language files](../languages/) translate them. A status line while a tool runs is one of them, through
+  [language files](../../concepts/languages/) translate them. A status line while a tool runs is one of them, through
   `toolStatusDescribers`.
 - **Settings and secrets come from the environment**, read in `build` from `ctx.env` and listed in the app's
   `.env.example`.
@@ -180,4 +180,4 @@ any file already there.
 ## A plugin for everyone
 
 A plugin in your app is your app's. One that would serve every Mercury user can become one of Mercury's own
-packages: see [Proposing a plugin](../../getting-started/public-plugin/).
+packages: see [Proposing a plugin](../public-plugin/).

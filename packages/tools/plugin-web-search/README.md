@@ -1,34 +1,45 @@
-# @mercury-fw/plugin-web-search
+# Web search
 
-Lets the assistant search the web and read the pages it finds, reading a page only on a host someone allowed.
+Lets a [Mercury](https://github.com/lucabro81/mercury-fw) agent search the web and read the pages it finds, reading a page only on a host someone allowed. It needs no login, and everyone may use it (`actsAs: "anyone"`); `access.plugins` in the config restricts it to some roles like any other plugin.
 
 On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/plugin-web-search/).
 
-## Using it
+## Contents
 
-The plugin doesn't search by itself: it takes a backend, a package of its own that turns a query into results ([`@mercury-fw/web-search-searxng`](../web-search-searxng) for a SearXNG instance, the one `mfw create` sets up next to the app).
+- [Adding it](#adding-it)
+- [What the model gets](#what-the-model-gets)
+- [Which pages it reads](#which-pages-it-reads)
+- [Limits](#limits)
+- [Writing a backend](#writing-a-backend)
+- [In production](#in-production)
 
-```ts
+## Adding it
+
+The plugin doesn't search by itself: it takes a **backend**, a package of its own that turns a query into results. The one Mercury ships is [SearXNG's](../web-search-searxng), a search engine you run yourself next to the app, which asks the big ones and merges what they answer, with no API key. `mfw create --plugins web-search` sets up both. By hand, `bun add @mercury-fw/plugin-web-search @mercury-fw/web-search-searxng`, the SearXNG service as its README says, and:
+
+```ts title="mercury.config.ts"
 import { webSearchPlugin } from "@mercury-fw/plugin-web-search";
 import { searxngBackend } from "@mercury-fw/web-search-searxng";
 
-export default defineMercuryConfig({
-  plugins: [
-    webSearchPlugin({
-      backend: searxngBackend({ url: process.env.SEARXNG_URL || "http://searxng:8080" }),
-      allowedHosts: ["bun.sh", "developer.mozilla.org"],
-    }),
-  ],
-});
+plugins: [
+  webSearchPlugin({
+    backend: searxngBackend({ url: process.env.SEARXNG_URL || "http://searxng:8080" }),
+    allowedHosts: ["bun.sh", "developer.mozilla.org"],
+  }),
+],
 ```
+
+`allowedHosts` are the sites the agent reads without asking (see [Which pages it reads](#which-pages-it-reads)).
+
+This version is written for version 7 of the plugin contract and needs the framework at 0.75 or later: an older core skips it, and the log says why.
+
+## What the model gets
 
 The model gets two tools. `web_search` returns title, URL and snippet of each result, and `web_fetch` reads a page and returns its title and text (the main content, found by Readability; menus, footers and scripts are left out). An answer built on pages ends with a `Sources:` list of what was read, written by the plugin and not by the model, so it can't be left out or made up; a list the model writes at the end of its answer anyway is replaced by it (a title is the site's text, so it shows up cut at 120 characters and stripped of links and formatting).
 
-The model is told to search when the question shows it needs to, not when it feels unsure: something that changes over time (news, versions, prices, who holds a role), something recent compared with the date on the message (the core stamps every turn with it, framework 0.56 or later), a precise detail it would otherwise guess, a name it doesn't recognize, or a request to look something up; lasting facts, reasoning and writing need no search.
+The model is told to search when the question shows it needs to, not when it feels unsure: something that changes over time (news, versions, prices, who holds a role), something recent compared with the date on the message (the agent tells the model the date, see [the time where the person is](https://lucabro81.github.io/mercury-fw/concepts/languages/#the-time-where-the-person-is)), a precise detail it would otherwise guess, a name it doesn't recognize, or a request to look something up; lasting facts, reasoning and writing need no search. A model can't tell what it doesn't know, so it isn't asked to.
 
-The plugin acts as no one (`actsAs: "anyone"`): there's no login, everyone gets it, and `access.plugins` in the config restricts it to some roles like any other plugin. This version is written for version 7 of the plugin contract and needs the framework at 0.75 or later: an older core skips it, and the log says why.
-
-What the person reads in the plugin's own words comes out in their language: the two choices ("Only this time", "Always for \<host\>"), the `Sources:` heading and the status lines while a tool runs ("Searching the web", "Reading \<host\>"). They're English in the plugin, under `web-search.` keys an app translates in its language files (see the core's [languages](https://github.com/lucabro81/mercury-fw/blob/main/apps/docs/src/content/docs/concepts/languages.md)):
+What the person reads in the plugin's own words comes out in their language: the two choices ("Only this time", "Always for \<host\>"), the `Sources:` heading and the status lines while a tool runs ("Searching the web", "Reading \<host\>"). They're English in the plugin, under `web-search.` keys an app translates in its language files (see [Languages](https://lucabro81.github.io/mercury-fw/concepts/languages/)):
 
 | Key | English |
 |---|---|
@@ -81,3 +92,9 @@ export const myBackend = (apiKey: string): WebSearchBackend => ({
 ```
 
 It never reads pages, even when its engine could return their content: reading goes through `web_fetch`, which is where the allowlist holds. The plugin checks `apiVersion` when it loads, and refuses a backend written for another version of the interface (no tools, a line in the log).
+
+## In production
+
+- **The backend's service** has to run next to the app: see [SearXNG's](../web-search-searxng#in-production).
+- **People's lists** of allowed hosts live in Mercury's data folder (`$MERCURY_DATA_PATH/plugins/web-search/allowlist/`), on the app's data volume: back that volume up with the rest of the agent's state.
+- **Outgoing traffic.** The container reaches every site someone allows, over HTTP or HTTPS. When the app's network holds something that must stay unreachable whatever happens, block the container's outgoing traffic to it at the network level, and don't give the container an `HTTP_PROXY` unless the proxy enforces the same rules (see [Which pages it reads](#which-pages-it-reads)).

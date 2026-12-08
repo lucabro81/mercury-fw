@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/auth-static",
   "version": "0.3.0",
+  "description": "Tells the HTTP channel who is calling from a fixed list of tokens, for a service in front of the agent and for tests.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -46,6 +47,13 @@
         "description": "makes the tokens the static auth provider accepts",
         "runsIn": "host"
       }
-    }
+    },
+    "env": [
+      {
+        "name": "AUTH_STATIC_TOKENS",
+        "description": "JSON from bearer token to user, a line per caller from mfw auth-static new-token: {\"sha256:<hex>\": {\"id\": \"billing\"}}",
+        "required": true
+      }
+    ]
   }
 }

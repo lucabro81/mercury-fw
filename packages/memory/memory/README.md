@@ -1,10 +1,21 @@
-# @mercury-fw/memory
+# Long-term memory
 
-The long-term memory of a [Mercury](https://github.com/lucabro81/mercury-fw) agent: what it remembers of its conversations with each person, in the app's vector index. It's the plugin `mfw create` puts in a new app, and it moves with the framework, at the same version as `@mercury-fw/core`.
+The long-term memory of a [Mercury](https://github.com/lucabro81/mercury-fw) agent: what it remembers of its conversations with each person, in the app's vector index. It writes summaries of what was said every few messages, keeps the facts about each person likely to stay true, and lets the model search through everything said before. It's the heart of the agent's [memory](https://lucabro81.github.io/mercury-fw/concepts/memory/#the-long-term-memory), and it moves with the framework, at the same version as `@mercury-fw/core`.
 
-On Mercury's documentation site: [Memory](https://lucabro81.github.io/mercury-fw/concepts/memory/#the-long-term-memory).
+On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/memory/).
 
-```ts
+## Contents
+
+- [Adding it](#adding-it)
+- [What it keeps](#what-it-keeps)
+- [What it gives back](#what-it-gives-back)
+- [In production](#in-production)
+
+## Adding it
+
+`mfw create` puts it in every new app, with the [wiki](../wiki) and the [conversation window](../conversation-window) wired to it. By hand, `bun add @mercury-fw/memory` and declare it:
+
+```ts title="mercury.config.ts"
 import { memory } from "@mercury-fw/memory";
 import { wiki } from "@mercury-fw/wiki";
 import { conversationWindow } from "@mercury-fw/conversation-window";
@@ -22,7 +33,7 @@ export default defineMercuryConfig({
 });
 ```
 
-It needs the vector index and the embedding model (`needs: ["vectorIndex", "embedding"]`): an app declaring it without them doesn't start, and says why.
+It needs the vector index and the embedding model (`needs: ["vectorIndex", "embedding"]`, [Qdrant's](../../stores/store-qdrant) index in a new app): an app declaring it without them doesn't start, and says why. Listed among a profile's `layers`, it also puts the last conversation's recap in front of the model (see [What it gives back](#what-it-gives-back)).
 
 | Option | |
 |---|---|
@@ -46,4 +57,8 @@ The spaces are made at their first use, as long as the embedding model's vectors
 - `recall_verbatim`, a tool for the person the turn is for: their messages from earlier conversations closest in meaning to what the model asks, as they were said (no lists shown, no calls). The system prompt says when to use it.
 - `summariesOf({ person, sessionKey })`, one conversation's summaries oldest first: what `conversationWindow({ earlier })` brings back of a reopened conversation's older part.
 
-`mfw qdrant` lists and reads the spaces (a command of `@mercury-fw/store-qdrant`).
+## In production
+
+- **What it keeps** lives in the vector index (`episodic_memory`, `semantic_facts`, `verbatim_archive`), and the facts promoted to the wiki in its vault: back them up with [Qdrant's store](../../stores/store-qdrant#in-production) and [the wiki](../wiki#in-production). `mfw qdrant` lists and reads the spaces.
+- **The embedding model** has to stay the same: the vectors in the index come from it.
+- **Each capture** is a call to the background model, queued behind the turns people are waiting on; `captureEvery` sets how often.

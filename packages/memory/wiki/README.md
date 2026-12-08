@@ -1,10 +1,25 @@
-# @mercury-fw/wiki
+# Wiki
 
-The wiki of a [Mercury](https://github.com/lucabro81/mercury-fw) agent: Markdown notes in a git repository, the vault, that the team shares and each person keeps for themselves, read and written by the model through its tools. It's the plugin `mfw create` puts in a new app, and it moves with the framework, at the same version as `@mercury-fw/core`.
+The wiki of a [Mercury](https://github.com/lucabro81/mercury-fw) agent: Markdown notes in a git repository, the vault, that the team shares and each person keeps for themselves, read and written by the model through its tools. It's the [wiki](https://lucabro81.github.io/mercury-fw/concepts/memory/#the-wiki) of the agent's memory, and it moves with the framework, at the same version as `@mercury-fw/core`.
 
-On Mercury's documentation site: [Memory](https://lucabro81.github.io/mercury-fw/concepts/memory/#the-wiki).
+On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/wiki/).
 
-```ts
+## Contents
+
+- [Adding it](#adding-it)
+- [The vault](#the-vault)
+- [What the model gets](#what-the-model-gets)
+- [The nightly review](#the-nightly-review)
+- [Dreaming](#dreaming)
+- [What the memory writes here](#what-the-memory-writes-here)
+- [Commands](#commands)
+- [In production](#in-production)
+
+## Adding it
+
+`mfw create` puts it in every new app, with the dreaming pass on and a volume for the vault. By hand, `bun add @mercury-fw/wiki` and declare it:
+
+```ts title="mercury.config.ts"
 import { wiki } from "@mercury-fw/wiki";
 
 const teamWiki = wiki();
@@ -173,6 +188,39 @@ The plugin carries `notes`, on the same vault, which the memory plugins are give
 
 The memory plugin declared with the wiki is what writes there; the wiki itself never does.
 
-## Maintenance
+## Commands
 
-`mfw vault` lists, reads, searches and writes the vault from outside the agent, decides its review entries and locks its curated documents, in a one-off container on its volume (see the [CLI's README](../../../apps/cli/README.md#mfw-vault-command)). It's this package's own command: the wiki declares it in its `package.json` (`mercury.commands`), and `mfw` runs its `vault-cli.ts`, which walks the whole vault. It finds the vault through `WIKI_VAULT_PATH` only, so an app passing `vaultPath` sets the variable to the same folder for it.
+`mfw vault <command>` lists, reads, searches and writes the vault from outside the agent, decides its review entries and locks its curated documents. The vault lives on a Docker volume and not in the app's folder, so every command runs in a one-off container on that volume (`docker compose run --rm -T mercury bun …`), running this package's `vault-cli.ts`, which walks the whole vault. Paths are vault-relative, the way `list` prints them, `curated/` or `raw/` included. It's this package's own command (`mercury.commands` in its `package.json`), so an app has it exactly when it has the wiki, and it finds the vault through `WIKI_VAULT_PATH` only: an app passing `wiki({ vaultPath })` sets the variable to the same folder for it.
+
+| Command | |
+|---|---|
+| `list` | Every note. |
+| `read <path>` | One note (a path that isn't one says so, exit 1). |
+| `grep <pattern>` | Every line matching `<pattern>`, a regular expression (case ignored), as `path:line:text`. A pattern starting with `-` goes after `--` (`mfw vault grep -- -h`). |
+| `write-curated <path> [--author NAME]` | Writes a curated note, the body read from stdin. |
+| `write-raw <path>` | Writes raw material for the nightly review to triage, the body read from stdin. An entry over 64 KiB is refused (the review triages only smaller ones), exit 1. |
+| `review list` | The open review entries, one per line: id, kind, note, when it was opened (`no review entries` when there are none). |
+| `review show <id>` | One entry: its note, why it was opened, the turns behind it, the text proposed in the note's place. |
+| `review accept <id>` | Applies the entry and closes it: a curated or locked note gets the proposed text, a learned standard is deleted. |
+| `review reject <id>` | Closes the entry keeping the note as it is, marked `validated` (a locked note's entry just closes). |
+| `lock <path>` / `unlock <path>` | Locks or unlocks a curated document: locked, only people change it. A learned standard (`curated/standards/`, written by counting) is locked through the wiki's `locked` paths instead. |
+
+[Review entries](#review-entries) says what each kind of entry is and what deciding it does.
+
+```bash
+mfw vault list
+mfw vault read curated/standards/jira-fields.md
+mfw vault grep "story points"
+cat note.md | mfw vault write-curated curated/standards/new-note.md --author luca
+mfw vault review list
+mfw vault review accept curated--release
+mfw vault lock curated/policy.md
+```
+
+There's no command writing inferred notes, on purpose: those are the agent's own, written only by its consolidation (see [What the memory writes here](#what-the-memory-writes-here)).
+
+## In production
+
+- **The vault** lives on its own volume (`wiki-vault` in the compose file `mfw create` writes), a git repository whose history is every change: back it up. `mfw reset wiki` deletes it for good.
+- **The nightly review** runs only in the running service, at `review.at` in `review.timeZone`, as work on the background model; a day the agent wasn't running isn't made up.
+- **The image** needs `git`, which the Dockerfile `mfw create` writes installs.

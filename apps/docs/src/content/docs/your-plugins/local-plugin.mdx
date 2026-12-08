@@ -2,17 +2,17 @@
 title: Your first plugin
 description: Create a plugin inside your app with mfw plugin create, turn it into a tool the model can call, and read its settings from .env.
 sidebar:
-  order: 2
+  order: 1
 ---
 
 A **plugin** is how an agent gets to do something. It's a plain object that tells Mercury its name, a few lines
 for the model about what it offers, and the **tools** it contributes: functions the model can decide to call, with
 a description of what they do and of the input they take.
 
-This page writes one inside your app, the guest Wi-Fi plugin from [Your first agent](../first-agent/). A plugin
+This page writes one inside your app, the guest Wi-Fi plugin from [Your first agent](../../getting-started/first-agent/). A plugin
 living in your app is for your app only; to share one with every Mercury user, see
 [Proposing a plugin](../public-plugin/). What every kind of plugin looks like, and the rules they all follow, is in
-[Writing a plugin](../../concepts/writing-plugins/).
+[Writing a plugin](../writing-plugins/).
 
 ## Create it
 
@@ -122,7 +122,7 @@ Field by field:
 
 `build` may also be `async`, for a plugin with something to set up before the agent takes messages. What else it
 can reach besides `ctx.env` (the models, the vector index, work at a set time) is in
-[What a plugin can use](../../concepts/primitives/).
+[What a plugin can use](../primitives/).
 
 The status line's text goes in `messages.ts`, replacing the example's:
 
@@ -204,7 +204,7 @@ restart, so the image picks up the plugin and the container the settings:
 bunx mfw restart
 ```
 
-[Step 6 of Your first agent](../first-agent/#6-check-it-uses-the-tool) shows what comes back when you ask about the
+[Step 6 of Your first agent](../../getting-started/first-agent/#6-check-it-uses-the-tool) shows what comes back when you ask about the
 Wi-Fi.
 
 ## The smallest plugin: one file
@@ -217,7 +217,7 @@ tests, its texts and its own dependencies apart, and is the shape a plugin needs
 
 ## Where to go next
 
-- [Writing a plugin](../../concepts/writing-plugins/) covers every kind of plugin, the rules they follow, and how
+- [Writing a plugin](../writing-plugins/) covers every kind of plugin, the rules they follow, and how
   to check one with the real model.
 - [Plugins and skills](../../concepts/plugins/) explains what else a plugin can contribute.
 - The [contract reference](../../reference/api/) lists every field, generated from the source.

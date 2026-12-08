@@ -1,21 +1,27 @@
 ---
-title: Plugins
-description: Every first-party channel, auth provider, directory and tool plugin, with its version and what it does.
+title: Packages
+description: Every package an app can add or remove, by what it does, with its version.
 sidebar:
   order: 0
-  label: All plugins
+  label: All packages
 ---
 
 import CatalogTable from "../../../components/CatalogTable.astro";
 
-These are the packages Mercury's own repository publishes. `mfw create` offers all of them, and each page says what
-the package does, how to add it to an app that already exists, and the settings it reads.
+These are the packages Mercury's own repository publishes that an app adds or removes: if a package is there it does
+something, if it isn't it doesn't. Each page says what the package does, how to add it to an app that already exists,
+the settings it reads, the `mfw` commands it brings and what it needs in production. Each page is the package's own
+README, the same one npm shows.
 
 - A **channel** is where people talk to the agent ([Channels](../concepts/channels/)).
 - An **auth provider** tells the HTTP channel who is calling, and a **directory** who that person is and their
   roles ([People and roles](../concepts/people/)).
-- A **tool plugin** gives the agent things to do ([Plugins and skills](../concepts/plugins/)).
+- A **tool** gives the agent things to do ([Plugins and skills](../concepts/plugins/)).
+- **Memory and context** are what the agent remembers and what the model reads besides the message
+  ([Memory](../concepts/memory/), [Context](../concepts/context/)).
+- A **store** is where that memory is kept, a **trace** sink where the record of what the agent did goes
+  ([Traces](../concepts/traces/)), and the **formatter** writes the lists a tool hands over.
 
 <CatalogTable />
 
-A plugin can also be a file in your app: [Your first plugin](../getting-started/local-plugin/) shows how.
+A plugin can also be a file in your app: [Your first plugin](../your-plugins/local-plugin/) shows how.

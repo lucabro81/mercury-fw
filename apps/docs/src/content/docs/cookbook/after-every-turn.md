@@ -77,7 +77,7 @@ What to notice:
 - **The messages `onSessionClose` gets** are the person's texts with the line Mercury puts in front of each one for the
   model (when and where it was written), which `withoutStamp` removes.
 - **Work that calls a model** (a summary written by the model, say) goes through `ctx.job`, so it runs only when
-  nobody is waiting on the model: see [What a plugin can use](../../concepts/primitives/).
+  nobody is waiting on the model: see [What a plugin can use](../../your-plugins/primitives/).
 
 `DIGEST_WEBHOOK_URL` goes in `.env` (and, empty, in `.env.example`); any service taking a JSON `POST` will do.
 

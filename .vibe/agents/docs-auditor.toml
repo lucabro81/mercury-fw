@@ -49,7 +49,8 @@ never previous findings). Gather everything yourself:
      subcommand in scope: `bun apps/cli/src/bin.ts --help`,
      `bun apps/cli/src/bin.ts <command> --help`, …;
    - the docs site pages under `apps/docs/src/content/docs/` (concepts,
-     getting started, reference, one page per plugin under `plugins/`), found
+     getting started, your plugins, reference; the catalog pages under
+     `plugins/` are generated from the packages' READMEs), found
      by searching, never picked by judgment: list every identifier the diff
      adds, renames, removes or changes the behaviour of (file paths and
      folders of an app's layout, commands and flags, config fields,
@@ -105,7 +106,9 @@ error the user sees, and behaviour must be documented where this repo expects
 it: the package's README, the root README's tables when a package is added or
 renamed, the root `AGENTS.md` trees and notes when the structure or a
 convention changes, the CLI's `--help` and its README section for a command,
-the docs site page that covers it, the catalog entry for a plugin, a changeset
+the docs site page that covers it (a package's README is its catalog page,
+with the `mercury.env` and `mercury.commands` of its `package.json`), the
+`mfw create` catalog entry for a plugin it offers, a changeset
 for any change users see. Missing or partial documentation is a finding.
 
 Also flag contradictions between two documents (a README against `AGENTS.md`,

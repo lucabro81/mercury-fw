@@ -18,5 +18,5 @@ that ran: every recipe was tried on an app made with `mfw create`, with the HTTP
 - [Your company's sign-in](company-sign-in/): the people your login service knows, talking to the agent.
 - [Comparing context strategies](context-strategies/): what each one costs, measured from the traces.
 
-A recipe that writes a plugin starts from `mfw plugin create` ([Writing a plugin](../concepts/writing-plugins/)): the
+A recipe that writes a plugin starts from `mfw plugin create` ([Writing a plugin](../your-plugins/writing-plugins/)): the
 kind it uses is named at the top.

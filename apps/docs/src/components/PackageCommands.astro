@@ -1,0 +1,26 @@
+---
+/**
+ * The `mfw` commands Mercury's own packages bring, generated from their
+ * package.json (`mercury.commands`): each with its package, linked to the
+ * section of the package's page that explains it.
+ */
+import { repoCatalog } from "../lib/catalog-data.ts";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const rows = repoCatalog().flatMap((pkg) => pkg.commands.map((command) => ({ ...command, pkg })));
+---
+
+<table>
+  <thead>
+    <tr><th scope="col">Command</th><th scope="col">Package</th><th scope="col">What it does</th></tr>
+  </thead>
+  <tbody>
+    {rows.map((row) => (
+      <tr>
+        <td><a href={`${base}/plugins/${row.pkg.slug}/#commands`}><code>mfw {row.name}</code></a></td>
+        <td><code>{row.pkg.package}</code></td>
+        <td>{row.description}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>

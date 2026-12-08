@@ -4,3 +4,5 @@ public/reference/http-api/
 src/content/docs/reference/api/
 test-results/
 playwright-report/
+# The catalog pages scripts/packages.ts writes from the packages' READMEs.
+src/content/docs/plugins/*.md

@@ -2,7 +2,7 @@
 title: What a plugin can use
 description: The pieces of the agent a plugin is handed when it starts, how it asks for them, and what each one promises.
 sidebar:
-  order: 3.5
+  order: 3
 ---
 
 A plugin is code the app hands to Mercury, and Mercury runs its `build` once, at startup. What `build` receives is
@@ -50,7 +50,7 @@ the log says why, and the agent starts without it.
 **`job(name, urgency, fn)`** runs `fn` through the agent's queue for the models: every model call inside it waits
 until the people talking to the agent leave the model a free slot. Use it for anything that calls a model after the
 person already has their answer (a summary, a title). `"soon"` work goes before `"idle"` work, and the
-[traces](../traces/) show each job as `<plugin>:<name>`.
+[traces](../../concepts/traces/) show each job as `<plugin>:<name>`.
 
 **`daily(name, { at, timeZone }, fn)`** runs `fn` every day at `at` (`"03:00"`), in `timeZone` or in the app's
 (`i18n.timeZone`). Only the running service runs it (never the dev REPL), and a day the agent wasn't up at that minute
@@ -89,12 +89,12 @@ the plugin, so it can let go of what it kept.
 
 Adding a message may make the conversation shorten what came before it (a summary, or dropping the oldest messages).
 When it does, the add resolves to a `CompressionReport`: how many messages it folded, how long they were and what
-they became, how long it took, and whether it worked. Mercury records it in the [traces](../traces/) as
+they became, how long it took, and whether it worked. Mercury records it in the [traces](../../concepts/traces/) as
 `history.compressed`, so a plugin's compression shows there like Mercury's own did. A conversation that brings back
 archived messages stamps the person's ones with `formatTurnStamp`, the same line Mercury puts before every message,
 so the model reads them as it read them live. `@mercury-fw/conversation-window` is the one an app made with `mfw create` declares (see
-[Memory](../memory/#the-conversation)), `@mercury-fw/context-files` the other one Mercury ships (see
-[Context strategies](../memory/#context-strategies)).
+[Memory](../../concepts/memory/#the-conversation)), `@mercury-fw/context-files` the other one Mercury ships (see
+[Context strategies](../../concepts/memory/#context-strategies)).
 
 A conversation can also decide what else the model reads, with four optional methods; one it leaves out works as
 Mercury always did:
@@ -124,14 +124,14 @@ once each is over, as a `TurnRecord`:
   the person, the agent speaking first, or a turn going on after a confirmation), what the person wrote (`input`),
   when it started and ended, and its `answer` with everything the archive keeps of it: the lists shown, the tool
   calls, what the person saw besides the text, and the turn's `output` when the agent's turns return a tool's result
-  or an object instead of text (see [What a turn returns](../turn-output/));
+  or an object instead of text (see [What a turn returns](../../concepts/turn-output/));
 - a confirmation (`kind: "confirmation"`): the reply the person got and how it went.
 
 Each says whose it is and whether it was typed in the terminal (`operator`). Mercury doesn't wait for this code
 either, and two records of one conversation may be handled at once, so order them by their times, never by when
 they arrive. `archivedMessages(record)` turns a record into the messages an archive keeps, in the store's shape:
 `@mercury-fw/archive` is that and one `append` per message, nothing more (see
-[Memory](../memory/#the-archive-and-the-titles)).
+[Memory](../../concepts/memory/#the-archive-and-the-titles)).
 
 ## A plugin that learns from what was said
 
@@ -170,6 +170,6 @@ export const notesPlugin: Plugin = {
 ```
 
 `afterTurn` runs once the person has their answer, and nothing waits for it (see
-[Plugins and skills](../plugins/#after-a-turn-and-when-a-conversation-closes)); the `context` layer is read once per
-conversation, at its first message (see [Context](../context/)). The app declares the index and the embedding model,
+[Plugins and skills](../../concepts/plugins/#after-a-turn-and-when-a-conversation-closes)); the `context` layer is read once per
+conversation, at its first message (see [Context](../../concepts/context/)). The app declares the index and the embedding model,
 puts the plugin in `plugins`, and lists it in a profile's `layers`.

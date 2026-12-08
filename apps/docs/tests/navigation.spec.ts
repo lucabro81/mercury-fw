@@ -15,9 +15,23 @@ test("the header marks only the section a page belongs to", async ({ page }) => 
   await page.goto("concepts/plugins/");
   await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Docs"]);
   await page.goto("plugins/plugin-jira/");
-  await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Plugins"]);
+  await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Packages"]);
+  await page.goto("your-plugins/writing-plugins/");
+  await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Docs"]);
   await page.goto("");
   await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveCount(0);
+});
+
+test("a page that moved to Your plugins is still found at its old address", async ({ page }) => {
+  for (const [from, to] of [
+    ["getting-started/local-plugin/", "your-plugins/local-plugin/"],
+    ["getting-started/public-plugin/", "your-plugins/public-plugin/"],
+    ["concepts/writing-plugins/", "your-plugins/writing-plugins/"],
+    ["concepts/primitives/", "your-plugins/primitives/"],
+  ]) {
+    await page.goto(from);
+    await expect(page).toHaveURL(new RegExp(`/${to}$`));
+  }
 });
 
 test.describe("on a phone", () => {
@@ -37,9 +51,9 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Menu" }).click();
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([
-      "Getting started",
       "Docs",
-      "Plugins",
+      "Getting started",
+      "Packages",
       "Changelog",
     ]);
     await expect(menu.getByRole("link", { name: "GitHub" })).toBeVisible();
@@ -55,9 +69,9 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Menu" }).click();
     const pane = page.locator("#starlight__sidebar");
     await expect(pane.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([
-      "Getting started",
       "Docs",
-      "Plugins",
+      "Getting started",
+      "Packages",
       "Changelog",
     ]);
     await expect(pane.locator(".mfw-menu-sections a[aria-current=page]")).toHaveText(["Docs"]);

@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/directory-static",
   "version": "0.1.3",
+  "description": "Lists the people by hand, with the identities the channels know them by and their roles.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -35,5 +36,14 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "DIRECTORY_STATIC_PEOPLE",
+        "description": "the people, as JSON: [{\"id\": \"alice\", \"roles\": [\"mercury.act-as-self\"], \"identities\": [\"static:alice\"]}]",
+        "required": true
+      }
+    ]
   }
 }

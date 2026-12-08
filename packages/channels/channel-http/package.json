@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/channel-http",
   "version": "0.20.1",
+  "description": "An HTTP interface to build your own chat on, with answers streamed as they're written.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -37,5 +38,26 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "HTTP_SURFACE_PORT",
+        "description": "Port of the HTTP surface",
+        "example": "4100"
+      },
+      {
+        "name": "HTTP_SURFACE_CORS_ORIGIN",
+        "description": "Origin allowed to call the HTTP surface from a browser, if any"
+      },
+      {
+        "name": "HTTP_SURFACE_PUBLIC_URL",
+        "description": "Address people's browsers reach the HTTP surface at, for logging in to the services plugins act on as them"
+      },
+      {
+        "name": "HTTP_SURFACE_RESUME_MAX_CHARS",
+        "description": "Characters of a reopened conversation that come back to the model (empty: the conversation window's own, 0: off)"
+      }
+    ]
   }
 }

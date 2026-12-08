@@ -6,12 +6,15 @@
  * - the package under `packages/<bucket>/`, with its manifest for publishing
  *   (`files`, `exports`, the framework as peers from its minor, or from the
  *   workspace in the framework's group) and its tsconfig;
+ * - its README shaped as its page on the site (the catalog makes the page
+ *   from it), the description and the variables of its template in its
+ *   manifest (`mercury.env`);
  * - its changeset;
  * - with `--framework` (the default for memory, context strategies, trace
  *   sinks and the stores, as today), its name in the framework's `fixed`
  *   group; `--independent` says otherwise;
  * - with `--catalog`, its entry in `mfw create`'s catalog, the line of the
- *   catalog's test, the CLI's dev dependency on it, its page on the site.
+ *   catalog's test, the CLI's dev dependency on it.
  * It writes nothing when a check fails, and prints what's left for a person:
  * the AGENTS.md line, the first publish by hand and the trusted publisher.
  *
@@ -23,6 +26,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { pluginKind, pluginNames, type PluginKind } from "../apps/cli/src/plugin/kinds.ts";
 import { pluginPackageName, pluginRepoDir, renderPlugin, type CliPin } from "../apps/cli/src/plugin/render.ts";
+import type { EnvDeclaration } from "../apps/cli/src/package-env.ts";
 import { root, workspaces } from "./workspaces.ts";
 
 export type NewPluginArgs = { kind: string; name: string; framework?: boolean; catalog?: boolean; cli?: CliPin };
@@ -39,20 +43,59 @@ const FRAMEWORK_BUCKETS = new Set(["memory", "traces", "stores"]);
 /** The kinds `mfw create`'s catalog offers, as the catalog names them. */
 const CATALOG_KINDS: Partial<Record<PluginKind, string>> = { tool: "tool", cli: "tool", channel: "channel", auth: "auth", directory: "directory" };
 
-/** The settings each catalog kind's template reads, for its catalog entry. */
-function catalogEnv(kind: PluginKind, constant: string): string {
+/** The variables each kind's template reads, as its package.json declares them (`mercury.env`). */
+function templateEnv(kind: PluginKind, constant: string): EnvDeclaration[] {
   switch (kind) {
     case "tool":
-      return `[{ name: "${constant}_URL", comment: "Required: the service's address" }]`;
+      return [{ name: `${constant}_URL`, description: "the service's address", required: true }];
     case "channel":
-      return `[{ name: "${constant}_PORT", comment: "Optional: the port the channel listens on, 4200 unless set" }]`;
+      return [{ name: `${constant}_PORT`, description: "The port the channel listens on (empty: 4200)" }];
     case "auth":
-      return `[{ name: "${constant}_KEYS", comment: "Required: the API keys, key=id pairs separated by commas" }]`;
+      return [{ name: `${constant}_KEYS`, description: "the API keys, key=id pairs separated by commas", required: true }];
     case "directory":
-      return `[{ name: "${constant}_PEOPLE", comment: "Required: the people, as JSON: [{\\"id\\": \\"ada\\", \\"roles\\": [], \\"identities\\": [{\\"provider\\": \\"static\\", \\"id\\": \\"ada\\"}]}]" }]`;
+      return [
+        {
+          name: `${constant}_PEOPLE`,
+          description: 'the people, as JSON: [{"id": "ada", "roles": [], "identities": [{"provider": "static", "id": "ada"}]}]',
+          required: true,
+        },
+      ];
     default:
-      return "[]";
+      return [];
   }
+}
+
+/** The catalog entry's `env`, as source: the same variables, worded as the app's env example writes them. */
+function catalogEnv(env: EnvDeclaration[]): string {
+  const vars = env.map((v) => `{ name: "${v.name}", comment: ${JSON.stringify(v.required ? `Required: ${v.description}` : v.description)} }`);
+  return `[${vars.join(", ")}]`;
+}
+
+/** The README a first-party plugin starts with: its page on the site, to fill in (the site adds the facts its manifest declares). */
+function catalogReadme(title: string, slug: string, packageName: string, exportName: string): string {
+  return `# ${title}
+
+What it does, for someone who has never seen it.
+
+On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/${slug}/).
+
+## Contents
+
+- [Adding it](#adding-it)
+- [In production](#in-production)
+
+## Adding it
+
+\`bun add ${packageName}\`, then declare it:
+
+\`\`\`ts title="mercury.config.ts"
+import { ${exportName} } from "${packageName}";
+\`\`\`
+
+## In production
+
+What it needs on a server: volumes to back up, services next to the app, addresses it reaches.
+`;
 }
 
 /** A JSON file's text with `edit` applied, two-space indented. */
@@ -114,9 +157,25 @@ export function planNewPlugin(args: NewPluginArgs, repo: RepoView): NewPluginPla
     throw new Error(`mfw create's catalog lists tools, CLI plugins, channels, auth providers and directories, not ${spec.label}`);
   }
 
+  const names = pluginNames(args.name, kind);
+  const env = templateEnv(kind, names.constant);
   const writes = new Map<string, string>();
   for (const [path, content] of files) writes.set(`${dir}/${path}`, content);
   const slug = packageName.replace(/^@[^/]+\//, "");
+  writes.set(`${dir}/README.md`, catalogReadme(names.title, slug, packageName, names.exportName));
+  writes.set(
+    `${dir}/package.json`,
+    editJson(writes.get(`${dir}/package.json`)!, (pkg) => {
+      const withDescription: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(pkg)) {
+        withDescription[key] = value;
+        if (key === "version") withDescription.description = `${spec.summary[0]!.toUpperCase()}${spec.summary.slice(1)}.`;
+      }
+      if (env.length > 0) withDescription.mercury = { ...((pkg.mercury as Record<string, unknown> | undefined) ?? {}), env };
+      for (const key of Object.keys(pkg)) delete pkg[key];
+      Object.assign(pkg, withDescription);
+    }),
+  );
   writes.set(`.changeset/new-${slug}.md`, `---\n"${packageName}": minor\n---\n\n- first version\n`);
   if (framework) {
     writes.set(
@@ -129,7 +188,6 @@ export function planNewPlugin(args: NewPluginArgs, repo: RepoView): NewPluginPla
     );
   }
 
-  const names = pluginNames(args.name, kind);
   if (args.catalog && catalogKind !== undefined) {
     const entry = [
       "  {",
@@ -138,7 +196,7 @@ export function planNewPlugin(args: NewPluginArgs, repo: RepoView): NewPluginPla
       `    package: "${packageName}",`,
       `    exportName: "${names.exportName}",`,
       "    factory: true,",
-      `    env: ${catalogEnv(kind, names.constant)},`,
+      `    env: ${catalogEnv(env)},`,
       "  },\n",
     ].join("\n");
     const catalogPath = "apps/cli/src/catalog.ts";
@@ -152,49 +210,24 @@ export function planNewPlugin(args: NewPluginArgs, repo: RepoView): NewPluginPla
         pkg.devDependencies = Object.fromEntries(Object.entries(dev).sort(([a], [b]) => a.localeCompare(b)));
       }),
     );
-    writes.set(`apps/docs/src/content/docs/plugins/${slug}.mdx`, docsPage(slug, names.title, spec.summary, packageName, names.exportName));
   }
 
   const notes = [
     `Wrote ${dir} (${packageName}), ${spec.label}, and its changeset.`,
     ...(framework ? ["It moves with the framework: it's in the fixed group of .changeset/config.json."] : []),
-    ...(args.catalog ? [`mfw create offers it; its page is apps/docs/src/content/docs/plugins/${slug}.mdx.`] : []),
+    ...(args.catalog ? ["mfw create offers it."] : []),
     "Next:",
     "  bun install",
     "  bun run typecheck && bun run test && bun scripts/check-pack.ts",
     `  AGENTS.md: a line for it in the repo tree, under packages/${spec.bucket}/`,
     ...(framework ? ["  AGENTS.md: its name in the fixed group's list (Versioning & changelog)"] : []),
-    `  replace the example ${kind === "tool" ? "tools" : "code"}, and the README, with the plugin's own`,
-    ...(args.catalog ? ["  fill in its page on the site"] : []),
+    `  replace the example ${kind === "tool" ? "tools" : "code"} with the plugin's own, and write its README: it's the plugin's page on the site`,
     "After its first release (npm takes no trusted publisher before the package exists), from outside the repo:",
     "  npm login",
     "  npm publish <its tarball from bun pm pack> --access public",
     `  npm trust github ${packageName} --file publish.yml --repo lucabro81/mercury-fw --allow-publish --yes`,
   ];
   return { writes, notes };
-}
-
-/** The plugin's page on the site, to fill in: the facts the catalog gives, and how to add it. */
-function docsPage(slug: string, title: string, summary: string, packageName: string, exportName: string): string {
-  return `---
-title: ${title}
-description: ${summary[0]!.toUpperCase()}${summary.slice(1)}.
----
-
-import PluginFacts from "../../../components/PluginFacts.astro";
-
-<PluginFacts slug="${slug}" />
-
-What it does, for someone who has never seen it.
-
-## Adding it
-
-\`bun add ${packageName}\`, then declare it:
-
-\`\`\`ts title="mercury.config.ts"
-import { ${exportName} } from "${packageName}";
-\`\`\`
-`;
 }
 
 /** Runs the command line: plans, writes, prints. */

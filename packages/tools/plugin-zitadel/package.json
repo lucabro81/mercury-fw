@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/plugin-zitadel",
   "version": "0.6.0",
+  "description": "Reads users, roles, organizations and projects from ZITADEL, and can be the directory of who's who.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -72,6 +73,21 @@
         "auth",
         "logout"
       ]
-    }
+    },
+    "env": [
+      {
+        "name": "ZITADEL_PROJECT_ID",
+        "description": "the ZITADEL project whose roles count",
+        "required": true
+      },
+      {
+        "name": "ZITADEL_GOOGLE_IDP_ID",
+        "description": "The Google identity provider's id in ZITADEL, to recognise Google Chat senders"
+      },
+      {
+        "name": "ZITADEL_AUTH_PROVIDER",
+        "description": "The auth provider whose tokens come from this ZITADEL, when the agent accepts several issuers: oidc-<name> for createOidcAuth({ name }) (empty: oidc)"
+      }
+    ]
   }
 }

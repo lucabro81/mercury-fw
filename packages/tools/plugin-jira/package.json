@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/plugin-jira",
   "version": "0.9.0",
+  "description": "Searches, reads, creates, moves, assigns and comments Jira issues, and deletes one only after confirmation.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -57,7 +58,14 @@
         "auth",
         "logout"
       ]
-    }
+    },
+    "env": [
+      {
+        "name": "JIRA_SITE_URL",
+        "description": "the Jira site the issue links point to (https://<site>.atlassian.net)",
+        "required": true
+      }
+    ]
   },
   "dependencies": {
     "ai": "^7.0.126",
