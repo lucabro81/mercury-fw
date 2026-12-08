@@ -118,6 +118,13 @@ describe("staticAuth", () => {
     expect(await authenticate(request(`Bearer ${digestKey(svc)}`))).toBeNull();
   });
 
+  it("doesn't apply the length rule to a digest key", async () => {
+    expect(await build(JSON.stringify({ [digestKey("abc")]: { id: "old" } }))(request("Bearer abc"))).toEqual({
+      id: "old",
+      provider: "static",
+    });
+  });
+
   it("accepts a digest in uppercase hex", async () => {
     const key = `sha256:${digestKey(BOB).slice("sha256:".length).toUpperCase()}`;
     expect(await build(JSON.stringify({ [key]: { id: "bob" } }))(request(`Bearer ${BOB}`))).toEqual({
