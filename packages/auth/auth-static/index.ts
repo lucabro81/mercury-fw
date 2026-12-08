@@ -15,6 +15,9 @@ import type { AuthPlugin, Principal } from "@mercury-fw/channel-types";
 
 const ENV = "AUTH_STATIC_TOKENS";
 
+/** The shortest token accepted: shorter ones are guessable. */
+const MIN_LENGTH = 32;
+
 /** One declared token: its digest and the principal it stands for. */
 type Entry = { digest: Buffer; principal: Principal };
 
@@ -48,6 +51,11 @@ function parseTokens(raw: string | undefined): Entry[] {
     if (user.roles !== undefined) {
       throw new Error(
         `${ENV}: user "${user.id}" has "roles", which the auth provider no longer carries: declare them in the directory (e.g. @mercury-fw/directory-static)`,
+      );
+    }
+    if (token.length < MIN_LENGTH) {
+      throw new Error(
+        `${ENV}: the token of user "${user.id}" is shorter than ${MIN_LENGTH} characters: make one with mfw auth-static new-token`,
       );
     }
     const principal: Principal = { id: user.id, provider: "static" };

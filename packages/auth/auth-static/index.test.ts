@@ -2,9 +2,13 @@ import { describe, expect, it } from "bun:test";
 import { AUTH_API_VERSION } from "@mercury-fw/channel-types";
 import { staticAuth } from "./index.ts";
 
+/** Tokens of the minimum length, 32 characters. */
+const ALICE = "alice-token-00000000000000000000";
+const BOB = "bob-token-0000000000000000000000";
+
 const TOKENS = JSON.stringify({
-  "alice-token": { id: "alice", displayName: "Alice" },
-  "bob-token": { id: "bob" },
+  [ALICE]: { id: "alice", displayName: "Alice" },
+  [BOB]: { id: "bob" },
 });
 
 /** Builds the provider from `tokens` as the env value. */
@@ -25,26 +29,26 @@ describe("staticAuth", () => {
 
   it("maps a known bearer token onto its principal, vouched for by static", async () => {
     const authenticate = build(TOKENS);
-    expect(await authenticate(request("Bearer alice-token"))).toEqual({
+    expect(await authenticate(request(`Bearer ${ALICE}`))).toEqual({
       id: "alice",
       provider: "static",
       displayName: "Alice",
     });
-    expect(await authenticate(request("Bearer bob-token"))).toEqual({ id: "bob", provider: "static" });
+    expect(await authenticate(request(`Bearer ${BOB}`))).toEqual({ id: "bob", provider: "static" });
   });
 
   it("accepts the scheme in any case, as HTTP auth schemes are case-insensitive", async () => {
-    expect(await build(TOKENS)(request("bearer bob-token"))).toEqual({ id: "bob", provider: "static" });
+    expect(await build(TOKENS)(request(`bearer ${BOB}`))).toEqual({ id: "bob", provider: "static" });
   });
 
   it("refuses an unknown token, a missing header, another scheme, an empty token", async () => {
     const authenticate = build(TOKENS);
-    expect(await authenticate(request("Bearer carol-token"))).toBeNull();
-    expect(await authenticate(request("Bearer alice-toke"))).toBeNull();
+    expect(await authenticate(request("Bearer carol-token-0000000000000000000"))).toBeNull();
+    expect(await authenticate(request(`Bearer ${ALICE.slice(0, -1)}`))).toBeNull();
     expect(await authenticate(request())).toBeNull();
-    expect(await authenticate(request("Basic alice-token"))).toBeNull();
+    expect(await authenticate(request(`Basic ${ALICE}`))).toBeNull();
     expect(await authenticate(request("Bearer "))).toBeNull();
-    expect(await authenticate(request("alice-token"))).toBeNull();
+    expect(await authenticate(request(ALICE))).toBeNull();
   });
 
   it("doesn't let a token match an inherited object key", async () => {
@@ -75,6 +79,28 @@ describe("staticAuth", () => {
     expect(() => build(JSON.stringify({ t: { id: "a", roles: ["admin"] } }))).toThrow(
       'AUTH_STATIC_TOKENS: user "a" has "roles", which the auth provider no longer carries: declare them in the directory (e.g. @mercury-fw/directory-static)',
     );
+  });
+
+  it("refuses a token shorter than 32 characters, naming its user and not the token", () => {
+    const short = "x".repeat(31);
+    let message = "";
+    try {
+      build(JSON.stringify({ [ALICE]: { id: "alice" }, [short]: { id: "billing" } }));
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    expect(message).toBe(
+      'AUTH_STATIC_TOKENS: the token of user "billing" is shorter than 32 characters: make one with mfw auth-static new-token',
+    );
+    expect(message).not.toContain(short);
+  });
+
+  it("accepts a token of exactly 32 characters", async () => {
+    const token = "y".repeat(32);
+    expect(await build(JSON.stringify({ [token]: { id: "svc" } }))(request(`Bearer ${token}`))).toEqual({
+      id: "svc",
+      provider: "static",
+    });
   });
 
   it("never puts a token in an error message", () => {
