@@ -2,8 +2,8 @@
  * `bun run new-plugin`: a first-party plugin package written into this
  * repository from the same templates `mfw plugin create` uses, with what the
  * repository needs around it (its changeset, the framework's group when it
- * moves with the framework, the `mfw create` catalog and its docs page when
- * asked), and the steps only a person can take. Planned against the real
+ * moves with the framework, its README shaped as its catalog page on the site,
+ * the `mfw create` catalog when asked), and the steps only a person can take. Planned against the real
  * repository's files, so a moved anchor fails here.
  */
 import { describe, expect, test } from "bun:test";
@@ -47,12 +47,38 @@ describe("planNewPlugin", () => {
       "  bun install",
       "  bun run typecheck && bun run test && bun scripts/check-pack.ts",
       "  AGENTS.md: a line for it in the repo tree, under packages/tools/",
-      "  replace the example tools, and the README, with the plugin's own",
+      "  replace the example tools with the plugin's own, and write its README: it's the plugin's page on the site",
       "After its first release (npm takes no trusted publisher before the package exists), from outside the repo:",
       "  npm login",
       "  npm publish <its tarball from bun pm pack> --access public",
       "  npm trust github @mercury-fw/plugin-guest-wifi --file publish.yml --repo lucabro81/mercury-fw --allow-publish --yes",
     ]);
+  });
+
+  test("its README is its catalog page: a title, Contents, Adding it and In production, the facts left to the site", () => {
+    const readme = plan({ kind: "tool", name: "guest-wifi" }).writes.get("packages/tools/plugin-guest-wifi/README.md")!;
+    const sections = readme.split("\n").filter((l) => l.startsWith("## "));
+    expect(readme).toStartWith("# Guest wifi\n");
+    expect(sections).toEqual(["## Contents", "## Adding it", "## In production"]);
+    expect(readme).toContain("- [Adding it](#adding-it)\n- [In production](#in-production)\n");
+    expect(readme).toContain("[its page](https://lucabro81.github.io/mercury-fw/plugins/plugin-guest-wifi/)");
+    expect(readme).toContain('```ts title="mercury.config.ts"\nimport { guestWifiPlugin } from "@mercury-fw/plugin-guest-wifi";\n');
+  });
+
+  test("its package.json has the description the page uses and the variables its template reads", () => {
+    const manifest = (kind: string, name: string, cli?: NewPluginArgs["cli"]) => {
+      const { writes } = plan({ kind, name, ...(cli ? { cli } : {}) });
+      const path = [...writes.keys()].find((p) => p.startsWith("packages/") && p.endsWith("/package.json"))!;
+      return JSON.parse(writes.get(path)!) as { description: string; mercury?: Record<string, unknown> };
+    };
+    const tool = manifest("tool", "guest-wifi");
+    expect(tool.description).toBe("Typed tools the model calls, each with its input schema.");
+    expect(tool.mercury?.["env"]).toEqual([{ name: "GUEST_WIFI_URL", description: "the service's address", required: true }]);
+    expect(manifest("channel", "guest-wifi").mercury?.["env"]).toEqual([
+      { name: "GUEST_WIFI_PORT", description: "The port the channel listens on (empty: 4200)" },
+    ]);
+    expect(manifest("memory", "topics").mercury?.["env"]).toBeUndefined();
+    expect(manifest("cli", "acme", { binary: "acme", repo: "acme/acme-cli", version: "1.2.3" }).mercury?.["env"]).toBeUndefined();
   });
 
   test("a memory plugin moves with the framework: its version, the fixed group", () => {
@@ -83,7 +109,7 @@ describe("planNewPlugin", () => {
     expect(plan({ ...args, framework: !framework }).writes.has(".changeset/config.json")).toBe(!framework);
   });
 
-  test("--catalog: the mfw create entry, its catalog test, the CLI's dev dependency, a docs page", () => {
+  test("--catalog: the mfw create entry, its catalog test, the CLI's dev dependency, no page of its own", () => {
     const { writes } = plan({ kind: "channel", name: "guest-wifi", catalog: true });
     const catalog = writes.get("apps/cli/src/catalog.ts")!;
     expect(catalog).toContain(
@@ -94,16 +120,14 @@ describe("planNewPlugin", () => {
         '    package: "@mercury-fw/channel-guest-wifi",',
         '    exportName: "guestWifiChannel",',
         "    factory: true,",
-        '    env: [{ name: "GUEST_WIFI_PORT", comment: "Optional: the port the channel listens on, 4200 unless set" }],',
+        '    env: [{ name: "GUEST_WIFI_PORT", comment: "The port the channel listens on (empty: 4200)" }],',
         "  },",
         "];",
       ].join("\n"),
     );
     expect(writes.get("apps/cli/src/catalog.test.ts")).toContain('      "directory:zitadel",\n      "channel:guest-wifi",\n    ]);');
     expect(JSON.parse(writes.get("apps/cli/package.json")!).devDependencies["@mercury-fw/channel-guest-wifi"]).toBe("workspace:*");
-    const page = writes.get("apps/docs/src/content/docs/plugins/channel-guest-wifi.mdx")!;
-    expect(page).toStartWith('---\ntitle: Guest wifi\ndescription: A way people talk to the agent.\n---\n');
-    expect(page).toContain('<PluginFacts slug="channel-guest-wifi" />');
+    expect([...writes.keys()].filter((p) => p.startsWith("apps/docs/"))).toEqual([]);
   });
 
   test("--catalog for a CLI plugin: it is trusted by the app, through the catalog's tool kind", () => {

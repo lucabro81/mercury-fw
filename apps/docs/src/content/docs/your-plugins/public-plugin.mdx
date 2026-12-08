@@ -24,11 +24,14 @@ in an app:
 bun run new-plugin tool acme --catalog
 ```
 
-It writes the package under `packages/` with what publishing needs (its manifest, its tsconfig, its changeset)
-and, with `--catalog`, the entry that makes `mfw create` offer it and its page on this site. It prints the steps
+It writes the package under `packages/` with what publishing needs (its manifest, its tsconfig, its changeset), a
+README to fill in that becomes its page on this site, and, with `--catalog`, the entry that makes `mfw create` offer
+it. It prints the steps
 left: what to write in the repository's `AGENTS.md`, the checks to run, and the first publish, which a maintainer does by
 hand, since npm can trust the release workflow only with a package that already exists.
 
 From there it follows the repository's own way of working: the code with its tests, English texts with nothing
-specific to one company, a README, and a review before it's merged. [Writing a plugin](../writing-plugins/)
+specific to one company, a README written for someone who has never seen the plugin (it's the plugin's page here,
+with the variables its `package.json` declares in `mercury.env` and the `mfw` commands in `mercury.commands`), and a
+review before it's merged. [Writing a plugin](../writing-plugins/)
 has the rules every plugin follows.
