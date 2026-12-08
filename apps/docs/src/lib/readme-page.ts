@@ -57,6 +57,9 @@ function rewrite(url: string, ctx: ReadmeContext): string {
   return `${REPO}/${kind}/main/${target}${hash}`;
 }
 
+/** `text` as Markdown that reads as written, in a table cell too: a backslash, `<` (a tag otherwise) and `|` (a cell's end) escaped. */
+const cell = (text: string) => text.replace(/[\\<|]/g, (c) => `\\${c}`);
+
 /** The facts the package declares, as Markdown. */
 function facts(pkg: CatalogPackage): string {
   const lines = [
@@ -69,11 +72,11 @@ function facts(pkg: CatalogPackage): string {
   if (pkg.env.length > 0) {
     lines.push("", "| Variable | What it is |", "| --- | --- |");
     for (const v of pkg.env) {
-      lines.push(`| \`${v.name}\` | ${v.required ? "Required: " : ""}${v.description}${v.example ? ` (e.g. \`${v.example}\`)` : ""} |`);
+      lines.push(`| \`${v.name}\` | ${v.required ? "Required: " : ""}${cell(v.description)}${v.example ? ` (e.g. \`${v.example}\`)` : ""} |`);
     }
   }
   if (pkg.commands.length > 0) {
-    const list = pkg.commands.map((c) => `\`mfw ${c.name}\`, ${c.description}`).join("; ");
+    const list = pkg.commands.map((c) => `\`mfw ${c.name}\`, ${cell(c.description)}`).join("; ");
     lines.push(
       "",
       `**Commands** ([below](#commands), and in [the CLI's reference](../../reference/cli/#commands-from-the-apps-packages)): ${list}.`,

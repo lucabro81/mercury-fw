@@ -1,5 +1,19 @@
 import { describe, expect, test } from "bun:test";
+import type { Root, RootContent, Table, TableCell } from "mdast";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import type { CatalogPackage } from "./catalog.ts";
+
+/** A node's text as a reader sees it: inline code's value, nothing of an HTML node (a browser shows no tag). */
+const toText = (node: RootContent | TableCell): string =>
+  node.type === "html"
+    ? ""
+    : "value" in node && typeof node.value === "string"
+    ? node.value
+    : "children" in node
+      ? (node.children as RootContent[]).map(toText).join("")
+      : "";
 import { readmePage, type ReadmeContext } from "./readme-page.ts";
 
 const jira: CatalogPackage = {
@@ -124,6 +138,16 @@ describe("readmePage", () => {
     expect(body).toContain("```bash\nbun add @mercury-fw/plugin-jira\n```");
     expect(body).toContain("| `JIRA_SITE_URL` | Required: the Jira site the links point to |");
     expect(body).toContain("| `JIRA_LIMIT` | How many issues at most (e.g. `50`) |");
+  });
+
+  // Guards against a description's `<site>` read as an HTML tag (and dropped),
+  // and a `|` ending the table's cell.
+  test("a variable's description is shown as written, angle brackets and pipes included", () => {
+    const description = "the site (https://<site>.example.com), a|b";
+    const page = readmePage(README, ctx({ ...jira, env: [{ name: "X_URL", description, required: true }] }));
+    const tree = unified().use(remarkParse).use(remarkGfm).parse(split(page).body) as Root;
+    const table = tree.children.find((n) => n.type === "table") as Table;
+    expect(table.children[1]!.children.map((cell) => toText(cell))).toEqual(["X_URL", `Required: ${description}`]);
   });
 
   test("a package never published says so instead of a version", () => {

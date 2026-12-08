@@ -79,9 +79,9 @@ test("every page Starlight built has its Markdown version, rendered and not MDX 
   expect(problems).toEqual([]);
 });
 
-test("a plugin page's Markdown carries the facts its component generates", () => {
+test("a catalog page's Markdown carries the facts generated into it", () => {
   const md = readFileSync(join(DIST, "plugins", "plugin-jira.md"), "utf8");
   expect(md).toContain("@mercury-fw/plugin-jira");
   expect(md).toContain("`JIRA_SITE_URL`");
-  expect(md).toContain("**Required.** ");
+  expect(md).toContain("Required: the Jira site");
 });
