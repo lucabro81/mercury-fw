@@ -20,9 +20,9 @@ export type DeclaredCommand = { name: string; script: string; description: strin
 export type PackageCommand = DeclaredCommand & { package: string; dev: boolean };
 
 /** What the app's packages declare: the usable commands, the problems that
- * stop mfw (a contradiction in the app's configuration), the dependencies not
- * installed yet, and every dependency's name. */
-export type AppPackageCommands = { commands: PackageCommand[]; problems: string[]; notInstalled: string[]; dependencies: string[] };
+ * stop mfw (a contradiction in the app's configuration), and the
+ * dependencies not installed yet. */
+export type AppPackageCommands = { commands: PackageCommand[]; problems: string[]; notInstalled: string[] };
 
 /** Lowercase words joined by hyphens, as `mfw plugin create` names a plugin. */
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -143,5 +143,5 @@ export function appPackageCommands(appDir: string, builtIns: string[]): AppPacka
       );
     }
   }
-  return { commands: found.filter((c) => !clashing.has(c.name)), problems, notInstalled, dependencies: packages.map((p) => p.name) };
+  return { commands: found.filter((c) => !clashing.has(c.name)), problems, notInstalled };
 }

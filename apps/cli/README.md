@@ -170,7 +170,7 @@ There's no command writing inferred notes on purpose: those are the agent's own,
 
 ### `mfw qdrant list`
 
-Lists Qdrant's collections (the memory's, the conversation archive's, any other) with how many points each holds, in a one-off container that reaches Qdrant the way the app does. Read-only. It's the own command of `@mercury-fw/store-qdrant`, which an app made with `mfw create` has: one without it has no `mfw qdrant`. It used to be `mfw memory`, a name that said memory for what is a look at the whole store, and that another store's command would have clashed with.
+Lists Qdrant's collections (the memory's, the conversation archive's, any other) with how many points each holds, in a one-off container that reaches Qdrant the way the app does. Read-only. It's the own command of `@mercury-fw/store-qdrant`, which an app made with `mfw create` has: one without it has no `mfw qdrant`.
 
 ```bash
 mfw qdrant list

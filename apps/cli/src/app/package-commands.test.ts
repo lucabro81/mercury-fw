@@ -133,7 +133,7 @@ describe("appPackageCommands", () => {
   test("a dependency not installed is left out and named, not a problem", () => {
     manifest({ "@mercury-fw/wiki": "^1" });
     const found = appPackageCommands(app, []);
-    expect(found).toEqual({ commands: [], problems: [], notInstalled: ["@mercury-fw/wiki"], dependencies: ["@mercury-fw/wiki"] });
+    expect(found).toEqual({ commands: [], problems: [], notInstalled: ["@mercury-fw/wiki"] });
   });
 
   test("a malformed declaration is a problem naming its package", () => {
@@ -149,12 +149,6 @@ describe("appPackageCommands", () => {
       `@acme/tool: invalid mercury.commands: command "a": runsIn must be "host" or "container"`,
       `@acme/tool: invalid mercury.commands: command "B": a name is lowercase words joined by hyphens`,
     ]);
-  });
-
-  test("the app's dependencies, installed or not, by name", () => {
-    manifest({ "@mercury-fw/wiki": "^1" }, { "@acme/dev": "^1" });
-    installed("@mercury-fw/wiki", {});
-    expect(appPackageCommands(app, []).dependencies).toEqual(["@mercury-fw/wiki", "@acme/dev"]);
   });
 
   test("a name of mfw's own commands is a problem", () => {

@@ -134,7 +134,7 @@ mfw vault lock curated/policy.md
 
 Lists the collections on Qdrant (the long-term memory's and the conversation store's) with their size, and prints a
 collection's entries, newest first where it can (20 by default). Both only read. It's the Qdrant store's own command
-(`@mercury-fw/store-qdrant`), so another store would bring its own. It used to be `mfw memory`.
+(`@mercury-fw/store-qdrant`), so another store would bring its own.
 
 ### `mfw reset <memory|wiki|data>`
 

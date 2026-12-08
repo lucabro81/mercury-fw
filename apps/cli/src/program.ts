@@ -36,14 +36,6 @@ export type ProgramHandlers = {
 /** The help's heading over the commands of the app's packages. */
 const PACKAGE_COMMANDS = "Commands from the app's packages:";
 
-/** Commands that used to be mfw's own: where they went, said to an app that has the package bringing them now. */
-const MOVED: Record<string, { package: string; hint: string }> = {
-  memory: { package: "@mercury-fw/store-qdrant", hint: "mfw memory is now mfw qdrant, which @mercury-fw/store-qdrant brings." },
-  "google-chat": {
-    package: "@mercury-fw/channel-google-chat",
-    hint: "mfw google-chat comes with @mercury-fw/channel-google-chat 0.14.0 or later: update it (bun update @mercury-fw/channel-google-chat).",
-  },
-};
 
 /** A parser for `flag`'s value: a positive whole number, kept as typed. */
 function positiveInt(flag: string): (value: string) => string {
@@ -374,12 +366,8 @@ export async function runProgram(argv: string[], handlers: ProgramHandlers, outp
     return result.code;
   } catch (err) {
     if (err instanceof CommanderError) {
-      if (err.code === "commander.unknownCommand") {
-        const moved = MOVED[argv[0] ?? ""];
-        if (moved !== undefined && packages?.dependencies.includes(moved.package)) writeErr(`${moved.hint}\n`);
-        if (packages !== undefined && packages.notInstalled.length > 0) {
-          writeErr(`Not installed yet, so their commands aren't here: ${packages.notInstalled.join(", ")} (run bun install)\n`);
-        }
+      if (err.code === "commander.unknownCommand" && packages !== undefined && packages.notInstalled.length > 0) {
+        writeErr(`Not installed yet, so their commands aren't here: ${packages.notInstalled.join(", ")} (run bun install)\n`);
       }
       return err.exitCode;
     }

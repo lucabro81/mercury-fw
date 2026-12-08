@@ -318,7 +318,7 @@ describe("upgrade", () => {
 describe("the commands of the app's packages", () => {
   const bench: PackageCommand = { name: "bench", package: "@mercury-fw/model-bench", script: "src/bin.ts", description: "measures models on agentic tasks", runsIn: "host", dev: true };
   const wifi: PackageCommand = { name: "guest-wifi", package: "@my-agent/plugin-guest-wifi", script: "wifi-cli.ts", description: "the guest network", runsIn: "container", dev: false };
-  const packages = (over: Partial<AppPackageCommands> = {}): AppPackageCommands => ({ commands: [bench, wifi], problems: [], notInstalled: [], dependencies: [], ...over });
+  const packages = (over: Partial<AppPackageCommands> = {}): AppPackageCommands => ({ commands: [bench, wifi], problems: [], notInstalled: [], ...over });
 
   test("mfw's own commands are what no package may take", async () => {
     const h = harness({ packages: packages() });
@@ -359,30 +359,6 @@ describe("the commands of the app's packages", () => {
     const h = harness();
     expect(await h.run("--help")).toBe(0);
     expect(h.out()).not.toContain("Commands from the app's packages");
-  });
-
-  // mfw memory and mfw google-chat used to be mfw's own: whoever types them
-  // learns where they went instead of a bare "unknown command".
-  test.each([
-    [["memory", "list"], "mfw memory is now mfw qdrant, which @mercury-fw/store-qdrant brings."],
-    [["google-chat", "set-key", "key.json"], "mfw google-chat comes with @mercury-fw/channel-google-chat 0.14.0 or later: update it (bun update @mercury-fw/channel-google-chat)."],
-  ])("%p, gone from mfw, says where it went", async (argv, hint) => {
-    const h = harness({ packages: packages({ commands: [], dependencies: ["@mercury-fw/store-qdrant", "@mercury-fw/channel-google-chat"] }) });
-    expect(await h.run(...argv)).toBe(1);
-    expect(h.err()).toContain(`unknown command '${argv[0]}'`);
-    expect(h.err()).toContain(hint);
-    expect(h.calls).toEqual([]);
-  });
-
-  // The hint to update the channel is only right for an app that has it.
-  test.each([
-    ["an app without the channel", packages({ commands: [] })],
-    ["outside an app", undefined],
-  ])("google-chat in %s: no hint to update a channel it doesn't have", async (_case, found) => {
-    const h = harness(found === undefined ? {} : { packages: found });
-    expect(await h.run("google-chat", "set-key", "key.json")).toBe(1);
-    expect(h.err()).toContain("unknown command 'google-chat'");
-    expect(h.err()).not.toContain("update it");
   });
 
   test("an app manifest that can't be read is one clear error, exit 1, nothing run", async () => {
