@@ -351,11 +351,11 @@ A turn can be a function of the one before, for a follow-up or a confirmation: `
 
 #### On the HTTP surface
 
-A case with `channel: "http"` sends its turns to the app's HTTP surface instead, as one of the test's `users`: each is a name and a token the app's auth provider accepts (with `static`, one of `AUTH_STATIC_TOKENS`). The app's service has to be running (`mfw start`); the surface's URL is the port compose publishes. A turn can name its own user, so one case can stage an action as Alice and try to confirm it as Bob in the same conversation id:
+A case with `channel: "http"` sends its turns to the app's HTTP surface instead, as one of the test's `users`: each is a name and a token the app's auth provider accepts (with `static`, one of `AUTH_STATIC_TOKENS`, 32 characters or more). The app's service has to be running (`mfw start`); the surface's URL is the port compose publishes. A turn can name its own user, so one case can stage an action as Alice and try to confirm it as Bob in the same conversation id:
 
 ```ts
 export default e2e({
-  users: { alice: "alice-test-token", bob: "bob-test-token", stranger: "not-a-token" },
+  users: { alice: "alice-test-token-000000000000000", bob: "bob-test-token-00000000000000000", stranger: "not-a-token" },
   cases: [
     {
       name: "no token, no turn",

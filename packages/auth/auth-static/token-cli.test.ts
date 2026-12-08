@@ -64,6 +64,11 @@ describe("mfw auth-static new-token", () => {
     expect(empty.code).toBe(1);
     expect(empty.out).toEqual([]);
     expect(empty.err).toEqual(["The id can't be empty."]);
+
+    const blank = await run("new-token", "  ");
+    expect(blank.code).toBe(1);
+    expect(blank.out).toEqual([]);
+    expect(blank.err).toEqual(["The id can't be empty."]);
   });
 
   test("answers --help at every level with exit 0", async () => {

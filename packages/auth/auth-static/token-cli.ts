@@ -14,7 +14,7 @@ export type TokenCliIo = { out: (line: string) => void; err: (line: string) => v
 
 /** Prints a new token for `id` and its `AUTH_STATIC_TOKENS` line; returns the exit code. */
 function newToken(id: string, displayName: string | undefined, { out, err }: TokenCliIo): number {
-  if (id === "") {
+  if (id.trim() === "") {
     err("The id can't be empty.");
     return 1;
   }
