@@ -28,7 +28,7 @@ const rememberAndRecall = (word: string) => [
 ];
 
 export default e2e({
-  users: { alice: "alice-test-token", bob: "bob-test-token" },
+  users: { alice: "alice-test-token-000000000000000", bob: "bob-test-token-00000000000000000" },
   cases: [
     {
       name: "Alice and Bob at the same time each get their own word back",

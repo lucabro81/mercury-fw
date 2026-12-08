@@ -24,6 +24,7 @@ On Mercury's documentation site: [the `mfw` reference](https://lucabro81.github.
   - [`mfw credentials check <plugin>`](#mfw-credentials-check-plugin)
   - [`mfw credentials reset <plugin> [--user <key>]`](#mfw-credentials-reset-plugin---user-key)
   - [`mfw google-chat set-key <key-file> [--subscription <name>]`](#mfw-google-chat-set-key-key-file---subscription-name)
+  - [`mfw auth-static new-token <id> [--display-name <name>]`](#mfw-auth-static-new-token-id---display-name-name)
   - [`mfw local-packages <folder>` / `mfw local-packages --off`](#mfw-local-packages-folder--mfw-local-packages---off)
   - [`mfw e2e [tests...] [--repeat N]`](#mfw-e2e-tests---repeat-n)
   - [`mfw plugin create <kind> <name>`](#mfw-plugin-create-kind-name)
@@ -269,6 +270,14 @@ mfw google-chat set-key key.json --subscription projects/my-project/subscription
 mfw google-chat set-key new-key.json
 ```
 
+### `mfw auth-static new-token <id> [--display-name <name>]`
+
+Makes a token for a caller of the HTTP channel when the app's auth provider is `@mercury-fw/auth-static` (usually a service in front of the agent), and prints it once, with the line to add to `AUTH_STATIC_TOKENS` in `.env`: `"sha256:<hex>": {"id":"<id>"}`, the token's SHA-256 rather than the token, so the env file never holds it. It writes nothing. It's the provider's own command, declared by `@mercury-fw/auth-static`, and it runs on your machine.
+
+```bash
+mfw auth-static new-token billing --display-name Billing
+```
+
 ### `mfw local-packages <folder>` / `mfw local-packages --off`
 
 Makes the app install `@mercury-fw/*` packages from local tarballs instead of the registry: the way to try a framework or plugin change in a real app before it's published. `<folder>` holds the `.tgz` files `bun pm pack` writes, one per package; the command copies them into the app's `.packs/`, points each package at its tarball with `overrides` in `package.json`, and runs `bun install`.
@@ -442,7 +451,7 @@ mfw upgrade
 
 ## Commands from the app's packages
 
-A package can add commands to `mfw`: it declares them in its own `package.json`, and `mfw` finds them among the app's `dependencies` and `devDependencies` (its own plugins under `plugins/` included). So the command exists when the package is there, and `mfw` knows nothing of what it does. `mfw vault` comes from the wiki, `mfw qdrant` from the Qdrant store, `mfw google-chat` from the Google Chat channel.
+A package can add commands to `mfw`: it declares them in its own `package.json`, and `mfw` finds them among the app's `dependencies` and `devDependencies` (its own plugins under `plugins/` included). So the command exists when the package is there, and `mfw` knows nothing of what it does. `mfw vault` comes from the wiki, `mfw qdrant` from the Qdrant store, `mfw google-chat` from the Google Chat channel, `mfw auth-static` from the static auth provider.
 
 ```json
 "mercury": {

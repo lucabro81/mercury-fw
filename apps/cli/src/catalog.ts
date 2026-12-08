@@ -110,7 +110,7 @@ export const CATALOG: CatalogEntry[] = [
     env: [
       {
         name: "AUTH_STATIC_TOKENS",
-        comment: 'Required: JSON from bearer token to user, test tokens only: {"<token>": {"id": "alice", "displayName": "Alice"}}',
+        comment: 'Required: JSON from bearer token to user, a line per caller from mfw auth-static new-token: {"sha256:<hex>": {"id": "billing"}}',
       },
     ],
   },

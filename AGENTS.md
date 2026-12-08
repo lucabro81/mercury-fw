@@ -176,7 +176,7 @@ mercury/                       # repo root
 │   │   └── channel-http/          # HTTP channel plugin: the opt-in conversational HTTP surface (SSE /turn, /confirm, read routes, PATCH /me, PATCH /conversation, the /context routes, OpenAPI) for a custom UI; needs an auth provider
 │   ├── auth/
 │   │   ├── auth-oidc/             # auth provider: verifies an OpenID Connect bearer token (issuer's JWKS via jose) into a Principal
-│   │   └── auth-static/           # auth provider: a fixed token→principal map from AUTH_STATIC_TOKENS, for the test bed and e2e
+│   │   └── auth-static/           # auth provider: a fixed token→principal map from AUTH_STATIC_TOKENS (tokens of 32+ chars or their sha256: digests), for a service in front of the agent and for tests; `mfw auth-static new-token`
 │   ├── directories/
 │   │   └── directory-static/      # user directory: people, their channel identities and roles, from DIRECTORY_STATIC_PEOPLE
 │   ├── tools/

@@ -16,7 +16,8 @@ Every message arrives with an identity the channel vouches for, written `<provid
 - The HTTP channel asks an **auth provider** to check the token the caller sends. With
   [`auth-oidc`](../../plugins/auth-oidc/) the token comes from a login service such as ZITADEL, Google or Keycloak
   (an *OpenID Connect* issuer), and the identity is `oidc:<the user's id there>`. With
-  [`auth-static`](../../plugins/auth-static/) it comes from a fixed list of test tokens.
+  [`auth-static`](../../plugins/auth-static/) it comes from a fixed list of tokens, for a service in front of the
+  agent or for tests: `static:<id>`.
 
 The identity the channel gives is called the **principal**. Two providers issuing the same id are still two people,
 because the provider is part of the name. An auth provider or a channel of your own names its people with its own

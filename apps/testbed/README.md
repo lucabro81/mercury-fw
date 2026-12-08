@@ -61,7 +61,7 @@ Use test credentials (a Service Account for this test bed, not a deployed instan
 With the HTTP channel and `static`, `AUTH_STATIC_TOKENS` holds the test tokens and who each one is. These are the ones `tests/http-auth.e2e.ts` and `tests/concurrency.e2e.ts` send, appended from the app's folder:
 
 ```bash
-printf '%s\n' 'AUTH_STATIC_TOKENS={"alice-test-token": {"id": "alice", "displayName": "Alice"}, "bob-test-token": {"id": "bob", "displayName": "Bob"}}' >> .env
+printf '%s\n' 'AUTH_STATIC_TOKENS={"alice-test-token-000000000000000": {"id": "alice", "displayName": "Alice"}, "bob-test-token-00000000000000000": {"id": "bob", "displayName": "Bob"}}' >> .env
 ```
 
 They're test values for a local app, never a deployed one's. Without the variable the HTTP channel doesn't start, and `bunx mfw logs` says why.

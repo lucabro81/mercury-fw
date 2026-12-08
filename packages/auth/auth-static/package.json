@@ -16,6 +16,9 @@
   "publishConfig": {
     "access": "public"
   },
+  "dependencies": {
+    "commander": "^15.0.0"
+  },
   "peerDependencies": {
     "@mercury-fw/channel-types": ">=0.45.0 <1.0.0"
   },
@@ -35,5 +38,14 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"
+  },
+  "mercury": {
+    "commands": {
+      "auth-static": {
+        "script": "token-cli.ts",
+        "description": "makes the tokens the static auth provider accepts",
+        "runsIn": "host"
+      }
+    }
   }
 }

@@ -13,7 +13,8 @@ server to send a sequence of messages over one HTTP response). Next to it there 
 to read what the agent holds: conversations, the memory, its plugins.
 
 It needs an [auth provider](../../concepts/people/) to tell who is calling, and doesn't start without one:
-[OpenID Connect](../auth-oidc/) for real people, [static tokens](../auth-static/) to try it on your machine.
+[OpenID Connect](../auth-oidc/) for people logging in, [static tokens](../auth-static/) for a service in front of
+the agent or to try it on your machine.
 
 ## Trying it on your machine
 
@@ -25,11 +26,17 @@ cd http-agent
 cp .env.example .env
 ```
 
-In `.env`, fill in `OLLAMA_MODEL` as in [Your first agent](../../getting-started/first-agent/), and give a test
-user a token:
+In `.env`, fill in `OLLAMA_MODEL` as in [Your first agent](../../getting-started/first-agent/). Then make a token
+for a test user:
+
+```bash
+bunx mfw auth-static new-token alice --display-name Alice
+```
+
+It prints the token, then a line: put that line in `.env`, inside the braces of `AUTH_STATIC_TOKENS`:
 
 ```bash title=".env"
-AUTH_STATIC_TOKENS={"alice-token": {"id": "alice", "displayName": "Alice"}}
+AUTH_STATIC_TOKENS={"sha256:…": {"id":"alice","displayName":"Alice"}}
 ```
 
 Start it, and the log says the channel is up:
@@ -47,7 +54,7 @@ Now send a message as Alice. `-N` makes curl print the events as they arrive:
 
 ```bash
 curl -N -X POST localhost:4100/turn \
-  -H 'Authorization: Bearer alice-token' \
+  -H 'Authorization: Bearer <the token>' \
   -H 'Content-Type: application/json' \
   -d '{"text": "Hi! In one sentence, who are you?", "conversationId": "first"}'
 ```

@@ -146,6 +146,9 @@
     "packages/auth/auth-static": {
       "name": "@mercury-fw/auth-static",
       "version": "0.2.2",
+      "dependencies": {
+        "commander": "^15.0.0",
+      },
       "devDependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/typescript-config": "*",
