@@ -113,15 +113,7 @@ describe("logs, repl, shell", () => {
   });
 });
 
-describe("vault and memory", () => {
-  test("vault passes its subcommand and arguments to the core's vault CLI in a one-off container", async () => {
-    const f = fake();
-    await appCommands(APP, f.deps).vault(["write-curated", "curated/x.md", "--author", "luca"]);
-    expect(f.runs()).toEqual([
-      ["docker", "compose", "run", "--rm", "-T", "mercury", "bun", "node_modules/@mercury-fw/wiki/vault-cli.ts", "write-curated", "curated/x.md", "--author", "luca"],
-    ]);
-  });
-
+describe("identity and memory", () => {
   test("identity passes its subcommand and arguments to the core's account links CLI", async () => {
     const f = fake();
     await appCommands(APP, f.deps).identity(["link", "google-chat:users/1", "oidc:3123"]);
@@ -140,7 +132,7 @@ describe("vault and memory", () => {
 
   test("the container's exit code comes back", async () => {
     const f = fake({ codes: [2] });
-    expect(await appCommands(APP, f.deps).vault(["read", "missing.md"])).toBe(2);
+    expect(await appCommands(APP, f.deps).memory(["read", "missing"])).toBe(2);
   });
 });
 
