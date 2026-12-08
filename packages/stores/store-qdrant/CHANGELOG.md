@@ -1,5 +1,15 @@
 # @mercury-fw/store-qdrant
 
+## 0.82.0
+
+### Minor Changes
+
+- a7b8c0a: - declares `mfw qdrant list` and `mfw qdrant read <collection> [--limit N]` (`mercury.commands`), what `mfw memory` was
+
+### Patch Changes
+
+- @mercury-fw/channel-types@0.82.0
+
 ## 0.81.0
 
 ### Patch Changes

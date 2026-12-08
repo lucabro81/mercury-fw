@@ -1,5 +1,11 @@
 # @mercury-fw/profile
 
+## 0.82.0
+
+### Patch Changes
+
+- @mercury-fw/plugin-types@0.82.0
+
 ## 0.81.0
 
 ### Patch Changes

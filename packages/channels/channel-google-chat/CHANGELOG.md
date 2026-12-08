@@ -1,5 +1,11 @@
 # @mercury-fw/channel-google-chat
 
+## 0.14.0
+
+### Minor Changes
+
+- a7b8c0a: - declares `mfw google-chat set-key <key-file> [--subscription <name>]` (`mercury.commands`): an app has the command when it has the channel
+
 ## 0.13.0
 
 ### Minor Changes

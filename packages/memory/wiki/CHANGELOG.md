@@ -1,5 +1,16 @@
 # @mercury-fw/wiki
 
+## 0.82.0
+
+### Minor Changes
+
+- a7b8c0a: - declares `mfw vault` (`mercury.commands`): an app has the command when it has the wiki
+  - `mfw vault --help` and the help of each subcommand work without a vault
+
+### Patch Changes
+
+- @mercury-fw/plugin-types@0.82.0
+
 ## 0.81.0
 
 ### Patch Changes
