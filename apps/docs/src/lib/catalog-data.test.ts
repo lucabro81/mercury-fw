@@ -1,7 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { catalogPackage, repoCatalog } from "./catalog-data.ts";
+import { catalogPackage, packageSources, repoCatalog } from "./catalog-data.ts";
+
+describe("packageSources", () => {
+  // Guards against a stray file in packages/ or in a bucket (macOS leaves
+  // .DS_Store files around) stopping the scan with ENOTDIR.
+  test("reads only folders, skipping stray files at either level", () => {
+    const root = mkdtempSync(join(tmpdir(), "catalog-sources-"));
+    try {
+      mkdirSync(join(root, "tools", "plugin-x"), { recursive: true });
+      writeFileSync(join(root, "tools", "plugin-x", "package.json"), JSON.stringify({ name: "@mercury-fw/plugin-x" }));
+      mkdirSync(join(root, "tools", "no-manifest"));
+      writeFileSync(join(root, ".DS_Store"), "");
+      writeFileSync(join(root, "tools", ".DS_Store"), "");
+      expect(packageSources(root).map((s) => [s.bucket, s.dir, s.manifest.name])).toEqual([["tools", "plugin-x", "@mercury-fw/plugin-x"]]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("repoCatalog, on this repo", () => {
   test("every package an app can add or remove, and nothing else", () => {

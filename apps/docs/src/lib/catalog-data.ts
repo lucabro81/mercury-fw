@@ -9,11 +9,14 @@ import { catalogPackages, type CatalogPackage, type PackageSource } from "./cata
 /** The repo's `packages/`, from the docs workspace Astro runs in (bundling moves this module, so not relative to it). */
 export const PACKAGES = resolve(process.cwd(), "../../packages");
 
-/** Every folder of `packages/<bucket>/` holding a package.json. */
-function sources(): PackageSource[] {
-  return readdirSync(PACKAGES).flatMap((bucket) =>
-    readdirSync(join(PACKAGES, bucket)).flatMap((dir) => {
-      const path = join(PACKAGES, bucket, dir);
+/** The folders in `dir`, any file there (a stray `.DS_Store`) left out. */
+const folders = (dir: string) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+
+/** Every folder of `<root>/<bucket>/` holding a package.json, with it. */
+export function packageSources(root: string): PackageSource[] {
+  return folders(root).flatMap((bucket) =>
+    folders(join(root, bucket)).flatMap((dir) => {
+      const path = join(root, bucket, dir);
       const manifest = join(path, "package.json");
       if (!existsSync(manifest)) return [];
       return [{ bucket, dir, path, manifest: JSON.parse(readFileSync(manifest, "utf8")) as Record<string, unknown> }];
@@ -23,7 +26,7 @@ function sources(): PackageSource[] {
 
 /** The catalog's packages, by group and then by name. */
 export function repoCatalog(): CatalogPackage[] {
-  return catalogPackages(sources());
+  return catalogPackages(packageSources(PACKAGES));
 }
 
 /** The package of one page, by its slug; throws for an unknown one. */

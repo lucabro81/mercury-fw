@@ -17,8 +17,9 @@ const PACKAGES = join(import.meta.dir, "..", "..", "..", "packages");
 /** Every workspace package's `mercury.env`, by package name. */
 function packagesEnv(): Map<string, EnvDeclaration[]> {
   const env = new Map<string, EnvDeclaration[]>();
-  for (const bucket of readdirSync(PACKAGES)) {
-    for (const dir of readdirSync(join(PACKAGES, bucket))) {
+  const folders = (dir: string) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  for (const bucket of folders(PACKAGES)) {
+    for (const dir of folders(join(PACKAGES, bucket))) {
       const manifest = join(PACKAGES, bucket, dir, "package.json");
       if (!existsSync(manifest)) continue;
       const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { name: string };
