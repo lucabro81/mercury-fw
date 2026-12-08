@@ -64,6 +64,18 @@
       {
         "name": "QDRANT_VERBATIM_COLLECTION",
         "description": "Collection the messages are searched in by meaning (empty: verbatim_archive)"
+      },
+      {
+        "name": "QDRANT_EPISODIC_COLLECTION",
+        "description": "Collection the episodic memory is kept in, for an app that renamed it (empty: episodic_memory)"
+      },
+      {
+        "name": "QDRANT_SEMANTIC_FACTS_COLLECTION",
+        "description": "Collection the semantic facts are kept in, for an app that renamed it (empty: semantic_facts)"
+      },
+      {
+        "name": "QDRANT_TOOL_CORRECTIONS_COLLECTION",
+        "description": "Collection the tool corrections are kept in, for an app that renamed it (empty: tool_corrections)"
       }
     ]
   }

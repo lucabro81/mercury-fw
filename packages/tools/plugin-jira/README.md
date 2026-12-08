@@ -1,45 +1,53 @@
-# @mercury-fw/plugin-jira
+# Jira
 
-Gives a [Mercury](https://github.com/lucabro81/mercury-fw) agent Jira, through the `jira` CLI: searching with JQL, reading an issue and its transitions, finding people and projects, creating issues, moving and assigning them, commenting (mentions included), and deleting one (only after the user confirms it with the token Mercury hands back). The pinned `jira` binary downloads when the package installs, so nothing else needs installing. This version is written for version 7 of the plugin contract and needs the framework at 0.75 or later: an older core skips it, and the log says why.
+Lets a [Mercury](https://github.com/lucabro81/mercury-fw) agent work on Jira through the `jira` command-line tool: search issues with JQL (Jira's query language), read an issue and its transitions, find people and projects, create issues, move and assign them, and comment, mentions included. Deleting an issue waits for the person's [confirmation](https://lucabro81.github.io/mercury-fw/concepts/confirmations/). The package downloads the tool when it installs, at an exact version, so every app runs the one the plugin was tested with.
 
 On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/plugin-jira/).
 
-```bash
-bun add @mercury-fw/plugin-jira
-```
+## Contents
 
-An app scaffolded with it already has all of this. By hand:
+- [Adding it](#adding-it)
+- [Logins](#logins)
+- [In production](#in-production)
 
-- list it in `trustedDependencies` in the app's `package.json`, or Bun skips the install script that downloads the binary;
-- set `JIRA_SITE_URL` (`https://<site>.atlassian.net`), which the issue links in search results point to. It's required: without it the plugin doesn't load, and the log says so at startup.
+## Adding it
 
-The plugin hands search results over as a typed list (`JiraDisplays["issue-list"]`: key, summary, status, url), and the app decides how it reads with [`@mercury-fw/formatter`](https://www.npmjs.com/package/@mercury-fw/formatter):
+`mfw create --plugins jira` sets it up. By hand:
 
-```ts
-import { formatterPlugin, formatter } from "@mercury-fw/formatter";
-import { jiraPlugin, type JiraDisplays } from "@mercury-fw/plugin-jira";
+1. `bun add @mercury-fw/plugin-jira`, and list it in `trustedDependencies` in the app's `package.json`: Bun runs a package's install script only when it's trusted, and that script downloads the tool.
+2. Declare it, wrapped in the [formatter](../../formatters/formatter) so search results read the way you want. The plugin hands them over as a typed list (`JiraDisplays["issue-list"]`: key, summary, status, url):
 
-const jiraIssueLine = (issue: JiraDisplays["issue-list"]) =>
-  `${issue.key} ${issue.status ? `[${issue.status}] ` : ""}${issue.summary}\n${issue.url}`;
+   ```ts title="mercury.config.ts"
+   import { formatterPlugin, formatter } from "@mercury-fw/formatter";
+   import { jiraPlugin, type JiraDisplays } from "@mercury-fw/plugin-jira";
 
-// in mercury.config.ts
-plugins: [
-  formatterPlugin(jiraPlugin, formatter<JiraDisplays>({
-    "issue-list": { item: jiraIssueLine, empty: (t) => t("app.jira.no-issues") },
-  })),
-],
-```
+   plugins: [
+     formatterPlugin(
+       jiraPlugin,
+       formatter<JiraDisplays>({
+         "issue-list": {
+           item: (issue) => `${issue.key} ${issue.status ? `[${issue.status}] ` : ""}${issue.summary}\n${issue.url}`,
+           empty: (t) => t("app.jira.no-issues"),
+         },
+       }),
+     ),
+   ],
+   ```
 
-`app.jira.no-issues` is the app's own text, in `locales/en.json` (`"No matching issues."` in an app created with Jira; add it yourself when adding the plugin to an existing app) and translated in its other language files; `empty` can also be a plain string.
+   `app.jira.no-issues` is the app's own text: `{ "app.jira.no-issues": "No matching issues." }` in `locales/en.json`, translated in its other [language files](https://lucabro81.github.io/mercury-fw/concepts/languages/). A plain string, `empty: "No matching issues."`, works too.
 
-## Credentials
+3. Set `JIRA_SITE_URL` (`https://<site>.atlassian.net`) in `.env`, the site the issue links point to. Without it the plugin doesn't load, and the log says so.
 
-The plugin acts as the person: every command runs with the Jira account of whoever Mercury is talking to, so they see and change exactly what that account can, and `currentUser()` in JQL is them. On the terminal (`mfw repl`) there's no person, and commands run as the app's Service Account.
+This version is written for version 7 of the plugin contract and needs the framework at 0.75 or later: an older core skips it, and the log says why.
 
-The CLI keeps every login under `~/.config/jira-cli` (one folder per person, next to the Service Account's), and the plugin declares that folder in its `package.json` (`mercury.cliCredentials`) with the commands that set it up. Two things are set up once, inside the app's container, pasting each credential's client id and secret when the CLI asks (the [jira CLI's README](https://github.com/lucabro81/CLI-monorepo/tree/main/crates/jira#setup) has the steps on Atlassian's side):
+## Logins
 
-- the **Service Account**, created by an org admin in admin.atlassian.com (Directory → Service accounts, an OAuth 2.0 credential with the `read:jira-work`, `read:jira-user`, `write:jira-work` scopes; Atlassian's guide: [Create OAuth 2.0 credential for service accounts](https://support.atlassian.com/user-management/docs/create-oauth-2-0-credential-for-service-accounts/)): what the terminal runs as;
-- the **3LO app** people log in through, from developer.atlassian.com (Resource-level, the same scopes, sharing enabled under Distribution), with `<HTTP_SURFACE_PUBLIC_URL>/login/callback` among its callback URLs; Atlassian's guide: [OAuth 2.0 (3LO) apps](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/).
+The plugin acts as the person (`actsAs: "person"`): every command runs with the Jira account of whoever the agent is talking to, so they see and change exactly what their account can, and `currentUser()` in JQL is them. In the terminal (`mfw repl`) there's no person, and commands run as a Jira **service account**.
+
+The tool keeps every login under `~/.config/jira-cli` (one folder per person, next to the service account's), and the plugin declares that folder in its `package.json` (`mercury.cliCredentials`) with the commands that set it up. Two things are set up once, on Atlassian's side and then in the app's container, pasting each credential's client id and secret when the tool asks (the [jira tool's README](https://github.com/lucabro81/CLI-monorepo/tree/main/crates/jira#setup) has the steps on Atlassian's side):
+
+- the **service account**, created by an organization admin in admin.atlassian.com (Directory → Service accounts, an OAuth 2.0 credential with the `read:jira-work`, `read:jira-user`, `write:jira-work` scopes; Atlassian's guide: [Create OAuth 2.0 credential for service accounts](https://support.atlassian.com/user-management/docs/create-oauth-2-0-credential-for-service-accounts/)), which the terminal runs as;
+- the **app people log in through**, created on developer.atlassian.com (Resource-level, the same scopes, sharing enabled under Distribution), with `<HTTP_SURFACE_PUBLIC_URL>/login/callback` among its callback addresses; Atlassian's guide: [OAuth 2.0 (3LO) apps](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/).
 
 ```bash
 mfw credentials setup @mercury-fw/plugin-jira
@@ -47,8 +55,11 @@ mfw credentials setup @mercury-fw/plugin-jira --user-app
 mfw credentials check @mercury-fw/plugin-jira
 ```
 
-People log in on their own: the first time someone asks for something in Jira, Mercury answers that they need to log in, and the [HTTP channel](../../channels/channel-http) shows them the link (it needs `HTTP_SURFACE_PUBLIC_URL`). After the consent they're sent back to Mercury and ask again; Mercury never falls back to the Service Account for them.
+People log in on their own: the first time someone asks for something in Jira, the agent tells them they need to log in, and the channel shows them the link ([the HTTP channel](../../channels/channel-http), with `HTTP_SURFACE_PUBLIC_URL`). After the consent they're sent back to the agent and ask again; the agent never falls back to the service account for them.
 
-Coming from a version before 0.5.0: the CLI is now 2.x, which keeps the Service Account and each person apart and refuses the old login folder, so the env file's `JIRA_CLI_CONFIG_TAR_B64` isn't read any more. Remove it, then run the setup above once.
+## In production
 
-MIT
+- **The logins** live on the app's credentials volume (`cli-credentials` in the compose file `mfw create` writes), so they survive a new image: back it up, and run `mfw credentials setup` once on the server, not only on your machine.
+- **People's logins** need the HTTP channel reachable at `HTTP_SURFACE_PUBLIC_URL`, the address registered among the 3LO app's callbacks.
+- **The image** is built for the server's platform: the tool the package downloads is a binary for the machine it installs on (`docker buildx build --platform linux/amd64` when you build on an ARM Mac for an x86 server).
+- The container reaches `api.atlassian.com` and the Jira site over HTTPS.

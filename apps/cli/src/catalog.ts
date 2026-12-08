@@ -237,6 +237,10 @@ export const CATALOG: CatalogEntry[] = [
     env: [
       { name: "ZITADEL_PROJECT_ID", comment: "Required: the ZITADEL project whose roles count" },
       { name: "ZITADEL_GOOGLE_IDP_ID", comment: "The Google identity provider's id in ZITADEL, to recognise Google Chat senders" },
+      {
+        name: "ZITADEL_AUTH_PROVIDER",
+        comment: "The auth provider whose tokens come from this ZITADEL, when the agent accepts several issuers: oidc-<name> for createOidcAuth({ name }) (empty: oidc)",
+      },
     ],
     // It calls the zitadel CLI, which the package downloads as it installs.
     trusts: ["@mercury-fw/plugin-zitadel"],

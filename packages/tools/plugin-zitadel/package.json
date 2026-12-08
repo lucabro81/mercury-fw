@@ -83,6 +83,10 @@
       {
         "name": "ZITADEL_GOOGLE_IDP_ID",
         "description": "The Google identity provider's id in ZITADEL, to recognise Google Chat senders"
+      },
+      {
+        "name": "ZITADEL_AUTH_PROVIDER",
+        "description": "The auth provider whose tokens come from this ZITADEL, when the agent accepts several issuers: oidc-<name> for createOidcAuth({ name }) (empty: oidc)"
       }
     ]
   }
