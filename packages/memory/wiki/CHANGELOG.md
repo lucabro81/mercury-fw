@@ -1,5 +1,11 @@
 # @mercury-fw/wiki
 
+## 0.82.1
+
+### Patch Changes
+
+- @mercury-fw/plugin-types@0.82.1
+
 ## 0.82.0
 
 ### Minor Changes

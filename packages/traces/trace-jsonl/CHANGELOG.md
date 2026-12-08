@@ -1,5 +1,11 @@
 # @mercury-fw/trace-jsonl
 
+## 0.82.1
+
+### Patch Changes
+
+- @mercury-fw/channel-types@0.82.1
+
 ## 0.82.0
 
 ### Patch Changes

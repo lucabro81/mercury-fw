@@ -1,5 +1,11 @@
 # @mercury-fw/channel-http
 
+## 0.20.1
+
+### Patch Changes
+
+- 8a9ab6b: - README: `@mercury-fw/auth-static` is for a service in front of the agent and for tests
+
 ## 0.20.0
 
 ### Minor Changes

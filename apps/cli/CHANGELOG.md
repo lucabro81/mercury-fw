@@ -1,5 +1,15 @@
 # @mercury-fw/cli
 
+## 0.82.1
+
+### Patch Changes
+
+- 8a9ab6b: - `mfw create`: the example env file's comment on `AUTH_STATIC_TOKENS` points at `mfw auth-static new-token`
+  - README: `mfw auth-static new-token` among the packages' commands
+  - @mercury-fw/core@0.82.1
+  - @mercury-fw/kit@0.82.1
+  - @mercury-fw/utils@0.82.1
+
 ## 0.82.0
 
 ### Minor Changes
