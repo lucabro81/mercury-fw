@@ -22,7 +22,7 @@ const NOTE_WORD = "quince-31";
 const ALICE_NOTE = '"$WIKI_VAULT_PATH/users/static%3Aalice/notes/e2e-isolation.md"';
 
 export default e2e({
-  users: { alice: "alice-test-token", bob: "bob-test-token", stranger: "not-a-token" },
+  users: { alice: "alice-test-token-000000000000000", bob: "bob-test-token-00000000000000000", stranger: "not-a-token" },
   cases: [
     {
       name: "a token the app doesn't know: 401, no turn",
