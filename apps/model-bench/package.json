@@ -1,0 +1,27 @@
+{
+  "name": "model-bench",
+  "version": "0.0.37",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src suites",
+    "test:python": "bun src/test-python.ts"
+  },
+  "comment:shape": "The model bench: runs a suite's tasks as real Mercury turns against fixtures standing in for the plugins' CLIs, to score a model, train a skill with SkillOpt and tell a difference from noise. See README.md.",
+  "dependencies": {
+    "@mercury-fw/cli": "workspace:*",
+    "@mercury-fw/cli-engine": "workspace:*",
+    "@mercury-fw/core": "workspace:*",
+    "@mercury-fw/formatter": "workspace:*",
+    "@mercury-fw/plugin-jira": "workspace:*",
+    "@mercury-fw/plugin-types": "workspace:*",
+    "commander": "^15.0.0"
+  },
+  "devDependencies": {
+    "@mercury-fw/typescript-config": "*",
+    "@types/bun": "^1.4.2",
+    "typescript": "^6.0.3"
+  }
+}

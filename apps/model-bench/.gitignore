@@ -1,0 +1,6 @@
+# Results of runs on a real model: they depend on the model and the machine.
+results/
+# What building and running the SkillOpt adapter leaves behind.
+__pycache__/
+*.egg-info/
+models.yaml

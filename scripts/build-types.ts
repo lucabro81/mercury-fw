@@ -14,7 +14,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { publicWorkspacesInOrder, REPO_ONLY_DIRS, root, run } from "./workspaces.ts";
+import { publicWorkspacesInOrder, root, run } from "./workspaces.ts";
 
 const tsc = join(root, "node_modules/.bin/tsc");
 const BUILD_CONFIG = "tsconfig.types.json";
@@ -32,7 +32,7 @@ export function typesConfig(hasOwnTsconfig: boolean) {
       customConditions: [],
     },
     include: ["**/*.ts"],
-    exclude: ["**/*.test.ts", "dist", "node_modules", "scripts", ...REPO_ONLY_DIRS],
+    exclude: ["**/*.test.ts", "dist", "node_modules", "scripts"],
   };
 }
 

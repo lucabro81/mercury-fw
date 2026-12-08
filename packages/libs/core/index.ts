@@ -29,7 +29,7 @@
  * - `assistantNameOf` — the assistant's name from a persona, refusing one that
  *   can't stand in a prompt; the scaffolder checks a new app's name with it.
  * - `OPERATOR_PRINCIPAL` — the terminal's principal: a caller driving
- *   `handleTurn` itself as the operator (the skill trainer) sends its turns as it.
+ *   `handleTurn` itself as the operator (the model bench) sends its turns as it.
  */
 export { composeMercury, type ComposedApp, type ConfirmDeps } from "./src/compose.ts";
 export { loadChannels, type LoadedChannel } from "./src/router/channel-loader.ts";

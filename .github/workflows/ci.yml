@@ -3,8 +3,8 @@ name: CI
 # Checks every pull request before it reaches main: the typecheck, every test,
 # and the pack check publishing runs (type declarations built, every public
 # package's pack as expected, every private one on check-pack's list). Without
-# it the first to see a broken pack was the publish after the merge. The skill
-# trainer's SkillOpt adapter is tested in a job of its own, inside the SkillOpt
+# it the first to see a broken pack was the publish after the merge. The model
+# bench's SkillOpt adapter is tested in a job of its own, inside the SkillOpt
 # commit it's pinned to, since it needs uv.
 
 on:
@@ -33,7 +33,7 @@ jobs:
       - name: Pack check
         run: bun scripts/build-types.ts && bun scripts/check-pack.ts --types
 
-  skill-trainer-python:
+  model-bench-python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,5 +45,5 @@ jobs:
       - name: Install uv
         run: pipx install uv
       - name: The SkillOpt adapter's tests
-        working-directory: apps/skill-trainer
+        working-directory: apps/model-bench
         run: bun run test:python
