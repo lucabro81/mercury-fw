@@ -47,6 +47,20 @@
         "description": "the Google Chat channel's setup",
         "runsIn": "host"
       }
-    }
+    },
+    "env": [
+      {
+        "name": "GOOGLE_CHAT_PUBSUB_SUBSCRIPTION",
+        "description": "Pub/Sub subscription the Chat app's events arrive on (projects/<p>/subscriptions/<s>); empty leaves Google Chat inert"
+      },
+      {
+        "name": "GOOGLE_CHAT_APP_CLIENT_EMAIL",
+        "description": "Service account the Chat app authenticates as"
+      },
+      {
+        "name": "GOOGLE_CHAT_APP_PRIVATE_KEY",
+        "description": "That service account's private key (PEM)"
+      }
+    ]
   }
 }

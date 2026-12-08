@@ -47,6 +47,13 @@
         "description": "wiki vault maintenance",
         "runsIn": "container"
       }
-    }
+    },
+    "env": [
+      {
+        "name": "WIKI_VAULT_PATH",
+        "description": "Wiki vault, the named volume's mount point",
+        "example": "/app/wiki-vault"
+      }
+    ]
   }
 }

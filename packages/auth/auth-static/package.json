@@ -46,6 +46,13 @@
         "description": "makes the tokens the static auth provider accepts",
         "runsIn": "host"
       }
-    }
+    },
+    "env": [
+      {
+        "name": "AUTH_STATIC_TOKENS",
+        "description": "JSON from bearer token to user, a line per caller from mfw auth-static new-token: {\"sha256:<hex>\": {\"id\": \"billing\"}}",
+        "required": true
+      }
+    ]
   }
 }

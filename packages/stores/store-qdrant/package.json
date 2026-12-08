@@ -45,6 +45,25 @@
         "description": "reads Qdrant's collections",
         "runsIn": "container"
       }
-    }
+    },
+    "env": [
+      {
+        "name": "QDRANT_URL",
+        "description": "Qdrant, the compose service",
+        "example": "http://qdrant:6333"
+      },
+      {
+        "name": "QDRANT_MESSAGES_COLLECTION",
+        "description": "Collection the conversations' messages are kept in (empty: conversation_messages)"
+      },
+      {
+        "name": "QDRANT_TITLES_COLLECTION",
+        "description": "Collection the conversations' titles are kept in (empty: conversation_titles)"
+      },
+      {
+        "name": "QDRANT_VERBATIM_COLLECTION",
+        "description": "Collection the messages are searched in by meaning (empty: verbatim_archive)"
+      }
+    ]
   }
 }

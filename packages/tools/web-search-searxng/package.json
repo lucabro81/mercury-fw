@@ -35,5 +35,19 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "SEARXNG_URL",
+        "description": "SearXNG, the compose service the web search asks",
+        "example": "http://searxng:8080"
+      },
+      {
+        "name": "SEARXNG_SECRET",
+        "description": "SearXNG's secret key, any long random string (openssl rand -hex 32)",
+        "required": true
+      }
+    ]
   }
 }

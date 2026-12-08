@@ -38,5 +38,13 @@
     "@mercury-fw/wiki": "workspace:*",
     "ai": "^7.0.126",
     "zod": "^4.6.5"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "SESSION_CAPTURE_MESSAGE_THRESHOLD",
+        "description": "How many new messages of a conversation make a summary, when memory() isn't given captureEvery (empty: 6)"
+      }
+    ]
   }
 }

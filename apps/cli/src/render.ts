@@ -42,7 +42,7 @@ const APP_NAME = /^[a-z0-9][a-z0-9._-]*$/;
 const APP_NAME_MAX = 214;
 
 /** The variables the core reads, first in every app's env example. */
-const CORE_ENV: EnvVar[] = [
+export const CORE_ENV: EnvVar[] = [
   {
     name: "OLLAMA_HOST",
     comment: "Model endpoint (Ollama-compatible). Ollama running on the Docker host is host.docker.internal.",

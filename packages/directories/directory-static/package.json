@@ -35,5 +35,14 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "DIRECTORY_STATIC_PEOPLE",
+        "description": "the people, as JSON: [{\"id\": \"alice\", \"roles\": [\"mercury.act-as-self\"], \"identities\": [\"static:alice\"]}]",
+        "required": true
+      }
+    ]
   }
 }

@@ -57,7 +57,14 @@
         "auth",
         "logout"
       ]
-    }
+    },
+    "env": [
+      {
+        "name": "JIRA_SITE_URL",
+        "description": "the Jira site the issue links point to (https://<site>.atlassian.net)",
+        "required": true
+      }
+    ]
   },
   "dependencies": {
     "ai": "^7.0.126",

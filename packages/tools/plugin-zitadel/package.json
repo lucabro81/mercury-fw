@@ -72,6 +72,17 @@
         "auth",
         "logout"
       ]
-    }
+    },
+    "env": [
+      {
+        "name": "ZITADEL_PROJECT_ID",
+        "description": "the ZITADEL project whose roles count",
+        "required": true
+      },
+      {
+        "name": "ZITADEL_GOOGLE_IDP_ID",
+        "description": "The Google identity provider's id in ZITADEL, to recognise Google Chat senders"
+      }
+    ]
   }
 }
