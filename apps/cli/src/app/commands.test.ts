@@ -113,7 +113,7 @@ describe("logs, repl, shell", () => {
   });
 });
 
-describe("identity and memory", () => {
+describe("identity", () => {
   test("identity passes its subcommand and arguments to the core's account links CLI", async () => {
     const f = fake();
     await appCommands(APP, f.deps).identity(["link", "google-chat:users/1", "oidc:3123"]);
@@ -122,17 +122,9 @@ describe("identity and memory", () => {
     ]);
   });
 
-  test("memory passes its subcommand and arguments to the memory CLI of the Qdrant package", async () => {
-    const f = fake();
-    await appCommands(APP, f.deps).memory(["read", "episodic_memory", "--limit", "5"]);
-    expect(f.runs()).toEqual([
-      ["docker", "compose", "run", "--rm", "-T", "mercury", "bun", "node_modules/@mercury-fw/store-qdrant/memory-cli.ts", "read", "episodic_memory", "--limit", "5"],
-    ]);
-  });
-
   test("the container's exit code comes back", async () => {
     const f = fake({ codes: [2] });
-    expect(await appCommands(APP, f.deps).memory(["read", "missing"])).toBe(2);
+    expect(await appCommands(APP, f.deps).identity(["unlink", "missing"])).toBe(2);
   });
 });
 

@@ -1,10 +1,11 @@
 /**
- * The memory CLI, what `mfw memory` runs in the app's container: lists
- * Qdrant's collections and reads a collection's points, read-only, against a
- * fake client. Output is asserted exactly: it's what a maintainer reads.
+ * The Qdrant CLI, what `mfw qdrant` runs in the app's container (this
+ * package declares it, `mercury.commands`): lists Qdrant's collections and
+ * reads a collection's points, read-only, against a fake client. Output is
+ * asserted exactly: it's what a maintainer reads.
  */
 import { describe, expect, test } from "bun:test";
-import { runMemoryCli, type MemoryCliClient } from "./memory-cli.ts";
+import { runQdrantCli, type QdrantCliClient } from "./qdrant-cli.ts";
 
 type Point = { id: string | number; payload: Record<string, unknown> | null };
 
@@ -12,7 +13,7 @@ type Point = { id: string | number; payload: Record<string, unknown> | null };
  * index (order_by works), the others reject order_by like Qdrant does. */
 function fakeClient(collections: Record<string, Point[]>, indexed: string[] = []) {
   const scrolls: Array<{ name: string; params: Record<string, unknown> }> = [];
-  const client: MemoryCliClient = {
+  const client: QdrantCliClient = {
     getCollections: async () => ({ collections: Object.keys(collections).map((name) => ({ name })) }),
     count: async (name) => ({ count: collections[name]?.length ?? 0 }),
     scroll: async (name, params) => {
@@ -33,10 +34,10 @@ function fakeClient(collections: Record<string, Point[]>, indexed: string[] = []
 }
 
 /** Runs the CLI and collects what it prints to each stream. */
-async function run(argv: string[], client: MemoryCliClient) {
+async function run(argv: string[], client: QdrantCliClient) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await runMemoryCli(argv, { client, out: (l) => void out.push(l), err: (l) => void err.push(l) });
+  const code = await runQdrantCli(argv, { client, out: (l) => void out.push(l), err: (l) => void err.push(l) });
   return { code, out, err };
 }
 
@@ -110,13 +111,13 @@ describe("read", () => {
     const { client } = fakeClient({ episodic_memory: episodic });
     const r = await run(["read", "episodic_memory", `--limit=${limit}`], client);
     expect(r.code).toBe(1);
-    expect(r.err).toEqual([`--limit takes a positive whole number (got "${limit}").`]);
+    expect(r.err).toEqual([`error: option '--limit <n>' argument '${limit}' is invalid. --limit takes a positive whole number (got "${limit}").`]);
   });
 });
 
 describe("errors", () => {
   test("Qdrant unreachable: one clear line, exit 1", async () => {
-    const client: MemoryCliClient = {
+    const client: QdrantCliClient = {
       getCollections: async () => {
         throw new TypeError("fetch failed");
       },
@@ -165,10 +166,49 @@ describe("errors", () => {
     expect(await run(["list"], client)).toEqual({ code: 1, out: [], err: ["Qdrant error: TypeError: fetch failed"] });
   });
 
-  test.each([[[]], [["drop"]], [["read"]], [["list", "--limit", "5"]]])("usage %p prints the usage, exit 1", async (argv) => {
-    const { client } = fakeClient({});
+  test.each([
+    [["drop"], "unknown command 'drop'"],
+    [["read"], "missing required argument 'collection'"],
+    [["read", "a", "b"], "too many arguments"],
+    [["list", "--limit", "5"], "unknown option '--limit'"],
+    [["read", "x", "--limit", "0"], '--limit takes a positive whole number (got "0").'],
+    [["read", "x", "--limit", "ten"], '--limit takes a positive whole number (got "ten").'],
+  ])("%p is refused before Qdrant is asked anything, exit 1", async (argv, message) => {
+    const { client, scrolls } = fakeClient({ x: [] });
+    let asked = false;
+    client.getCollections = async () => {
+      asked = true;
+      return { collections: [] };
+    };
     const r = await run(argv, client);
     expect(r.code).toBe(1);
-    expect(r.err[0]).toBe("Usage: mfw memory <command> [args]");
+    expect(r.err.join("\n")).toContain(message);
+    expect(asked).toBe(false);
+    expect(scrolls).toEqual([]);
+  });
+
+  test("no command prints the help, exit 1", async () => {
+    const r = await run([], fakeClient({}).client);
+    expect(r.code).toBe(1);
+    expect(r.err.join("\n")).toContain("Usage: mfw qdrant");
+  });
+});
+
+// `mfw qdrant` hands everything typed after `qdrant` to this CLI, and asks it
+// for its help on the host, where there's no Qdrant.
+describe("help", () => {
+  test.each([
+    [[], ["Reads Qdrant's collections", "list", "read"]],
+    [["read"], ["Prints a collection's points", "<collection>", "--limit <n>"]],
+  ])("%p --help describes it, exit 0, and asks Qdrant nothing", async (path, texts) => {
+    const { client } = fakeClient({});
+    client.getCollections = async () => {
+      throw new Error("asked Qdrant");
+    };
+    const r = await run([...path, "--help"], client);
+    expect(r.code).toBe(0);
+    const help = r.out.join("\n");
+    expect(help).toContain("Usage: mfw qdrant");
+    for (const t of texts) expect(help).toContain(t);
   });
 });

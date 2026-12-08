@@ -24,7 +24,6 @@ function harness({ code = 0, appError, packages }: { code?: number; appError?: s
     logs: record("logs"),
     repl: record("repl"),
     shell: record("shell"),
-    memory: record("memory"),
     identity: record("identity"),
     reset: record("reset"),
     credentialsSetup: record("credentialsSetup"),
@@ -190,12 +189,9 @@ describe("app commands reach the app with their arguments", () => {
     [["reset", "memory"], ["reset", "memory"]],
     [["reset", "wiki"], ["reset", "wiki"]],
     [["reset", "data"], ["reset", "data"]],
-    [["memory", "list"], ["memory", ["list"]]],
     [["identity", "links"], ["identity", ["links"]]],
     [["identity", "link", "google-chat:users/1", "oidc:3123"], ["identity", ["link", "google-chat:users/1", "oidc:3123"]]],
     [["identity", "unlink", "google-chat:users/1"], ["identity", ["unlink", "google-chat:users/1"]]],
-    [["memory", "read", "episodic_memory"], ["memory", ["read", "episodic_memory"]]],
-    [["memory", "read", "episodic_memory", "--limit", "5"], ["memory", ["read", "episodic_memory", "--limit", "5"]]],
     [["credentials", "setup", "jira-cli"], ["credentialsSetup", "jira-cli", {}]],
     [["credentials", "setup", "jira-cli", "--user-app"], ["credentialsSetup", "jira-cli", { userApp: true }]],
     [["credentials", "check", "@mercury-fw/plugin-jira"], ["credentialsCheck", "@mercury-fw/plugin-jira"]],
@@ -224,7 +220,7 @@ describe("app commands reach the app with their arguments", () => {
   });
 
   test("the app command's exit code comes back", async () => {
-    expect(await harness({ code: 2 }).run("memory", "read", "missing")).toBe(2);
+    expect(await harness({ code: 2 }).run("identity", "links")).toBe(2);
   });
 
   test("outside an app: the error, exit 1", async () => {
@@ -242,12 +238,9 @@ describe("refused before anything runs", () => {
     [["reset"], "missing required argument 'target'"],
     [["reset", "everything"], "Allowed choices are memory, wiki, data"],
     [["reset", "wiki", "memory"], "too many arguments"],
-    [["memory", "read"], "missing required argument 'collection'"],
-    [["memory", "read", "x", "--limit", "0"], "--limit takes a positive whole number"],
-    [["memory", "read", "x", "--limit", "ten"], "--limit takes a positive whole number"],
-    [["memory", "list", "--limit", "5"], "unknown option '--limit'"],
     [["deploy"], "unknown command 'deploy'"],
     [["vault", "list"], "unknown command 'vault'"],
+    [["memory", "list"], "unknown command 'memory'"],
     [["credentials", "setup"], "missing required argument 'plugin'"],
     [["credentials", "setup", "jira", "--from", "/x"], "unknown option '--from'"],
     [["credentials", "set", "jira"], "unknown command 'set'"],
@@ -288,7 +281,7 @@ describe("refused before anything runs", () => {
 });
 
 describe("help", () => {
-  const COMMANDS = ["create", "start", "stop", "restart", "logs", "repl", "shell", "memory", "reset", "credentials", "google-chat", "local-packages", "e2e", "plugin", "agent-files", "upgrade"];
+  const COMMANDS = ["create", "start", "stop", "restart", "logs", "repl", "shell", "reset", "credentials", "google-chat", "local-packages", "e2e", "plugin", "agent-files", "upgrade"];
 
   test("--help lists every command, exit 0", async () => {
     const h = harness();
@@ -296,7 +289,7 @@ describe("help", () => {
     for (const c of COMMANDS) expect(h.out()).toContain(`  ${c}`);
   });
 
-  test.each([...COMMANDS.map((c) => [c]), ["memory", "read"], ["credentials", "setup"], ["credentials", "check"], ["credentials", "reset"], ["google-chat", "set-key"], ["plugin", "create"]])(
+  test.each([...COMMANDS.map((c) => [c]), ["credentials", "setup"], ["credentials", "check"], ["credentials", "reset"], ["google-chat", "set-key"], ["plugin", "create"]])(
     "mfw %s … --help describes it and runs nothing",
     async (...path) => {
       const h = harness();

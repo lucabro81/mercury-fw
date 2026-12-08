@@ -1,7 +1,7 @@
 /**
  * The `mfw` command line, declared with commander: every command, its
  * arguments and options, and the help for each level (`mfw --help`,
- * `mfw memory --help`, `mfw credentials setup --help`). Parsing and
+ * `mfw identity --help`, `mfw credentials setup --help`). Parsing and
  * validation happen here, before anything runs; what a command does lives in
  * `create` (passed in) and `app/commands.ts`. Inside an app, the commands its
  * packages declare (`app/package-commands.ts`) are listed in the help and
@@ -175,29 +175,6 @@ Examples:
     .description("Opens a shell in the app's container: the running one if the app is up, otherwise a one-off container.")
     .addHelpText("after", INSIDE_AN_APP)
     .action(inApp((app) => app.shell()));
-
-  const memory = program
-    .command("memory")
-    .summary("reads Layer-3 memory")
-    .description("Reads Layer-3 memory on Qdrant, in a one-off container. Read-only.")
-    .helpCommand(false)
-    .addHelpText("after", INSIDE_AN_APP);
-  memory
-    .command("list")
-    .summary("the collections and their points")
-    .description("Lists the collections and how many points each holds.")
-    .action(async () => inApp((app) => app.memory(["list"]))());
-  memory
-    .command("read")
-    .summary("a collection's points")
-    .description(
-      "Prints a collection's points, each as its id and one line per payload field: newest first where the collection has a timestamp index, in Qdrant's own order otherwise.",
-    )
-    .argument("<collection>", "as mfw memory list prints it")
-    .option("--limit <n>", "how many points (default: 20)", positiveInt("--limit"))
-    .action(async (collection: string, opts: { limit?: string }) =>
-      inApp((app) => app.memory(["read", collection, ...(opts.limit === undefined ? [] : ["--limit", opts.limit])]))(),
-    );
 
   const identity = program
     .command("identity")

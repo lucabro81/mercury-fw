@@ -30,11 +30,21 @@
   },
   "dependencies": {
     "@mercury-fw/channel-types": "workspace:*",
-    "@qdrant/js-client-rest": "^1.19.0"
+    "@qdrant/js-client-rest": "^1.19.0",
+    "commander": "^15.0.0"
   },
   "devDependencies": {
     "@mercury-fw/typescript-config": "*",
     "@types/bun": "^1.4.2",
     "typescript": "^6.0.3"
+  },
+  "mercury": {
+    "commands": {
+      "qdrant": {
+        "script": "qdrant-cli.ts",
+        "description": "reads Qdrant's collections",
+        "runsIn": "container"
+      }
+    }
   }
 }

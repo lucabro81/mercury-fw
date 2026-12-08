@@ -407,6 +407,7 @@
       "dependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@qdrant/js-client-rest": "^1.19.0",
+        "commander": "^15.0.0",
       },
       "devDependencies": {
         "@mercury-fw/typescript-config": "*",
