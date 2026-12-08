@@ -1,56 +1,49 @@
-# @mercury-fw/channel-google-chat
+# Google Chat
 
-Puts a [Mercury](https://github.com/lucabro81/mercury-fw) agent on Google Chat as a registered Chat app: it receives messages through a Pub/Sub subscription and replies through the Chat API, with status cards while it works and a button for the actions that need confirmation.
+Puts a [Mercury](https://github.com/lucabro81/mercury-fw) agent on Google Chat as a **Chat app** in your Google Workspace: people find it in Google Chat, message it directly or add it to a space, and it answers there. While it works it shows a card with what it's doing, and an action that needs [confirmation](https://lucabro81.github.io/mercury-fw/concepts/confirmations/) comes with a button.
 
 On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/plugins/channel-google-chat/).
+
+## Contents
+
+- [How it connects](#how-it-connects)
+- [Adding it](#adding-it)
+- [Setting up the Chat app](#setting-up-the-chat-app)
+- [Commands](#commands)
+- [What people see](#what-people-see)
+- [Connecting an app to an existing Chat app](#connecting-an-app-to-an-existing-chat-app)
+- [When the subscription disappears](#when-the-subscription-disappears)
+- [In production](#in-production)
+
+## How it connects
+
+Google Chat doesn't call your server directly. It publishes each event (a message, a button click) on a **Pub/Sub topic**, Google Cloud's message queue, and the agent reads them from a **subscription** to that topic. It answers through the Chat API, as a **service account** (an account for programs, with a key instead of a password). So the agent needs no public address, only three settings: the subscription (`GOOGLE_CHAT_PUBSUB_SUBSCRIPTION`), and the service account's email and key (`GOOGLE_CHAT_APP_CLIENT_EMAIL`, `GOOGLE_CHAT_APP_PRIVATE_KEY`). With the subscription empty the channel stays off.
+
+Each message reaches the agent as `google-chat:users/<id>`, the sender's Chat account, with their email when Google vouches for it (a person's, never a bot's), which a [directory](https://lucabro81.github.io/mercury-fw/concepts/people/) can use to recognize them: the [ZITADEL directory](../../tools/plugin-zitadel) does.
+
+## Adding it
+
+`mfw create --channels google-chat` sets it up. By hand:
 
 ```bash
 bun add @mercury-fw/channel-google-chat
 ```
 
-Added by hand (an app made with `mfw create` has this already), the channel brings in `protobufjs` (through Google's Pub/Sub client), whose install script Bun blocks unless the app trusts it, so add it to `trustedDependencies` in the app's `package.json`:
+The channel brings in `protobufjs` (through Google's Pub/Sub client), whose install script Bun blocks unless the app trusts it, so add it to `trustedDependencies` in the app's `package.json`:
 
 ```json
 "trustedDependencies": ["protobufjs"]
 ```
 
-```ts
+```ts title="mercury.config.ts"
 import { googleChatChannel } from "@mercury-fw/channel-google-chat";
 
 channels: [googleChatChannel],
 ```
 
-| Variable | |
-|---|---|
-| `GOOGLE_CHAT_PUBSUB_SUBSCRIPTION` | `projects/<project>/subscriptions/<subscription>` the Chat app's events arrive on. Empty leaves the channel inert. |
-| `GOOGLE_CHAT_APP_CLIENT_EMAIL` | The service account the app authenticates as. |
-| `GOOGLE_CHAT_APP_PRIVATE_KEY` | That service account's private key, on one line with literal `\n` (step 5 writes it that way). |
+Then the Chat app itself, below.
 
-Each message reaches the core as `google-chat:users/<id>`, the sender's Chat user, with their email when Google vouches for it (a person's, never a bot's), which a user directory can join on: the ZITADEL directory of `@mercury-fw/plugin-zitadel` does.
-
-This version is written for version 7 of the channel contract, and needs the framework at 0.73 or later: a core with an older contract skips it, and the log says why. The client's time zone reaches the model from the framework at 0.56 on; an older core ignores it. Stopping an answer needs the framework at 0.58 or later: an older core stops the model as well, but then sends the half answer it had.
-
-When a plugin that acts as the person (Jira, Bitbucket) needs them to log in, the channel sends a card with a button that opens the service's login, one card for each service, and the answer stops there until they've logged in and written again. The card is visible only to that person: in a direct message the space is already theirs, in a shared space the card is a private message to whoever asked, since anyone else opening it would log their own account in as them. The service sends the browser back to the HTTP channel's `/login/callback`, so the app needs [`@mercury-fw/channel-http`](https://www.npmjs.com/package/@mercury-fw/channel-http) with `HTTP_SURFACE_PUBLIC_URL` too; without it Mercury answers that nobody can log in on this instance.
-
-Every text the channel shows a person (the cards' titles and status lines, the confirm button, the replies to a confirmation) is in their language: the one they asked the assistant for, else the language of their Chat client when the event carries it, else the app's default. The cards' own texts are `google-chat.` keys an app translates in its language files. The time zone of their Chat client, when the event carries it (`common.timeZone`), goes to the core the same way: the model reads each message with the time there, unless the person saved a zone of their own.
-
-When a tool stages an action that needs confirming, the channel sends a card with the action and a button per choice the tool offers: one "Confirm" for a plain staging (deleting a Jira issue, say), more when there's a choice to make (the web search plugin offers "Only this time" and "Always for \<host\>", in the person's language, before reading a page on a host nobody allowed). Clicking a button confirms that choice and the others die with it, and the card shows the choice taken instead of the buttons; typing the token in the conversation does the same, leaving the card as it is. A click that confirms nothing (the request expired, or in a shared space it's someone else's) leaves the card for whoever has to choose. When the confirmed action's result goes back to the model (a page read after the person allowed it), the channel runs the conversation's turn again instead of sending the raw result, so the answer comes from the model, built on what came back.
-
-While it works, every card still in progress (the one that says the message arrived, a reasoning card, a tool's card) has a Stop button, and sending `/stop` does the same. A stop ends the answer the person was waiting for and throws away the messages they had queued behind it: nothing of the half answer is sent, the card in progress says it stopped (or a short message does, when no card was in progress), and the conversation keeps their message with a note that the answer was stopped, so whatever they write next still has its context. A command a tool already ran stays done, since the stop cuts the model, not the command. Only the person who started the answer can stop it: in a shared space someone else's Stop or `/stop` finds nothing of theirs running, and `/stop` with nothing running says so. The button works as soon as the channel is installed, while `/stop` typed as a message works too, the registered slash command (step 7, item 8) only adds it to the commands Chat suggests, and lets it reach the app in a space without mentioning it.
-
-## Table of contents
-
-- [Setting up the Chat app](#setting-up-the-chat-app)
-  - [1. Name things](#1-name-things)
-  - [2. Create the project](#2-create-the-project)
-  - [3. Create the topic, and let Google Chat publish on it](#3-create-the-topic-and-let-google-chat-publish-on-it)
-  - [4. Create the subscription](#4-create-the-subscription)
-  - [5. Create the service account and its key](#5-create-the-service-account-and-its-key)
-  - [6. Configure the consent screen (Cloud Console)](#6-configure-the-consent-screen-cloud-console)
-  - [7. Configure the Chat app (Cloud Console)](#7-configure-the-chat-app-cloud-console)
-  - [8. Start and try it](#8-start-and-try-it)
-- [Connecting an app to an existing Chat app](#connecting-an-app-to-an-existing-chat-app)
-- [When the subscription disappears](#when-the-subscription-disappears)
+This version is written for version 7 of the channel contract, and needs the framework at 0.73 or later: a core with an older contract skips it, and the log says why.
 
 ## Setting up the Chat app
 
@@ -120,7 +113,7 @@ gcloud iam service-accounts keys create key.json --iam-account="$SA_EMAIL" --pro
 
 A service account takes a few seconds to become visible to the rest of Google Cloud: if the binding fails saying the account doesn't exist, wait a moment and run it again.
 
-Then, from the app's folder, write the key and the subscription into its `.env` with `mfw google-chat set-key`, the channel's own command (this package declares it from 0.14.0 on, so an app has it exactly when it has the channel), and delete the key file. The command replaces the lines `mfw create` left empty (or an older key), puts the private key on one line the way the channel reads it, and never prints it:
+Then, from the app's folder, write the key and the subscription into its `.env` with `mfw google-chat set-key` (see [Commands](#commands)), and delete the key file:
 
 ```bash
 mfw google-chat set-key key.json --subscription "projects/${PROJECT_ID}/subscriptions/${SUBSCRIPTION}"
@@ -162,6 +155,37 @@ mfw logs mercury
 ```
 
 `[channel] google-chat started` with no `pubsub stream error` after it means Mercury is pulling from the subscription. Then, in Google Chat, start a new chat and search the app's name (it shows up only for the people and groups in **Visibility**), or add it to a space; write to it and it answers.
+
+## Commands
+
+`mfw google-chat set-key <key-file> [--subscription <name>]` writes the channel's credentials into the app's env file, from the service account's JSON key (the file `gcloud iam service-accounts keys create` writes): `GOOGLE_CHAT_APP_CLIENT_EMAIL`, and `GOOGLE_CHAT_APP_PRIVATE_KEY` on one line with literal `\n`, the way the channel reads it. With `--subscription` (`projects/<project>/subscriptions/<name>`) it sets `GOOGLE_CHAT_PUBSUB_SUBSCRIPTION` too; without it, that line stays as it is, which is what you want when only the key changes.
+
+```bash
+mfw google-chat set-key key.json --subscription projects/my-project/subscriptions/mercury-chat-sub
+mfw google-chat set-key new-key.json
+```
+
+Older values and the empty lines `mfw create` leaves are replaced, the other lines stay alone, and the key is never printed. It checks everything before writing: the file has to be a service account key and the subscription has to have that shape, otherwise it exits 1 saying why and the env file stays as it was. It runs on your machine, and a relative `<key-file>` is read from the folder you run it in. Delete the key file afterwards; `mfw start` applies the change to a running app.
+
+It's the channel's own command, from 0.14.0 on, so an app has it exactly when it has the channel.
+
+## What people see
+
+Every text the channel shows a person (the cards' titles and status lines, the confirm button, the replies to a confirmation) is in their language: the one they asked the assistant for, else the language of their Chat client when the event carries it, else the app's default. The cards' own texts are `google-chat.` keys an app translates in its language files. The time zone of their Chat client, when the event carries it (`common.timeZone`), goes to the core the same way: the model reads each message with the time there, unless the person saved a zone of their own.
+
+When a tool stages an action that needs confirming, the channel sends a card with the action and a button per choice the tool offers: one "Confirm" for a plain staging (deleting a Jira issue, say), more when there's a choice to make (the web search plugin offers "Only this time" and "Always for \<host\>", in the person's language, before reading a page on a host nobody allowed). Clicking a button confirms that choice and the others die with it, and the card shows the choice taken instead of the buttons; typing the token in the conversation does the same, leaving the card as it is. A click that confirms nothing (the request expired, or in a shared space it's someone else's) leaves the card for whoever has to choose. When the confirmed action's result goes back to the model (a page read after the person allowed it), the channel runs the conversation's turn again instead of sending the raw result, so the answer comes from the model, built on what came back.
+
+### Stopping an answer
+
+Google Chat has no Esc key, so the channel gives two ways to stop an answer that's taking too long or going the wrong way: the **Stop** button on every card still in progress, or a message saying `/stop`. Either one ends the answer and throws away the messages the person had sent behind it, still waiting their turn. Nothing of the half answer is sent, and the card in progress says it stopped (or a short message does, when no card was in progress). The agent remembers the question with a note that the answer was stopped, so "never mind, do this instead" makes sense to it. A command a tool already ran stays done, though: the stop cuts the model, not the command.
+
+Only the person who asked can stop their answer: in a shared space, someone else's Stop or `/stop` finds nothing of theirs running, and `/stop` with nothing running says so.
+
+`/stop` works as a plain message already. Registering it as a slash command in the Chat app's configuration (step 7, item 8) puts it among the commands Chat suggests, and in a space it then reaches the agent without mentioning it.
+
+### Logins
+
+When a plugin that acts as the person (Jira, Bitbucket) needs them to log in, the channel sends a card with a button that opens the service's login, one card for each service, and the answer stops there until they've logged in and written again. The card is visible only to that person: in a direct message the space is already theirs, in a shared space the card is a private message to whoever asked, since anyone else opening it would log their own account in as them. The service sends the browser back to the HTTP channel's `/login/callback`, so the app needs [`@mercury-fw/channel-http`](https://www.npmjs.com/package/@mercury-fw/channel-http) with `HTTP_SURFACE_PUBLIC_URL` too; without it Mercury answers that nobody can log in on this instance.
 
 ## Connecting an app to an existing Chat app
 
@@ -239,4 +263,10 @@ To keep a subscription that's still there from expiring:
 gcloud pubsub subscriptions update "$SUBSCRIPTION" --expiration-period=never --project="$PROJECT_ID"
 ```
 
-MIT
+## In production
+
+- **No public address.** The agent pulls its events from Pub/Sub, so nothing reaches it from outside; it only has to reach Google's APIs over HTTPS.
+- **One running agent per Chat app.** Two instances on one subscription split the conversations between them: stop the old one before starting a new one on the same subscription.
+- **The key** lives in the env file, never in the image. Delete the key files `gcloud` writes once `mfw google-chat set-key` has read them, and the keys no instance uses anymore (a service account holds at most 10).
+- **The subscription** must not expire: create it with `--expiration-period=never` (step 4).
+- **Logins** to the services plugins act on as the person need the [HTTP channel](../channel-http) too, reachable at `HTTP_SURFACE_PUBLIC_URL`.
