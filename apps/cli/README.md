@@ -464,6 +464,6 @@ Writing such a command for a plugin is in the [plugin guide](https://lucabro81.g
 
 ## Help
 
-`mfw --help` lists every command, and `--help` after any of them describes it, down to the subcommands (`mfw credentials setup --help`, or `mfw vault write-curated --help`, which the wiki's script answers). A mistyped command gets a suggestion (`mfw strat` → "Did you mean start?"). Every argument is checked before anything runs: a wrong one exits 1 saying why, with no container started.
+`mfw --help` lists every command, and `--help` after any of them describes it, down to the subcommands (`mfw credentials setup --help`, or `mfw vault write-curated --help`, which the wiki's script answers). A mistyped command gets a suggestion (`mfw strat` → "Did you mean start?"). Every argument of `mfw`'s own commands is checked before anything runs: a wrong one exits 1 saying why, with no container started. A package's command checks its own arguments in its script, and only its `--help` is sure to start no container.
 
 MIT

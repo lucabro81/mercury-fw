@@ -8,6 +8,7 @@ On Mercury's documentation site: [the contracts' reference](https://lucabro81.gi
 
 - [A minimal plugin](#a-minimal-plugin)
 - [CLI credentials](#cli-credentials)
+- [Commands for mfw](#commands-for-mfw)
 - [Whose identity a tool uses](#whose-identity-a-tool-uses)
 - [What the model reads](#what-the-model-reads)
 - [Models](#models)
@@ -59,6 +60,22 @@ A plugin whose CLI keeps its login in a folder under the home, reading it from t
 or anywhere else under the home, with `{ "path": ".my-cli" }` instead of `folder` (relative to the home, inside it). Each command is a binary on the container's PATH followed by its arguments: `setup` sets up the identity the agent runs as and is required, `userSetup` (the app people log in through, logging nobody in), `check` and `logout` (of that identity, or of one person with `--user <id>`) are optional.
 
 An app then runs `mfw credentials setup <plugin>`, which runs `setup` in a one-off container on the user's terminal, so the CLI asks for what it needs and writes its login straight onto a volume that keeps what the CLI writes back (a folder outside `~/.config` gets a link from its usual place to the volume). A CLI that authenticates any other way isn't covered by this, and neither is one that deletes its own folder and makes it again.
+
+## Commands for mfw
+
+A plugin that needs a command for whoever runs the app declares it in its `package.json`, and `mfw` offers it in every app that has the plugin:
+
+```json
+{
+  "mercury": {
+    "commands": {
+      "my-tool": { "script": "my-tool-cli.ts", "description": "what mfw --help says", "runsIn": "host" }
+    }
+  }
+}
+```
+
+`mfw my-tool …` runs the script with Bun and hands it everything typed after the name: on the host (`runsIn: "host"`, the app's folder in `MFW_APP_DIR`) or in a one-off container of the app (`"container"`, from a dependency only). The script owns its arguments and its help, and answers `--help` without touching anything else. The [plugin guide](https://lucabro81.github.io/mercury-fw/concepts/writing-plugins/#a-command-for-mfw) has the rules and an example.
 
 ## Whose identity a tool uses
 

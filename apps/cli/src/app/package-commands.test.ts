@@ -133,13 +133,28 @@ describe("appPackageCommands", () => {
   test("a dependency not installed is left out and named, not a problem", () => {
     manifest({ "@mercury-fw/wiki": "^1" });
     const found = appPackageCommands(app, []);
-    expect(found).toEqual({ commands: [], problems: [], notInstalled: ["@mercury-fw/wiki"] });
+    expect(found).toEqual({ commands: [], problems: [], notInstalled: ["@mercury-fw/wiki"], dependencies: ["@mercury-fw/wiki"] });
   });
 
   test("a malformed declaration is a problem naming its package", () => {
     manifest({ "@acme/tool": "^1" });
     installed("@acme/tool", { mercury: { commands: { vault: { ...vault, runsIn: "docker" } } } });
     expect(appPackageCommands(app, []).problems).toEqual([`@acme/tool: invalid mercury.commands: command "vault": runsIn must be "host" or "container"`]);
+  });
+
+  test("every malformed command of a package is a problem of its own, not only the first", () => {
+    manifest({ "@acme/tool": "^1" });
+    installed("@acme/tool", { mercury: { commands: { a: { ...vault, runsIn: "docker" }, ok: vault, B: vault } } });
+    expect(appPackageCommands(app, []).problems).toEqual([
+      `@acme/tool: invalid mercury.commands: command "a": runsIn must be "host" or "container"`,
+      `@acme/tool: invalid mercury.commands: command "B": a name is lowercase words joined by hyphens`,
+    ]);
+  });
+
+  test("the app's dependencies, installed or not, by name", () => {
+    manifest({ "@mercury-fw/wiki": "^1" }, { "@acme/dev": "^1" });
+    installed("@mercury-fw/wiki", {});
+    expect(appPackageCommands(app, []).dependencies).toEqual(["@mercury-fw/wiki", "@acme/dev"]);
   });
 
   test("a name of mfw's own commands is a problem", () => {

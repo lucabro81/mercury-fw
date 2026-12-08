@@ -20,9 +20,9 @@ export type DeclaredCommand = { name: string; script: string; description: strin
 export type PackageCommand = DeclaredCommand & { package: string; dev: boolean };
 
 /** What the app's packages declare: the usable commands, the problems that
- * stop mfw (a contradiction in the app's configuration), and the
- * dependencies not installed yet. */
-export type AppPackageCommands = { commands: PackageCommand[]; problems: string[]; notInstalled: string[] };
+ * stop mfw (a contradiction in the app's configuration), the dependencies not
+ * installed yet, and every dependency's name. */
+export type AppPackageCommands = { commands: PackageCommand[]; problems: string[]; notInstalled: string[]; dependencies: string[] };
 
 /** Lowercase words joined by hyphens, as `mfw plugin create` names a plugin. */
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -54,20 +54,36 @@ function readCommand(name: string, value: unknown, packageDir: string): Declared
   return { name, script: script as string, description: description as string, runsIn: runsIn as RunsIn };
 }
 
+/** The commands `pkg` declares and what's wrong with each one that can't be used. */
+function checkPackageCommands(pkg: unknown, packageDir: string): { commands: DeclaredCommand[]; errors: string[] } {
+  const mercury = (pkg as { mercury?: unknown } | undefined)?.mercury;
+  if (typeof mercury !== "object" || mercury === null || !("commands" in mercury)) return { commands: [], errors: [] };
+  const declared = (mercury as { commands: unknown }).commands;
+  if (typeof declared !== "object" || declared === null || Array.isArray(declared)) {
+    return { commands: [], errors: ["invalid mercury.commands: expected an object of commands by name"] };
+  }
+  const commands: DeclaredCommand[] = [];
+  const errors: string[] = [];
+  for (const [name, value] of Object.entries(declared)) {
+    try {
+      commands.push(readCommand(name, value, packageDir));
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  return { commands, errors };
+}
+
 /**
  * The commands `pkg` (a package.json-shaped object, of the package in
  * `packageDir`) declares, in the declaration's order; none when it declares
- * nothing. A malformed declaration throws: a typo must surface, not leave a
- * command silently missing.
+ * nothing. A malformed declaration throws, naming every command that can't be
+ * used: a typo must surface, not leave a command silently missing.
  */
 export function readPackageCommands(pkg: unknown, packageDir: string): DeclaredCommand[] {
-  const mercury = (pkg as { mercury?: unknown } | undefined)?.mercury;
-  if (typeof mercury !== "object" || mercury === null || !("commands" in mercury)) return [];
-  const commands = (mercury as { commands: unknown }).commands;
-  if (typeof commands !== "object" || commands === null || Array.isArray(commands)) {
-    throw new Error("invalid mercury.commands: expected an object of commands by name");
-  }
-  return Object.entries(commands).map(([name, value]) => readCommand(name, value, packageDir));
+  const { commands, errors } = checkPackageCommands(pkg, packageDir);
+  if (errors.length > 0) throw new Error(errors.join("; "));
+  return commands;
 }
 
 /**
@@ -97,13 +113,16 @@ export function appPackageCommands(appDir: string, builtIns: string[]): AppPacka
       notInstalled.push(name);
       continue;
     }
+    let pkg: unknown;
     try {
-      for (const command of readPackageCommands(JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")), dir)) {
-        found.push({ ...command, package: name, dev });
-      }
+      pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8"));
     } catch (err) {
       problems.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
+      continue;
     }
+    const { commands, errors } = checkPackageCommands(pkg, dir);
+    for (const command of commands) found.push({ ...command, package: name, dev });
+    for (const error of errors) problems.push(`${name}: ${error}`);
   }
   const clashing = new Set<string>();
   for (const c of found) {
@@ -124,5 +143,5 @@ export function appPackageCommands(appDir: string, builtIns: string[]): AppPacka
       );
     }
   }
-  return { commands: found.filter((c) => !clashing.has(c.name)), problems, notInstalled };
+  return { commands: found.filter((c) => !clashing.has(c.name)), problems, notInstalled, dependencies: packages.map((p) => p.name) };
 }
