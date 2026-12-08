@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { catalogGroups, catalogPackages, GROUPS, type PackageSource } from "./catalog.ts";
+import { catalogGroups, catalogPackages, GROUPS, LIBRARIES, libraryPackages, type PackageSource } from "./catalog.ts";
 
 /** A package under `packages/<bucket>/<dir>` with the given manifest fields. */
 const source = (bucket: string, dir: string, fields: Record<string, unknown> = {}): PackageSource => ({
@@ -110,5 +110,38 @@ describe("catalogGroups", () => {
 
   test("every bucket of the repo's catalog has a group, in the order the site shows them", () => {
     expect(GROUPS.map((g) => g.bucket)).toEqual(["channels", "auth", "directories", "tools", "memory", "stores", "traces", "formatters"]);
+  });
+});
+
+describe("libraryPackages", () => {
+  const libs = [
+    source("libs", "utils"),
+    source("libs", "core"),
+    source("libs", "kit"),
+    source("libs", "confirm-engine"),
+    source("libs", "cli-engine"),
+    source("types", "plugin-types"),
+    source("tools", "plugin-jira"),
+  ];
+
+  test("the libraries a plugin author imports, in LIBRARIES' order, and nothing else", () => {
+    expect(LIBRARIES).toEqual(["kit", "cli-engine", "utils"]);
+    expect(libraryPackages(libs).map((p) => [p.slug, p.group, p.version, p.description])).toEqual([
+      ["kit", "Libraries", "1.2.3", "What kit does."],
+      ["cli-engine", "Libraries", "1.2.3", "What cli-engine does."],
+      ["utils", "Libraries", "1.2.3", "What utils does."],
+    ]);
+  });
+
+  test("a listed library missing from packages/libs/ stops the build, naming it", () => {
+    expect(() => libraryPackages([source("libs", "kit"), source("libs", "utils")])).toThrow(
+      "catalog: the library cli-engine isn't in packages/libs/ (LIBRARIES in apps/docs/src/lib/catalog.ts)",
+    );
+  });
+
+  test("a library without a description stops the build, as a catalog package does", () => {
+    expect(() => libraryPackages(libs.map((s) => (s.dir === "kit" ? { ...s, manifest: { ...s.manifest, description: "" } } : s)))).toThrow(
+      "catalog: @mercury-fw/kit has no description in its package.json",
+    );
   });
 });

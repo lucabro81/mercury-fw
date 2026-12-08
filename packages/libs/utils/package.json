@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/utils",
   "version": "0.82.2",
+  "description": "Helpers for a plugin wrapping a command-line tool: downloading its pinned binary, reading the login it declares.",
   "license": "MIT",
   "repository": {
     "type": "git",

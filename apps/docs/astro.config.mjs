@@ -6,7 +6,7 @@ import starlight from "@astrojs/starlight";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
 import starlightLlmsTxt from "starlight-llms-txt";
 import { catalogGroups } from "./src/lib/catalog.ts";
-import { repoCatalog } from "./src/lib/catalog-data.ts";
+import { repoCatalog, repoLibraries } from "./src/lib/catalog-data.ts";
 
 /** The catalog in the sidebar: its index, then a collapsed group per folder of packages. */
 const catalogSidebar = [
@@ -74,7 +74,16 @@ export default defineConfig({
         { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
         { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
         { label: "Composing the app", items: catalogSidebar },
-        { label: "Your plugins", items: [{ autogenerate: { directory: "your-plugins" } }] },
+        {
+          label: "Your plugins",
+          items: [
+            "your-plugins/local-plugin",
+            "your-plugins/writing-plugins",
+            "your-plugins/primitives",
+            "your-plugins/public-plugin",
+            { label: "Libraries", collapsed: true, items: repoLibraries().map((lib) => `your-plugins/libraries/${lib.slug}`) },
+          ],
+        },
         { label: "Cookbook", items: [{ autogenerate: { directory: "cookbook" } }] },
         {
           label: "Reference",

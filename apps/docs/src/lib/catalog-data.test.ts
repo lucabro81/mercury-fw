@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { catalogPackage, packageSources, repoCatalog } from "./catalog-data.ts";
+import { catalogPackage, packageSources, repoCatalog, repoLibraries } from "./catalog-data.ts";
 
 describe("packageSources", () => {
   // Guards against a stray file in packages/ or in a bucket (macOS leaves
@@ -64,6 +64,14 @@ describe("repoCatalog, on this repo", () => {
     expect(catalogPackage("wiki").env.map((e) => e.name)).toEqual(["WIKI_VAULT_PATH"]);
     expect(catalogPackage("plugin-jira").env).toEqual([
       { name: "JIRA_SITE_URL", description: "the Jira site the issue links point to (https://<site>.atlassian.net)", required: true },
+    ]);
+  });
+
+  test("the libraries are kit, cli-engine and utils, read from packages/libs/", () => {
+    expect(repoLibraries().map((p) => [p.package, p.path.endsWith(`/packages/libs/${p.slug}`)])).toEqual([
+      ["@mercury-fw/kit", true],
+      ["@mercury-fw/cli-engine", true],
+      ["@mercury-fw/utils", true],
     ]);
   });
 

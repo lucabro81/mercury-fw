@@ -31,15 +31,17 @@ const jira: CatalogPackage = {
   path: "/repo/packages/tools/plugin-jira",
 };
 
-/** The pages of the catalog, by repo-relative folder. */
+/** The site's pages of some packages, by repo-relative folder. */
 const PAGES: Record<string, string> = {
-  "packages/tools/plugin-jira": "plugin-jira",
-  "packages/auth/auth-oidc": "auth-oidc",
-  "packages/directories/directory-static": "directory-static",
+  "packages/tools/plugin-jira": "plugins/plugin-jira/",
+  "packages/auth/auth-oidc": "plugins/auth-oidc/",
+  "packages/directories/directory-static": "plugins/directory-static/",
+  "packages/libs/utils": "your-plugins/libraries/utils/",
 };
 
-const ctx = (pkg: CatalogPackage = jira): ReadmeContext => ({
+const ctx = (pkg: CatalogPackage = jira, page = `plugins/${pkg.slug}/`): ReadmeContext => ({
   pkg,
+  page,
   repoPath: `packages/${pkg.bucket}/${pkg.slug}`,
   pageOf: (folder) => PAGES[folder],
 });
@@ -118,6 +120,19 @@ describe("readmePage", () => {
     expect(readmePage("# X\n\nSee [cli-engine](../../libs/cli-engine).\n", ctx())).toContain(
       "[cli-engine](https://github.com/lucabro81/mercury-fw/tree/main/packages/libs/cli-engine)",
     );
+  });
+
+  test("a page deeper in the site links relative to its own address", () => {
+    const kit: CatalogPackage = { ...jira, package: "@mercury-fw/kit", slug: "kit", bucket: "libs", env: [], commands: [] };
+    const page = readmePage(
+      "# Kit\n\nThe contracts. On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-fw/your-plugins/libraries/kit/).\n\nSee [Context](https://lucabro81.github.io/mercury-fw/concepts/context/), [utils](../utils) and [Jira](../../tools/plugin-jira#logins).\n",
+      ctx(kit, "your-plugins/libraries/kit/"),
+    );
+    expect(page).toContain("[Context](../../../concepts/context/)");
+    expect(page).toContain("[utils](../utils/)");
+    expect(page).toContain("[Jira](../../../plugins/plugin-jira/#logins)");
+    expect(page).not.toContain("its page");
+    expect(readmePage("# K\n\nThe [home](https://lucabro81.github.io/mercury-fw/).\n", ctx(kit, "your-plugins/libraries/kit/"))).toContain("[home](../../../)");
   });
 
   test("anchors and other sites are left as they are", () => {
