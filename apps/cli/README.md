@@ -388,7 +388,7 @@ A package can add commands to `mfw`: it declares them in its own `package.json`,
 
 `mfw` refuses to run anything in an app whose packages declare something it can't use, and lists every problem: a malformed declaration, a name of `mfw`'s own commands, the same name from two packages, or a `container` command from a devDependency (the image installs without them). A dependency not installed yet has no commands, and an unknown command names the ones missing (`bun install` brings them).
 
-Writing such a command for a plugin is in the [plugin guide](https://lucabro81.github.io/mercury-fw/concepts/writing-plugins/#a-command-for-mfw).
+Writing such a command for a plugin is in the [plugin guide](https://lucabro81.github.io/mercury-fw/your-plugins/writing-plugins/#a-command-for-mfw).
 
 ## Help
 

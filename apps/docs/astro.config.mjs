@@ -5,11 +5,30 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
 import starlightLlmsTxt from "starlight-llms-txt";
+import { catalogGroups } from "./src/lib/catalog.ts";
+import { repoCatalog } from "./src/lib/catalog-data.ts";
+
+/** The catalog in the sidebar: its index, then a collapsed group per folder of packages. */
+const catalogSidebar = [
+  { label: "All packages", slug: "plugins" },
+  ...catalogGroups(repoCatalog()).map((group) => ({
+    label: group.label,
+    collapsed: true,
+    items: group.packages.map((pkg) => `plugins/${pkg.slug}`),
+  })),
+];
 
 export default defineConfig({
   site: "https://lucabro81.github.io",
   base: "/mercury-fw",
   trailingSlash: "always",
+  // Pages that moved to Your plugins, still found at their old address.
+  redirects: {
+    "/getting-started/local-plugin/": "/mercury-fw/your-plugins/local-plugin/",
+    "/getting-started/public-plugin/": "/mercury-fw/your-plugins/public-plugin/",
+    "/concepts/writing-plugins/": "/mercury-fw/your-plugins/writing-plugins/",
+    "/concepts/primitives/": "/mercury-fw/your-plugins/primitives/",
+  },
   integrations: [
     starlight({
       title: "Mercury Framework",
@@ -52,8 +71,10 @@ export default defineConfig({
         starlightLlmsTxt(),
       ],
       sidebar: [
-        { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
         { label: "Concepts", items: [{ autogenerate: { directory: "concepts" } }] },
+        { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
+        { label: "Composing the app", items: catalogSidebar },
+        { label: "Your plugins", items: [{ autogenerate: { directory: "your-plugins" } }] },
         { label: "Cookbook", items: [{ autogenerate: { directory: "cookbook" } }] },
         {
           label: "Reference",
@@ -65,7 +86,6 @@ export default defineConfig({
             typeDocSidebarGroup,
           ],
         },
-        { label: "Plugins", items: [{ autogenerate: { directory: "plugins" } }] },
         { label: "Changelog", link: "/changelog/" },
       ],
     }),

@@ -41,7 +41,7 @@ an `AGENTS.md` and the `mercury-plugin` skill, for a coding assistant working on
 |---|---|
 | `--name <name>` | The app's name. |
 | `--assistant-name <name>` | The assistant's name (default `Mercury`). |
-| `--role <text>` | Completes "You are <name>, …" (default `an internal assistant`). |
+| `--role <text>` | Completes `You are <name>, …` (default `an internal assistant`). |
 | `--channels <ids>` | Comma-separated: `google-chat`, `http`. |
 | `--plugins <ids>` | Comma-separated: `jira`, `bitbucket`, `atlassian-admin`, `zitadel`, `web-search`, `confluence`. |
 | `--auth <id>` | The HTTP channel's auth provider, `oidc` or `static`. Required with `http`. |
@@ -153,7 +153,7 @@ bunx mfw plugin create tool guest-wifi
 
 Writes `AGENTS.md` and the `mercury-plugin` skill (`.claude/skills/`, `.agents/skills/`) into an app made before
 `mfw create` wrote them, keeping any file already there. See
-[Writing a plugin](../../concepts/writing-plugins/#with-a-coding-assistant).
+[Writing a plugin](../../your-plugins/writing-plugins/#with-a-coding-assistant).
 
 ### `mfw local-packages <folder>` / `--off`
 
@@ -207,4 +207,4 @@ own, each with its package.
 When a package declares something `mfw` can't use (a malformed declaration, a name of `mfw`'s own commands, the same
 name from two packages, a `container` command from a devDependency, which the app's image doesn't install), `mfw`
 runs nothing in that app and lists every problem. Writing one for your plugin is in
-[Writing a plugin](../../concepts/writing-plugins/#a-command-for-mfw).
+[Writing a plugin](../../your-plugins/writing-plugins/#a-command-for-mfw).

@@ -131,7 +131,7 @@ vectorIndex: qdrantIndex(),
 ```
 
 Left out, the agent keeps no long-term memory, and `memory()` and `corrections()`, which need it, can't be declared:
-a plugin that needs it (`needs: ["vectorIndex"]`) stops the agent at startup when it's left out (see [What a plugin can use](../../concepts/primitives/)). An index that can't start leaves the agent the same
+a plugin that needs it (`needs: ["vectorIndex"]`) stops the agent at startup when it's left out (see [What a plugin can use](../../your-plugins/primitives/)). An index that can't start leaves the agent the same
 way, said once in the log; an index that isn't answering yet only delays the memory until it does.
 
 ## `conversationStore`
