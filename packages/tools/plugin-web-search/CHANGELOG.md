@@ -1,5 +1,12 @@
 # @mercury-fw/plugin-web-search
 
+## 0.5.1
+
+### Patch Changes
+
+- 7ed74ff: - README: the package's full documentation (adding it, what it needs in production), also its page on the docs site
+  - `package.json`: a `description`
+
 ## 0.5.0
 
 ### Minor Changes

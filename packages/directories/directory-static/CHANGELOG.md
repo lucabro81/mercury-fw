@@ -1,5 +1,13 @@
 # @mercury-fw/directory-static
 
+## 0.1.4
+
+### Patch Changes
+
+- 7ed74ff: - README: the package's full documentation (adding it, what it needs in production), also its page on the docs site
+  - `package.json`: a `description`
+- 7ed74ff: - `package.json`: the environment variables the package reads, in `mercury.env`
+
 ## 0.1.3
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @mercury-fw/kit
 
+## 0.82.2
+
+### Patch Changes
+
+- 7ed74ff: - README: links to the docs site's Your plugins section (Writing a plugin, What a plugin can use)
+  - @mercury-fw/plugin-types@0.82.2
+  - @mercury-fw/channel-types@0.82.2
+
 ## 0.82.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @mercury-fw/plugin-jira
 
+## 0.9.1
+
+### Patch Changes
+
+- 7ed74ff: - README: the package's full documentation (adding it, what it needs in production), also its page on the docs site
+  - `package.json`: a `description`
+- 7ed74ff: - `package.json`: the environment variables the package reads, in `mercury.env`
+
 ## 0.9.0
 
 ### Minor Changes

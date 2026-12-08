@@ -1,5 +1,19 @@
 # model-bench
 
+## 0.0.40
+
+### Patch Changes
+
+- Updated dependencies [7ed74ff]
+- Updated dependencies [7ed74ff]
+- Updated dependencies [7ed74ff]
+  - @mercury-fw/plugin-jira@0.9.1
+  - @mercury-fw/formatter@0.82.2
+  - @mercury-fw/cli@0.82.2
+  - @mercury-fw/core@0.82.2
+  - @mercury-fw/plugin-types@0.82.2
+  - @mercury-fw/cli-engine@0.82.2
+
 ## 0.0.39
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @mercury-fw/cli
 
+## 0.82.2
+
+### Patch Changes
+
+- 7ed74ff: - `mfw create` with the ZITADEL directory: `ZITADEL_AUTH_PROVIDER` in the env example
+  - README: the commands of the app's packages (`mfw vault`, `mfw qdrant`, `mfw google-chat`, `mfw auth-static`) explained in their packages' READMEs, listed on the docs site
+- Updated dependencies [7ed74ff]
+  - @mercury-fw/kit@0.82.2
+  - @mercury-fw/core@0.82.2
+  - @mercury-fw/utils@0.82.2
+
 ## 0.82.1
 
 ### Patch Changes

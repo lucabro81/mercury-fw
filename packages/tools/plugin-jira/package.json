@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/plugin-jira",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Searches, reads, creates, moves, assigns and comments Jira issues, and deletes one only after confirmation.",
   "license": "MIT",
   "repository": {

@@ -1,5 +1,15 @@
 # @mercury-fw/store-qdrant
 
+## 0.82.2
+
+### Patch Changes
+
+- 7ed74ff: - README: the package's full documentation (adding it, what it needs in production), also its page on the docs site
+  - `package.json`: a `description`
+- 7ed74ff: - README: the package's `mfw` command documented in full (`mfw vault`, `mfw qdrant`, `mfw google-chat set-key`, `mfw auth-static new-token`)
+- 7ed74ff: - `package.json`: the environment variables the package reads, in `mercury.env`
+  - @mercury-fw/channel-types@0.82.2
+
 ## 0.82.1
 
 ### Patch Changes

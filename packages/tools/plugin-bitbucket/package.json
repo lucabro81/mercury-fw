@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/plugin-bitbucket",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Lists and reads Bitbucket pull requests, read-only.",
   "license": "MIT",
   "repository": {

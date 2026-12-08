@@ -1,5 +1,13 @@
 # @mercury-fw/trace-jsonl
 
+## 0.82.2
+
+### Patch Changes
+
+- 7ed74ff: - README: the package's full documentation (adding it, what it needs in production), also its page on the docs site
+  - `package.json`: a `description`
+  - @mercury-fw/channel-types@0.82.2
+
 ## 0.82.1
 
 ### Patch Changes

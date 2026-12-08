@@ -1,5 +1,12 @@
 # @mercury-fw/cli-engine
 
+## 0.82.2
+
+### Patch Changes
+
+- @mercury-fw/plugin-types@0.82.2
+- @mercury-fw/utils@0.82.2
+
 ## 0.82.1
 
 ### Patch Changes

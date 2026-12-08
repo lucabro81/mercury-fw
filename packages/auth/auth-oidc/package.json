@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/auth-oidc",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Tells the HTTP channel who is calling, from a token a login service such as ZITADEL, Google or Keycloak signed.",
   "license": "MIT",
   "repository": {
