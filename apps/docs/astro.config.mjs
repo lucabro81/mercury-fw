@@ -86,6 +86,7 @@ export default defineConfig({
             { label: "Libraries", collapsed: true, items: repoLibraries().map((lib) => `your-plugins/libraries/${lib.slug}`) },
           ],
         },
+        { label: "In production", items: [{ autogenerate: { directory: "in-production" } }] },
         { label: "Cookbook", items: [{ autogenerate: { directory: "cookbook" } }] },
         {
           label: "Reference",

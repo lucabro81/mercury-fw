@@ -59,7 +59,7 @@ curl -sN -X POST http://localhost:4100/turn \
 Five messages, on qwen3.8:27b: the two crashes and the broken search came back as `bug`, the dark theme as `request`,
 and "How do I change my password?" as `request` instead of `question`; one summary still told what the agent had
 looked up. The shape is always right, the judgement is the model's: write the cases that matter to you as an e2e test
-(`mfw e2e`, with `expect.output(...)`) and run it several times before trusting a version.
+([`mfw e2e`](../../in-production/testing/), with `expect.output(...)`) and run it several times before trusting a version.
 
 An app that only triages doesn't need the wiki or the long-term memory every new app gets: leave them out of
 `plugins` and of the profile, and the model has nothing to look up.

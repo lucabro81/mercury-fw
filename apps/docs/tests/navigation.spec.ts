@@ -18,6 +18,8 @@ test("the header marks only the section a page belongs to", async ({ page }) => 
   await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Packages"]);
   await page.goto("your-plugins/writing-plugins/");
   await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Docs"]);
+  await page.goto("in-production/server/");
+  await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveText(["Docs"]);
   await page.goto("");
   await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveCount(0);
 });

@@ -168,4 +168,4 @@ The type check catches it first: a channel's type says what it takes (`ChannelPl
 take. The terminal (`mfw repl`) takes them all and prints the value as JSON.
 
 An e2e test checks an output on the HTTP channel with `expect.output` and `expect.outputError` (see
-[the CLI's `mfw e2e`](https://github.com/lucabro81/mercury-fw/tree/main/apps/cli#mfw-e2e-tests---repeat-n)).
+[`mfw e2e`](../../in-production/testing/)).
