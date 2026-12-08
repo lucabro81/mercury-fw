@@ -3,11 +3,15 @@
  * arguments and options, and the help for each level (`mfw --help`,
  * `mfw vault --help`, `mfw vault write-curated --help`). Parsing and
  * validation happen here, before anything runs; what a command does lives in
- * `create` (passed in) and `app/commands.ts`.
+ * `create` (passed in) and `app/commands.ts`. Inside an app, the commands its
+ * packages declare (`app/package-commands.ts`) are listed in the help and
+ * handed everything typed after their name, untouched: their script owns its
+ * arguments and its help.
  */
 import { Argument, Command, CommanderError, InvalidArgumentError, Option, type OutputConfiguration } from "commander";
 import { toCreateArgs, type CreateArgs, type CreateOptions } from "./args.ts";
 import { appCommands, RESET_TARGETS, type ResetTarget } from "./app/commands.ts";
+import type { AppPackageCommands } from "./app/package-commands.ts";
 import { pluginKindsHelp } from "./app/plugin-create.ts";
 import { PLUGIN_KINDS } from "./plugin/kinds.ts";
 import { CATALOG } from "./catalog.ts";
@@ -25,7 +29,12 @@ export type ProgramHandlers = {
   upgrade: () => Promise<number>;
   /** The app the app commands act on; throws outside one. */
   app: () => AppCommands;
+  /** What the app's packages declare, given mfw's own command names; undefined outside an app. */
+  packageCommands: (builtIns: string[]) => AppPackageCommands | undefined;
 };
+
+/** The help's heading over the commands of the app's packages. */
+const PACKAGE_COMMANDS = "Commands from the app's packages:";
 
 /** A parser for `flag`'s value: a positive whole number, kept as typed. */
 function positiveInt(flag: string): (value: string) => string {
@@ -451,6 +460,23 @@ export async function runProgram(argv: string[], handlers: ProgramHandlers, outp
   const result = { code: 0 };
   const program = buildProgram(handlers, result);
   const writeErr = output?.writeErr ?? ((s: string) => process.stderr.write(s));
+  const packages = handlers.packageCommands(program.commands.map((c) => c.name()));
+  if (packages !== undefined && packages.problems.length > 0) {
+    writeErr(`The app's packages declare mfw commands that can't be used:\n${packages.problems.map((p) => `  ${p}\n`).join("")}`);
+    return 1;
+  }
+  for (const c of packages?.commands ?? []) {
+    program.command(c.name).summary(`${c.description} (${c.package})`).helpGroup(PACKAGE_COMMANDS);
+  }
+  const declared = packages?.commands.find((c) => c.name === argv[0]);
+  if (declared !== undefined) {
+    try {
+      return await handlers.app().packageCommand(declared, argv.slice(1));
+    } catch (err) {
+      writeErr(`${err instanceof Error ? err.message : String(err)}\n`);
+      return 1;
+    }
+  }
   const configure = (cmd: Command): void => {
     cmd.exitOverride();
     if (output !== undefined) cmd.configureOutput(output);
@@ -465,7 +491,12 @@ export async function runProgram(argv: string[], handlers: ProgramHandlers, outp
     await program.parseAsync(argv, { from: "user" });
     return result.code;
   } catch (err) {
-    if (err instanceof CommanderError) return err.exitCode;
+    if (err instanceof CommanderError) {
+      if (err.code === "commander.unknownCommand" && packages !== undefined && packages.notInstalled.length > 0) {
+        writeErr(`Not installed yet, so their commands aren't here: ${packages.notInstalled.join(", ")} (run bun install)\n`);
+      }
+      return err.exitCode;
+    }
     writeErr(`${err instanceof Error ? err.message : String(err)}\n`);
     return 1;
   }

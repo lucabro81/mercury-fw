@@ -5,10 +5,11 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { CreateArgs } from "./args.ts";
+import type { AppPackageCommands, PackageCommand } from "./app/package-commands.ts";
 import { runProgram, type AppCommands } from "./program.ts";
 
 /** Handlers that record what they receive, and captured output. */
-function harness({ code = 0, appError }: { code?: number; appError?: string } = {}) {
+function harness({ code = 0, appError, packages }: { code?: number; appError?: string; packages?: AppPackageCommands } = {}) {
   const calls: unknown[][] = [];
   const record =
     (name: string) =>
@@ -36,7 +37,9 @@ function harness({ code = 0, appError }: { code?: number; appError?: string } = 
     e2e: record("e2e"),
     pluginCreate: record("pluginCreate"),
     agentFiles: record("agentFiles"),
+    packageCommand: record("packageCommand"),
   };
+  const builtIns: string[][] = [];
   const out: string[] = [];
   const err: string[] = [];
   const run = (...argv: string[]) =>
@@ -55,10 +58,14 @@ function harness({ code = 0, appError }: { code?: number; appError?: string } = 
           if (appError !== undefined) throw new Error(appError);
           return app;
         },
+        packageCommands: (names: string[]) => {
+          builtIns.push(names);
+          return packages;
+        },
       },
       { writeOut: (s) => void out.push(s), writeErr: (s) => void err.push(s) },
     );
-  return { run, calls, out: () => out.join(""), err: () => err.join("") };
+  return { run, calls, builtIns, out: () => out.join(""), err: () => err.join("") };
 }
 
 describe("create", () => {
@@ -343,5 +350,75 @@ describe("upgrade", () => {
     expect(await h.run("upgrade", "0.30.0")).toBe(1);
     expect(h.err()).toContain("too many arguments");
     expect(h.calls).toEqual([]);
+  });
+});
+
+describe("the commands of the app's packages", () => {
+  const bench: PackageCommand = { name: "bench", package: "@mercury-fw/model-bench", script: "src/bin.ts", description: "measures models on agentic tasks", runsIn: "host", dev: true };
+  const wifi: PackageCommand = { name: "guest-wifi", package: "@my-agent/plugin-guest-wifi", script: "wifi-cli.ts", description: "the guest network", runsIn: "container", dev: false };
+  const packages = (over: Partial<AppPackageCommands> = {}): AppPackageCommands => ({ commands: [bench, wifi], problems: [], notInstalled: [], ...over });
+
+  test("mfw's own commands are what no package may take", async () => {
+    const h = harness({ packages: packages() });
+    await h.run("start");
+    expect(h.builtIns[0]).toEqual(expect.arrayContaining(["create", "start", "credentials", "identity", "reset", "e2e", "plugin"]));
+    expect(h.builtIns[0]).not.toContain("bench");
+  });
+
+  test("every argument after the name reaches the command untouched: options, --, values like flags", async () => {
+    const h = harness({ packages: packages() });
+    expect(await h.run("bench", "run", "jira", "--models", "a,b", "--", "-x", "--help")).toBe(0);
+    expect(h.calls).toEqual([["packageCommand", bench, ["run", "jira", "--models", "a,b", "--", "-x", "--help"]]]);
+  });
+
+  test("--help after the name is the command's: it reaches the script", async () => {
+    const h = harness({ packages: packages() });
+    await h.run("guest-wifi", "--help");
+    expect(h.calls).toEqual([["packageCommand", wifi, ["--help"]]]);
+  });
+
+  test("the command's exit code comes back", async () => {
+    expect(await harness({ code: 3, packages: packages() }).run("bench")).toBe(3);
+  });
+
+  test("mfw --help lists them in a section of their own, with description and package", async () => {
+    const h = harness({ packages: packages() });
+    expect(await h.run("--help")).toBe(0);
+    const help = h.out();
+    const section = help.slice(help.indexOf("Commands from the app's packages:")).replace(/\s+/g, " ");
+    expect(section).toContain("bench");
+    expect(section).toContain("measures models on agentic tasks (@mercury-fw/model-bench)");
+    expect(section).toContain("guest-wifi");
+    expect(section).toContain("the guest network (@my-agent/plugin-guest-wifi)");
+    expect(help.slice(0, help.indexOf("Commands from the app's packages:"))).not.toContain("bench");
+  });
+
+  test("outside an app there are none, and the help has no such section", async () => {
+    const h = harness();
+    expect(await h.run("--help")).toBe(0);
+    expect(h.out()).not.toContain("Commands from the app's packages");
+  });
+
+  test("a typo suggests a package's command too", async () => {
+    const h = harness({ packages: packages() });
+    await h.run("bnech");
+    expect(h.err()).toContain("Did you mean bench?");
+  });
+
+  test("an unknown command names the dependencies not installed yet", async () => {
+    const h = harness({ packages: packages({ commands: [wifi], notInstalled: ["@mercury-fw/model-bench"] }) });
+    expect(await h.run("bench")).toBe(1);
+    expect(h.err()).toContain("unknown command 'bench'");
+    expect(h.err()).toContain("Not installed yet, so their commands aren't here: @mercury-fw/model-bench (run bun install)");
+  });
+
+  test("a problem in what the packages declare stops every command before anything runs", async () => {
+    const problems = [`@acme/a and @acme/b both declare "sync"`, `@acme/c declares "start", one of mfw's own commands`];
+    for (const argv of [["start"], ["bench", "run"], ["--help"]]) {
+      const h = harness({ packages: packages({ problems }) });
+      expect(await h.run(...argv)).toBe(1);
+      expect(h.err()).toContain(`The app's packages declare mfw commands that can't be used:\n  ${problems[0]}\n  ${problems[1]}`);
+      expect(h.calls).toEqual([]);
+    }
   });
 });

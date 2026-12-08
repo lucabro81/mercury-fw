@@ -11,6 +11,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { appCliCredentials, cliUserId, volumePath, type CliCredentials } from "@mercury-fw/utils";
 import { readServiceAccountKey, setEnvVar } from "./credentials.ts";
 import type { App } from "./find-app.ts";
+import type { PackageCommand } from "./package-commands.ts";
 import { pluginCreate, type PluginCreateArgs } from "./plugin-create.ts";
 import { agentFiles } from "../agent-files.ts";
 import { copyPacks, LOCAL_PACKS_DIR, readPacks, withLocalOverrides, withoutLocalOverrides } from "./local-packages.ts";
@@ -20,8 +21,8 @@ import { openReplSession } from "../e2e/session.ts";
 import { openHttpSession, surfaceUrlFromPs } from "../e2e/http-session.ts";
 
 export type AppDeps = {
-  /** Runs `argv` in `cwd` on the user's terminal (stdin, stdout, stderr) and returns its exit code. */
-  run: (argv: string[], opts: { cwd: string }) => Promise<number>;
+  /** Runs `argv` in `cwd` on the user's terminal (stdin, stdout, stderr), with `env` on top of this process's environment, and returns its exit code. */
+  run: (argv: string[], opts: { cwd: string; env?: Record<string, string> }) => Promise<number>;
   /** Runs `argv` in `cwd` and returns its stdout; throws when it fails. */
   capture: (argv: string[], opts: { cwd: string }) => Promise<string>;
   /** Asks the user `question` and returns the answer as typed. */
@@ -74,8 +75,15 @@ function startCalls(noCache: boolean, recreate: boolean): string[][] {
   return noCache ? [[...COMPOSE, "build", "--no-cache"], up] : [up];
 }
 
-/** The commands bound to `app`, each returning its exit code. */
-export function appCommands(app: App, deps: AppDeps) {
+/** Whether `args` ask a command for its help: `-h` or `--help` before any `--`. */
+function asksForHelp(args: string[]): boolean {
+  const end = args.indexOf("--");
+  return (end === -1 ? args : args.slice(0, end)).some((a) => a === "-h" || a === "--help");
+}
+
+/** The commands bound to `app`, each returning its exit code; `cwd` is the
+ * folder mfw runs in, where a package's host command runs. */
+export function appCommands(app: App, deps: AppDeps, cwd: string = app.dir) {
   /** Runs `calls` in order from the app's folder, stopping at the first that fails; returns its exit code, 0 if none did. */
   const runAll = async (calls: string[][]): Promise<number> => {
     for (const argv of calls) {
@@ -107,6 +115,17 @@ export function appCommands(app: App, deps: AppDeps) {
     memory: (args: string[]) => oneOff(["bun", MEMORY_CLI, ...args]),
     /** `args` is the account links CLI's own command line (`links`, `link <identity> <owner>`, `unlink <identity>`). */
     identity: (args: string[]) => oneOff(["bun", IDENTITY_CLI, ...args]),
+    /** Runs a command one of the app's packages declares, with `args` as
+     * typed after its name: on the host with Bun from `cwd` (the app's folder
+     * in `MFW_APP_DIR`), or in a one-off container of the app. Asking for help
+     * always runs on the host, so it never opens a container. */
+    packageCommand: (command: PackageCommand, args: string[]) => {
+      if (command.runsIn === "container" && !asksForHelp(args)) {
+        return oneOff(["bun", `node_modules/${command.package}/${command.script}`, ...args]);
+      }
+      const script = join(app.dir, "node_modules", command.package, command.script);
+      return deps.run(["bun", script, ...args], { cwd: command.runsIn === "host" ? cwd : app.dir, env: { MFW_APP_DIR: app.dir } });
+    },
     /** Deletes `target`'s volume once the user types the app's name, then
      * brings its service back up on an empty volume. The volume's real name
      * comes from the compose file, and a wrong answer deletes nothing. */
@@ -356,8 +375,8 @@ export function terminalDeps({
   output = process.stdout,
 }: { input?: NodeJS.ReadableStream; output?: NodeJS.WritableStream } = {}): AppDeps {
   return {
-    run: async (argv, { cwd }) => {
-      const proc = Bun.spawn(argv, { cwd, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    run: async (argv, { cwd, env }) => {
+      const proc = Bun.spawn(argv, { cwd, env: { ...process.env, ...env }, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
       return await proc.exited;
     },
     capture: async (argv, { cwd }) => {

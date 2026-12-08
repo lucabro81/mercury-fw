@@ -16,6 +16,7 @@ import { appVersions, cliVersion, newerCli, registryFrom } from "./versions.ts";
 import { appCommands, terminalDeps, type AppDeps } from "./app/commands.ts";
 import { copyPacks, readPacks, withLocalOverrides } from "./app/local-packages.ts";
 import { findApp, type App } from "./app/find-app.ts";
+import { appPackageCommands } from "./app/package-commands.ts";
 import { askAnswers, DEFAULT_ASSISTANT_NAME, DEFAULT_ROLE, type Answers } from "./wizard.ts";
 import { finishApp, finishMessage, spawnRun, type Run } from "./finish.ts";
 import { findStarter, STARTERS } from "./starters.ts";
@@ -276,6 +277,15 @@ export async function main(
   return runProgram(argv, {
     create: (args) => create(args, rawCreateArgs, relaunch, globalInstall, run),
     upgrade: () => upgrade(relaunch),
-    app: () => appCommands(findApp(cwd), deps ?? terminalDeps()),
+    app: () => appCommands(findApp(cwd), deps ?? terminalDeps(), cwd),
+    packageCommands: (builtIns) => {
+      let app: App;
+      try {
+        app = findApp(cwd);
+      } catch {
+        return undefined;
+      }
+      return appPackageCommands(app.dir, builtIns);
+    },
   });
 }
