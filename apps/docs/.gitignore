@@ -6,3 +6,5 @@ test-results/
 playwright-report/
 # The catalog pages scripts/packages.ts writes from the packages' READMEs.
 src/content/docs/plugins/*.md
+# The libraries' pages, written the same way.
+src/content/docs/your-plugins/libraries/

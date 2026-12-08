@@ -66,4 +66,4 @@ Confluence or Jira actually holds.
 ## From here
 
 - [Your first plugin](../../your-plugins/local-plugin/) gives the agent a tool of its own.
-- [The mfw CLI](../../reference/cli/#mfw-e2e-tests---repeat-n) has the rest of `mfw e2e`.
+- [Testing an agent](../../in-production/testing/) has the rest of `mfw e2e`.

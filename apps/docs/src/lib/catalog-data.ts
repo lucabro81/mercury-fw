@@ -4,7 +4,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { catalogPackages, type CatalogPackage, type PackageSource } from "./catalog.ts";
+import { catalogPackages, libraryPackages, type CatalogPackage, type PackageSource } from "./catalog.ts";
 
 /** The repo's `packages/`, from the docs workspace Astro runs in (bundling moves this module, so not relative to it). */
 export const PACKAGES = resolve(process.cwd(), "../../packages");
@@ -27,6 +27,11 @@ export function packageSources(root: string): PackageSource[] {
 /** The catalog's packages, by group and then by name. */
 export function repoCatalog(): CatalogPackage[] {
   return catalogPackages(packageSources(PACKAGES));
+}
+
+/** The libraries a plugin author imports, in the order the site lists them. */
+export function repoLibraries(): CatalogPackage[] {
+  return libraryPackages(packageSources(PACKAGES));
 }
 
 /** The package of one page, by its slug; throws for an unknown one. */

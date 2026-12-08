@@ -26,9 +26,11 @@ const REPO = "https://github.com/lucabro81/mercury-fw";
 /** What a page is made with besides the README. */
 export type ReadmeContext = {
   pkg: CatalogPackage;
+  /** The page's own address on the site, relative to its root (`plugins/plugin-jira/`). */
+  page: string;
   /** The README's folder, relative to the repo (`packages/tools/plugin-jira`). */
   repoPath: string;
-  /** The slug of the catalog page of a repo-relative folder, if it has one. */
+  /** The site address (as `page`) of a repo-relative folder's page, if it has one. */
   pageOf: (folder: string) => string | undefined;
 };
 
@@ -41,9 +43,17 @@ function text(node: RootContent | Root): string {
   return "";
 }
 
-/** Where a README link points once the README is a page under `/plugins/<slug>/`. */
+/** `target`, an address relative to the site's root, as a link from the page at `page`. */
+function fromPage(page: string, target: string): string {
+  const [path = "", hash] = target.split(/(?=#)/);
+  const relative = posix.relative(`/${page}`, `/${path}`);
+  const folder = path === "" || path.endsWith("/");
+  return `${relative === "" ? "./" : relative}${folder && relative !== "" ? "/" : ""}${hash ?? ""}`;
+}
+
+/** Where a README link points once the README is the page at `ctx.page`. */
 function rewrite(url: string, ctx: ReadmeContext): string {
-  if (url.startsWith(SITE)) return `../../${url.slice(SITE.length)}`;
+  if (url.startsWith(SITE)) return fromPage(ctx.page, url.slice(SITE.length));
   if (url.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("/")) return url;
   const hashAt = url.indexOf("#");
   const path = hashAt === -1 ? url : url.slice(0, hashAt);
@@ -51,8 +61,8 @@ function rewrite(url: string, ctx: ReadmeContext): string {
   const target = posix.normalize(posix.join(ctx.repoPath, path)).replace(/\/$/, "");
   if (target.startsWith("..")) return url;
   const folder = posix.basename(target) === "README.md" ? posix.dirname(target) : target;
-  const slug = ctx.pageOf(folder);
-  if (slug !== undefined) return `../${slug}/${hash}`;
+  const page = ctx.pageOf(folder);
+  if (page !== undefined) return fromPage(ctx.page, page + hash);
   const kind = posix.extname(target) === "" ? "tree" : "blob";
   return `${REPO}/${kind}/main/${target}${hash}`;
 }
@@ -60,8 +70,8 @@ function rewrite(url: string, ctx: ReadmeContext): string {
 /** `text` as Markdown that reads as written, in a table cell too: a backslash, `<` (a tag otherwise) and `|` (a cell's end) escaped. */
 const cell = (text: string) => text.replace(/[\\<|]/g, (c) => `\\${c}`);
 
-/** The facts the package declares, as Markdown. */
-function facts(pkg: CatalogPackage): string {
+/** The facts the package declares, as Markdown, for the page at `page`. */
+function facts(pkg: CatalogPackage, page: string): string {
   const lines = [
     `**Package** [\`${pkg.package}\`](https://www.npmjs.com/package/${pkg.package}), **version** ${pkg.version ?? "not published yet"}`,
     "",
@@ -79,18 +89,18 @@ function facts(pkg: CatalogPackage): string {
     const list = pkg.commands.map((c) => `\`mfw ${c.name}\`, ${cell(c.description)}`).join("; ");
     lines.push(
       "",
-      `**Commands** ([below](#commands), and in [the CLI's reference](../../reference/cli/#commands-from-the-apps-packages)): ${list}.`,
+      `**Commands** ([below](#commands), and in [the CLI's reference](${fromPage(page, "reference/cli/#commands-from-the-apps-packages")})): ${list}.`,
     );
   }
   return lines.join("\n");
 }
 
 /** Whether `node` is a paragraph linking to the page itself. */
-function linksToItself(node: RootContent, slug: string): boolean {
+function linksToItself(node: RootContent, page: string): boolean {
   if (node.type !== "paragraph") return false;
   let found = false;
   visit(node as Paragraph, "link", (link: Link) => {
-    if (link.url.replace(/#.*$/, "") === `${SITE}plugins/${slug}/`) found = true;
+    if (link.url.replace(/#.*$/, "") === `${SITE}${page}`) found = true;
   });
   return found;
 }
@@ -108,7 +118,7 @@ export function readmePage(readme: string, ctx: ReadmeContext): string {
   for (const [i, node] of tree.children.entries()) {
     if (i === titleAt) continue;
     if (node.type === "heading" && node.depth <= 2) skipping = node.depth === 2 && text(node).trim() === "Contents";
-    if (skipping || linksToItself(node, pkg.slug)) continue;
+    if (skipping || linksToItself(node, ctx.page)) continue;
     body.push(node);
   }
 
@@ -121,7 +131,7 @@ export function readmePage(readme: string, ctx: ReadmeContext): string {
     n.url = rewrite(n.url, ctx);
   });
   // The facts' links are written for the page already, so they go in after the rewrite.
-  const factNodes = (processor().parse(facts(pkg)) as Root).children;
+  const factNodes = (processor().parse(facts(pkg, ctx.page)) as Root).children;
   body.splice(introEnd, 0, ...factNodes);
 
 

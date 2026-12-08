@@ -66,7 +66,7 @@ included); the workspaces make Bun install with its isolated linker, and the Doc
 ### `mfw upgrade`
 
 Installs the latest `mfw` globally when it's newer than the one running. It touches only the global `mfw`: an
-app's framework, its own `mfw` included, moves with `bun update` inside the app.
+app's framework, its own `mfw` included, moves with its `package.json` ([Upgrading](../../in-production/upgrading/)).
 
 ## Run the app
 
@@ -164,7 +164,7 @@ registry, to try a change before it's published. `--off` goes back to the regist
 
 Runs end-to-end tests against the app's real model: each test sends messages to the agent and checks which tools it
 called, with what, and what it answered. The results depend on the model and on the app's data, so these tests
-belong on your machine, not in CI.
+belong on your machine, not in CI. [Testing an agent](../../in-production/testing/) explains them from zero.
 
 ```ts title="e2e/wifi.e2e.ts"
 import { e2e } from "@mercury-fw/cli/e2e";

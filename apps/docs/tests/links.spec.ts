@@ -85,3 +85,12 @@ test("a catalog page's Markdown carries the facts generated into it", () => {
   expect(md).toContain("`JIRA_SITE_URL`");
   expect(md).toContain("Required: the Jira site");
 });
+
+test("the generated reference covers the libraries a plugin author imports, next to the contracts", () => {
+  for (const lib of ["cli-engine", "utils"]) {
+    expect(existsSync(join(DIST, "reference", "api", "libs", lib, "index.html")), lib).toBe(true);
+  }
+  for (const lib of ["kit", "cli-engine", "utils"]) {
+    expect(existsSync(join(DIST, "your-plugins", "libraries", lib, "index.html")), lib).toBe(true);
+  }
+});

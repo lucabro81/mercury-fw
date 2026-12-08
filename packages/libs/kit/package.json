@@ -1,6 +1,7 @@
 {
   "name": "@mercury-fw/kit",
   "version": "0.82.2",
+  "description": "The plugin and channel contracts in one import, for whoever writes a Mercury plugin.",
   "type": "module",
   "license": "MIT",
   "repository": {

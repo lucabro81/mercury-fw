@@ -8,7 +8,7 @@ sidebar:
 A plugin is code the app hands to Mercury, and Mercury runs its `build` once, at startup. What `build` receives is
 the plugin's whole view of the agent: everything a plugin can use is in that object (`ctx`), and nothing else is
 reachable. These pieces are the **primitives**, and each one has a type in the plugin contract
-(`@mercury-fw/kit` exports them all), documented in the [contract's reference](../../reference/api/types/plugin-types/).
+([`@mercury-fw/kit`](../libraries/kit/) exports them all), documented in the [contract's reference](../../reference/api/types/plugin-types/).
 
 Some primitives every plugin gets. Others only exist when the app declares them in `mercury.config.ts` (a vector
 index, say), so a plugin that uses one asks for it by name in `needs`:
