@@ -129,24 +129,30 @@ describe("planNewPlugin", () => {
     expect(catalog).toContain(
       [
         "  {",
-        '    id: "guest-wifi",',
-        '    kind: "channel",',
+        '    id: "channel-guest-wifi",',
+        '    group: "channels",',
         '    package: "@mercury-fw/channel-guest-wifi",',
-        '    exportName: "guestWifiChannel",',
-        "    factory: true,",
-        '    env: [{ name: "GUEST_WIFI_PORT", comment: "The port the channel listens on (empty: 4200)" }],',
+        '    config: () => ({ imports: [{ names: "guestWifiChannel", package: "@mercury-fw/channel-guest-wifi" }], channel: "guestWifiChannel()" }),',
         "  },",
         "];",
       ].join("\n"),
     );
-    expect(writes.get("apps/cli/src/catalog.test.ts")).toContain('      "directory:zitadel",\n      "channel:guest-wifi",\n    ]);');
+    expect(writes.get("apps/cli/src/catalog.test.ts")).toContain('      "traces:trace-jsonl",\n      "channels:channel-guest-wifi",\n    ]);');
     expect(JSON.parse(writes.get("apps/cli/package.json")!).devDependencies["@mercury-fw/channel-guest-wifi"]).toBe("workspace:*");
     expect([...writes.keys()].filter((p) => p.startsWith("apps/docs/"))).toEqual([]);
   });
 
-  test("--catalog for a CLI plugin: it is trusted by the app, through the catalog's tool kind", () => {
+  test("--catalog for a CLI plugin: a tool, trusted by the app for the CLI it downloads", () => {
     const { writes } = plan({ kind: "cli", name: "acme", catalog: true, cli: { binary: "acme", repo: "acme/acme-cli", version: "1.2.3" } });
-    expect(writes.get("apps/cli/src/catalog.ts")).toContain('    kind: "tool",\n    package: "@mercury-fw/plugin-acme",\n    exportName: "acmePlugin",\n    factory: true,\n    env: [],');
+    expect(writes.get("apps/cli/src/catalog.ts")).toContain(
+      [
+        '    id: "plugin-acme",',
+        '    group: "tools",',
+        '    package: "@mercury-fw/plugin-acme",',
+        '    config: () => ({ imports: [{ names: "acmePlugin", package: "@mercury-fw/plugin-acme" }], plugin: "acmePlugin()" }),',
+        '    trusts: ["@mercury-fw/plugin-acme"],',
+      ].join("\n"),
+    );
   });
 
   test("refuses --catalog for a kind mfw create doesn't offer", () => {

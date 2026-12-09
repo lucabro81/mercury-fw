@@ -63,11 +63,8 @@ describe("CATALOG", () => {
     ]);
   });
 
-  test("entries are in the groups' order, and every group has some", () => {
-    const order = CATALOG_GROUPS.map((g) => g.group);
-    const seen = CATALOG.map((e) => order.indexOf(e.group));
-    expect(seen).toEqual([...seen].sort((a, b) => a - b));
-    for (const group of order) expect(CATALOG.some((e) => e.group === group)).toBe(true);
+  test("every group has some", () => {
+    for (const { group } of CATALOG_GROUPS) expect(CATALOG.some((e) => e.group === group)).toBe(true);
   });
 
   test("an entry's id is its package's name without the scope, and its group the package's folder", () => {
