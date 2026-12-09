@@ -31,7 +31,7 @@ function repoPackages(): Array<{ bucket: string; dir: string; pkg: Record<string
 const NOT_OFFERED: Record<string, string> = {
   // `mfw create` adds it when a chosen tool hands over lists with starting rules.
   "@mercury-fw/formatter": "added with a tool's formatter rules",
-  // A conversation strategy in place of conversation-window: a choice between two packages for one slot.
+  // A conversation strategy in place of conversation-window: a choice between two packages for one slot (#448).
   "@mercury-fw/context-files": "an alternative to conversation-window",
 };
 
