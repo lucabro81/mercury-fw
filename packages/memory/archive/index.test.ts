@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { PLUGIN_API_VERSION, type ConversationStore, type PluginRuntimeContext, type StoredMessage, type TurnRecord } from "@mercury-fw/plugin-types";
 import { archive } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 
 /** A store keeping what's appended, failing with `fail` when set. */
 function store(fail?: Error) {
@@ -104,5 +105,12 @@ describe("archive", () => {
   it("rejects when the store does", async () => {
     const { s } = store(new Error("qdrant down"));
     await expect((await built(s))(turn)).rejects.toThrow("qdrant down");
+  });
+});
+
+describe("archive's package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("declares the conversation store it needs, as the plugin does", () => {
+    expect(pkg.mercury.needs).toEqual(archive().needs!);
   });
 });

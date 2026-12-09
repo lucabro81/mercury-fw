@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { PLUGIN_API_VERSION, type ConversationStore, type PluginRuntimeContext, type StoredMessage, type ToolLog } from "@mercury-fw/plugin-types";
 import { conversationWindow } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 
 /** A store holding `messages` of alice's conversation `c1`, newest first as a `desc` read gets them; `fail` makes reads reject. */
 function storeOf(messages: Array<Partial<StoredMessage>>, fail?: Error) {
@@ -150,5 +151,14 @@ describe("conversationWindow", () => {
     expect(asked).toEqual([{ person: "static:alice", sessionKey: "c1" }]);
     expect(contributions.toolStatusDescribers!.recall_tool_calls!({}, (key) => key)).toBe("conversation-window.status.recall");
     expect(conversationWindow().messages!["conversation-window.status.recall"]).toBe("Checking my memory…");
+  });
+});
+
+describe("conversation-window's package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("needs nothing, and uses the conversation store the default options reopen conversations from", () => {
+    expect(conversationWindow({ reopen: false }).needs).toEqual([]);
+    expect("needs" in pkg.mercury).toBe(false);
+    expect(pkg.mercury.uses).toEqual(conversationWindow().needs!);
   });
 });

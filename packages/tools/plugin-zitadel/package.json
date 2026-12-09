@@ -88,6 +88,9 @@
         "name": "ZITADEL_AUTH_PROVIDER",
         "description": "The auth provider whose tokens come from this ZITADEL, when the agent accepts several issuers: oidc-<name> for createOidcAuth({ name }) (empty: oidc)"
       }
+    ],
+    "provides": [
+      "directory"
     ]
   }
 }

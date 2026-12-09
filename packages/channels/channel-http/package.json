@@ -58,6 +58,13 @@
         "name": "HTTP_SURFACE_RESUME_MAX_CHARS",
         "description": "Characters of a reopened conversation that come back to the model (empty: the conversation window's own, 0: off)"
       }
+    ],
+    "needs": [
+      "auth"
+    ],
+    "uses": [
+      "conversationStore",
+      "vectorIndex"
     ]
   }
 }

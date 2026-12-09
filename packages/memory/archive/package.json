@@ -35,5 +35,10 @@
   },
   "dependencies": {
     "@mercury-fw/plugin-types": "workspace:*"
+  },
+  "mercury": {
+    "needs": [
+      "conversationStore"
+    ]
   }
 }

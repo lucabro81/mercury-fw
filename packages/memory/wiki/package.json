@@ -55,6 +55,12 @@
         "description": "Wiki vault, the named volume's mount point",
         "example": "/app/wiki-vault"
       }
+    ],
+    "uses": [
+      "conversationStore"
+    ],
+    "provides": [
+      "wikiNotes"
     ]
   }
 }

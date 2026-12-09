@@ -46,6 +46,13 @@
         "name": "SESSION_CAPTURE_MESSAGE_THRESHOLD",
         "description": "How many new messages of a conversation make a summary, when memory() isn't given captureEvery (empty: 6)"
       }
+    ],
+    "needs": [
+      "vectorIndex",
+      "embedding"
+    ],
+    "uses": [
+      "wikiNotes"
     ]
   }
 }

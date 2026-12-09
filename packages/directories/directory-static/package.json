@@ -44,6 +44,9 @@
         "description": "the people, as JSON: [{\"id\": \"alice\", \"roles\": [\"mercury.act-as-self\"], \"identities\": [\"static:alice\"]}]",
         "required": true
       }
+    ],
+    "provides": [
+      "directory"
     ]
   }
 }
