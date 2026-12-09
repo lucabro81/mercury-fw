@@ -212,13 +212,21 @@ Optional, to have mfw everywhere:
     expect(existsSync(dir)).toBe(false);
   });
 
-  test("packages that clash, or need what has several providers, exit 1 before anything is written", async () => {
-    const clash = await run("create", join(base, "a"), "--packages", "directory-static,zitadel-directory", "--yes");
+  test("packages that clash exit 1, naming who holds the capability, writing nothing", async () => {
+    const dir = join(base, "demo");
+    const clash = await run("create", dir, "--packages", "directory-static,zitadel-directory", "--yes");
     expect(clash.code).toBe(1);
     expect(clash.stderr).toContain("zitadel-directory: directory-static already provides directory");
-    const unmet = await run("create", join(base, "b"), "--template", "minimal", "--packages", "channel-google-chat", "--yes");
-    expect(unmet.code).toBe(0);
-    expect(readdirSync(base).sort()).toEqual(["b"]);
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  // Every template has the HTTP channel and an auth provider, so the one need
+  // with several providers (auth) is always met from the command line; the
+  // unmet case is the selection's and render's to test.
+  test("a package added that needs nothing more is written as it is", async () => {
+    const dir = join(base, "demo");
+    expect((await run("create", dir, "--packages", "channel-google-chat", "--yes")).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")).dependencies["@mercury-fw/channel-google-chat"]).toBe(`^${PLUGIN_VERSION}`);
   });
 
   test("takes the name, assistant name and role from the flags", async () => {
