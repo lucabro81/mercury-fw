@@ -25,7 +25,7 @@ export default defineMercuryConfig({
 });
 ```
 
-It needs the conversation store (`needs: ["conversationStore"]`, [Qdrant's](../../stores/store-qdrant) in a new app): an app declaring it without one doesn't start, and says why. It takes no options and gives the model nothing: no tool, no text. The titles show up wherever a channel lists conversations, such as the [HTTP channel](../../channels/channel-http)'s `GET /conversations`.
+An app declaring it without a conversation store doesn't start, and says why. It takes no options and gives the model nothing: no tool, no text. The titles show up wherever a channel lists conversations, such as the [HTTP channel](../../channels/channel-http)'s `GET /conversations`.
 
 ## How a title is made
 

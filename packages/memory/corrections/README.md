@@ -28,7 +28,7 @@ export default defineMercuryConfig({
 });
 ```
 
-It needs the vector index and the embedding model (`needs: ["vectorIndex", "embedding"]`, [Qdrant's](../../stores/store-qdrant) index in a new app): an app declaring it without them doesn't start, and says why.
+An app declaring it without a vector index or an embedding model doesn't start, and says why.
 
 ## What it learns
 

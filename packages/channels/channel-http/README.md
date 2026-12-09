@@ -85,7 +85,7 @@ channels: [httpChannel],
 auth: oidcAuth,
 ```
 
-It needs an auth provider next to it, or several (`auth: [a, b]`, tried in order): [OpenID Connect auth](../../auth/auth-oidc) for people logging in, [static auth](../../auth/auth-static) for a service in front of the agent and for tests. Without one, or when none of them loads, the channel doesn't start and the log says why.
+For the auth provider: [OpenID Connect auth](../../auth/auth-oidc) for people logging in, [static auth](../../auth/auth-static) for a service in front of the agent and for tests, or several (`auth: [a, b]`, tried in order). Without one, or when none of them loads, the channel doesn't start and the log says why.
 
 The channel listens inside the container on `HTTP_SURFACE_PORT` (`4100` when unset), so the compose file publishes that port. Under the `mercury` service in `docker-compose.yml`:
 
