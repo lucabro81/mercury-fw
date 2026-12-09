@@ -5,6 +5,7 @@
  * `latest` (asked only for the ones chosen).
  */
 import pkg from "../package.json";
+import { registryPackageJson } from "./registry.ts";
 
 /** The framework packages a new app can depend on: always at the CLI's version. */
 export const FRAMEWORK_PACKAGES = [
@@ -36,30 +37,12 @@ export function cliVersion(): string {
   return pkg.version;
 }
 
-/** The registry's `latest` version of `name`. Rejects naming the package the
- * registry doesn't have, or saying the registry can't be reached (also when
- * it hasn't answered within `timeoutMs`, if given). */
+/** The registry's `latest` version of `name` (see `registryPackageJson`). */
 async function latestVersion(
   name: string,
   opts: { registry: string; fetchFn?: typeof fetch; timeoutMs?: number },
 ): Promise<string> {
-  const registry = opts.registry.replace(/\/+$/, "");
-  const fetchFn = opts.fetchFn ?? fetch;
-  let res: Response;
-  try {
-    const signal = opts.timeoutMs === undefined ? undefined : AbortSignal.timeout(opts.timeoutMs);
-    res = await fetchFn(`${registry}/${name.replace("/", "%2F")}/latest`, { signal });
-  } catch {
-    throw new Error(`Can't reach ${registry} to look up ${name}`);
-  }
-  if (!res.ok) {
-    throw new Error(`${name} is not on ${registry}`);
-  }
-  const body = (await res.json().catch(() => undefined)) as { version?: unknown } | undefined;
-  if (typeof body?.version !== "string") {
-    throw new Error(`${registry} gave no version for ${name}`);
-  }
-  return body.version;
+  return (await registryPackageJson(name, "latest", opts)).version as string;
 }
 
 /** Maps the framework packages to the CLI's version and each of `packages`
