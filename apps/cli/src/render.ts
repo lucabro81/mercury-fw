@@ -387,7 +387,7 @@ function contextSection(parts: ConfigPart[]): string[] {
   const conversation = parts.find((p) => p.conversation)?.conversation;
   const layers = parts.flatMap((p) => (p.layer ? [p.layer] : []));
   if (conversation === undefined && layers.length === 0) return [];
-  const profile = [...(conversation ? [conversation] : []), ...(layers.length > 0 ? [`layers: [${layers.join(", ")}]`] : []), "budget: { maxChars: 8000 }"];
+  const profile = [...(conversation ? [conversation] : []), `layers: [${layers.join(", ")}]`, "budget: { maxChars: 8000 }"];
   return [
     "  // What the model reads besides each message: the conversation the profile",
     "  // keeps (remove it here and from plugins to keep none, and each message is",

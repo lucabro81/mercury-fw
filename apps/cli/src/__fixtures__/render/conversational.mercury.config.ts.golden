@@ -68,7 +68,7 @@ export default defineMercuryConfig({
   // What the model reads besides each message: the conversation the profile
   // keeps (remove it here and from plugins to keep none, and each message is
   // read alone), and the context layers of the plugins listed in `layers`.
-  context: { profiles: { default: { conversation, budget: { maxChars: 8000 } } } },
+  context: { profiles: { default: { conversation, layers: [], budget: { maxChars: 8000 } } } },
   i18n: { locales: { en } },
   // The app's version, from package.json: GET /version shows it next to the
   // framework's, to anyone (no token). Mercury never changes it, and a new

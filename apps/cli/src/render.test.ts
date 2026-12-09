@@ -250,7 +250,8 @@ describe("renderApp: mercury.config.ts", () => {
   test("the conversation alone: the profile keeps it, and it never reopens one, since there's no store", () => {
     const config = renderApp(CONVERSATIONAL).get("mercury.config.ts") ?? "";
     expect(config).toContain("const conversation = conversationWindow({ reopen: false });\n");
-    expect(config).toContain("  context: { profiles: { default: { conversation, budget: { maxChars: 8000 } } } },\n");
+    // A profile always lists its layers, none here: the config's type requires the field.
+    expect(config).toContain("  context: { profiles: { default: { conversation, layers: [], budget: { maxChars: 8000 } } } },\n");
   });
 
   test("several auth providers are a list", () => {

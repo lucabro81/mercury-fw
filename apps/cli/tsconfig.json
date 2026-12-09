@@ -5,6 +5,6 @@
     // JSON asset its index.ts imports; typechecking that import needs this.
     "resolveJsonModule": true
   },
-  // The packages src/plugin/generated.test.ts writes while it runs.
-  "exclude": ["node_modules", ".scaffold-check"]
+  // What src/plugin/generated.test.ts and src/templates-typecheck.test.ts write while they run.
+  "exclude": ["node_modules", ".scaffold-check", ".scaffold-check-templates"]
 }
