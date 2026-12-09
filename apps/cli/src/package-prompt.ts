@@ -12,7 +12,7 @@ import { Prompt } from "@clack/core";
 import { limitOptions, S_BAR, S_BAR_END, S_CHECKBOX_ACTIVE, S_CHECKBOX_INACTIVE, S_CHECKBOX_SELECTED, symbol } from "@clack/prompts";
 import type { Readable, Writable } from "node:stream";
 import { styleText } from "node:util";
-import type { Selection, SelectionRow } from "./selection.ts";
+import { describeUnmet, type Selection, type SelectionRow } from "./selection.ts";
 
 /** A group of the list: its title and its packages, in order. */
 export type PromptGroup = { label: string; ids: string[] };
@@ -22,7 +22,7 @@ type Line = { title: string } | { id: string };
 
 /** The selection's unmet needs, one line each. */
 function unmetLines(selection: Selection): string[] {
-  return selection.view().unmet.map((n) => `${n.neededBy.join(", ")} ${n.neededBy.length > 1 ? "need" : "needs"} ${n.capability}: pick one of ${n.providers.join(", ")}`);
+  return selection.view().unmet.map((n) => describeUnmet(n, "pick"));
 }
 
 /** Why a row is the way it is, when it's worth saying. */

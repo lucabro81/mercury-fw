@@ -171,6 +171,20 @@ describe("a template's packages", () => {
   });
 });
 
+describe("a need no package left can meet", () => {
+  // Its only provider also provides a capability another package already holds, so it can't come.
+  const entries = [entry("dir-a", { provides: ["directory"] }), entry("dir-and-foo", { provides: ["directory", "foo"] }), entry("needs-foo", { needs: ["foo"] })];
+
+  test("is unmet with no provider to pick, and says so", () => {
+    const s = createSelection(entries);
+    s.toggle("dir-a");
+    s.toggle("needs-foo");
+    expect(s.view().unmet).toEqual([{ capability: "foo", neededBy: ["needs-foo"], providers: [] }]);
+    const t = createSelection(entries);
+    expect(t.pick(["dir-a", "needs-foo"])).toEqual(["needs-foo needs foo, which no package that can still be added provides"]);
+  });
+});
+
 describe("pick", () => {
   test("ticks each id in order, as the person, with what each needs", () => {
     const s = createSelection(CATALOG, { fixed: ["channel-http", "auth-static"] });

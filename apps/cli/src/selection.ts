@@ -37,6 +37,12 @@ export type SelectionRow = {
 /** A need nothing ticked provides, and the packages that could. */
 export type UnmetNeed = { capability: string; neededBy: string[]; providers: string[] };
 
+/** `need` as one line: who needs what, and `verb` ("add", "pick") one of the packages that could provide it, or that none of them can. */
+export function describeUnmet(need: UnmetNeed, verb: string): string {
+  const who = `${need.neededBy.join(", ")} ${need.neededBy.length > 1 ? "need" : "needs"} ${need.capability}`;
+  return need.providers.length > 0 ? `${who}: ${verb} one of ${need.providers.join(", ")}` : `${who}, which no package that can still be added provides`;
+}
+
 export type Toggled = { ok: true } | { ok: false; reason: string };
 
 export type Selection = {
@@ -187,9 +193,7 @@ export function createSelection(entries: SelectionEntry[], opts: { fixed?: strin
         const result = toggle(id);
         if (!result.ok) problems.push(byId.has(id) ? `${id}: ${result.reason}` : result.reason);
       }
-      for (const need of unmet()) {
-        problems.push(`${need.neededBy.join(", ")} ${need.neededBy.length > 1 ? "need" : "needs"} ${need.capability}: add one of ${need.providers.join(", ")}`);
-      }
+      for (const need of unmet()) problems.push(describeUnmet(need, "add"));
       return problems;
     },
     chosen: () => entries.filter((e) => ticked.has(e.id)).map((e) => e.id),
