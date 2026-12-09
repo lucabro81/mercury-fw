@@ -4,9 +4,10 @@
  * dropped (the site has its own table of contents), the paragraph pointing
  * to this very page dropped, its links rewritten for where the page lives,
  * and the facts the package declares (npm package, version, `bun add`, the
- * variables of `mercury.env`, the commands of `mercury.commands`) after the
- * intro. The README stays the only source: nothing of the page is written by
- * hand.
+ * variables of `mercury.env`, the capabilities of `mercury.needs`,
+ * `mercury.uses` and `mercury.provides`, the commands of `mercury.commands`)
+ * after the intro. The README stays the only source: nothing of the page is
+ * written by hand.
  */
 import type { Link, Paragraph, Root, RootContent } from "mdast";
 import { posix } from "node:path";
@@ -15,7 +16,7 @@ import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import type { CatalogPackage } from "./catalog.ts";
+import { CONFIG_CAPABILITIES, type CatalogCapability, type CatalogPackage } from "./catalog.ts";
 
 /** The site's address, as READMEs link to it. */
 export const SITE = "https://lucabro81.github.io/mercury-fw/";
@@ -85,6 +86,16 @@ function facts(pkg: CatalogPackage, page: string): string {
       lines.push(`| \`${v.name}\` | ${v.required ? "Required: " : ""}${cell(v.description)}${v.example ? ` (e.g. \`${v.example}\`)` : ""} |`);
     }
   }
+  const links = (slugs: string[]) => slugs.map((slug) => `[${slug}](${fromPage(page, `plugins/${slug}/`)})`).join(", ");
+  /** A capability the package needs or uses, with who provides it: the packages, or the app's config. */
+  const provided = (c: CatalogCapability) => `\`${c.name}\` (${c.packages.length > 0 ? links(c.packages) : CONFIG_CAPABILITIES[c.name]})`;
+  const capabilities: Array<[string, string]> = [];
+  if (pkg.needs.length > 0) capabilities.push(["Needs", pkg.needs.map(provided).join("; ")]);
+  if (pkg.uses.length > 0) capabilities.push(["Works with", pkg.uses.map(provided).join("; ")]);
+  if (pkg.provides.length > 0) {
+    capabilities.push(["Provides", pkg.provides.map((c) => `\`${c.name}\`${c.packages.length > 0 ? `, for ${links(c.packages)}` : ""}`).join("; ")]);
+  }
+  for (const [label, list] of capabilities) lines.push("", `**${label}** ${list}.`);
   if (pkg.commands.length > 0) {
     const list = pkg.commands.map((c) => `\`mfw ${c.name}\`, ${cell(c.description)}`).join("; ");
     lines.push(
