@@ -1,140 +1,160 @@
 /**
- * The catalog is hand-written (until plugins describe themselves through the
- * registry), so these tests are what keeps it honest against the packages it
- * names: a renamed export, a moved package or a plugin whose name drifts from
- * its catalog id fails here instead of in an app the CLI just scaffolded.
+ * The catalog is hand-written, so these tests are what keeps it honest
+ * against the packages it names: a renamed export, a moved package or a
+ * package the documentation site lists but `mfw create` can't add fails here
+ * instead of in an app the CLI just scaffolded.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CATALOG, findEntry, type EnvVar } from "./catalog.ts";
-import { readPackageEnv, type EnvDeclaration } from "./package-env.ts";
-import { CORE_ENV, entryPackages } from "./render.ts";
+import { CATALOG, CATALOG_GROUPS, entryCapabilities, findEntry } from "./catalog.ts";
+import { readPackageEnv } from "./package-env.ts";
+import { CORE_ENV } from "./render.ts";
 
 /** The repo's `packages/`. */
 const PACKAGES = join(import.meta.dir, "..", "..", "..", "packages");
 
-/** Every workspace package's `mercury.env`, by package name. */
-function packagesEnv(): Map<string, EnvDeclaration[]> {
-  const env = new Map<string, EnvDeclaration[]>();
+/** Every workspace package: its folder's bucket and its package.json. */
+function repoPackages(): Array<{ bucket: string; dir: string; pkg: Record<string, unknown> }> {
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  const found = [];
   for (const bucket of folders(PACKAGES)) {
     for (const dir of folders(join(PACKAGES, bucket))) {
       const manifest = join(PACKAGES, bucket, dir, "package.json");
-      if (!existsSync(manifest)) continue;
-      const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { name: string };
-      env.set(pkg.name, readPackageEnv(pkg));
+      if (existsSync(manifest)) found.push({ bucket, dir, pkg: JSON.parse(readFileSync(manifest, "utf8")) as Record<string, unknown> });
     }
   }
-  return env;
+  return found;
 }
 
-/** A declared variable as the catalog writes it in the app's env example. */
-function asCatalogVar(d: EnvDeclaration): EnvVar {
-  return { name: d.name, comment: d.required ? `Required: ${d.description}` : d.description, ...(d.example ? { value: d.example } : {}) };
-}
-
-// The catalog keeps its own copy of each package's variables until `mfw
-// create` reads them from the packages: these keep the two the same.
-describe("CATALOG's env vars and the packages' mercury.env", () => {
-  const declared = packagesEnv();
-  const owners = new Map<string, Array<{ pkg: string; v: EnvDeclaration }>>();
-  for (const [pkg, vars] of declared) for (const v of vars) owners.set(v.name, [...(owners.get(v.name) ?? []), { pkg, v }]);
-
-  test("no variable is declared by two packages", () => {
-    for (const [name, list] of owners) expect(list.map((o) => o.pkg), name).toHaveLength(1);
-  });
-
-  test("every catalog variable is declared by one of its entry's packages, worded the same", () => {
-    for (const entry of CATALOG) {
-      for (const v of entry.env) {
-        const owner = owners.get(v.name)?.[0];
-        expect(owner, `${v.name} isn't declared by any package`).toBeDefined();
-        expect(entryPackages(entry), `${v.name} is declared by ${owner!.pkg}`).toContain(owner!.pkg);
-        expect(asCatalogVar(owner!.v)).toEqual(v);
-      }
-    }
-  });
-
-  test("the core's env lines for a package's variable are worded as the package declares it", () => {
-    for (const v of CORE_ENV) {
-      const owner = owners.get(v.name)?.[0];
-      if (owner) expect(asCatalogVar(owner.v)).toEqual(v);
-    }
-  });
-
-  test("every variable a catalog package declares is in the env example the catalog writes", () => {
-    const written = new Set([...CATALOG.flatMap((e) => e.env.map((v) => v.name)), ...CORE_ENV.map((v) => v.name)]);
-    for (const pkg of new Set(CATALOG.flatMap(entryPackages))) {
-      for (const v of declared.get(pkg) ?? []) expect(written.has(v.name), `${pkg} declares ${v.name}`).toBe(true);
-    }
-  });
-});
+/** The packages the site's catalog lists that `mfw create` doesn't offer, and why. */
+const NOT_OFFERED: Record<string, string> = {
+  // `mfw create` adds it when a chosen tool hands over lists with starting rules.
+  "@mercury-fw/formatter": "added with a tool's formatter rules",
+  // A conversation strategy in place of conversation-window: a choice between two packages for one slot.
+  "@mercury-fw/context-files": "an alternative to conversation-window",
+};
 
 describe("CATALOG", () => {
-  test("lists the first-party channels and tool plugins", () => {
-    expect(CATALOG.map((e) => `${e.kind}:${e.id}`)).toEqual([
-      "channel:google-chat",
-      "channel:http",
-      "auth:oidc",
-      "auth:static",
-      "tool:jira",
-      "tool:bitbucket",
-      "tool:atlassian-admin",
-      "tool:zitadel",
-      "tool:web-search",
-      "tool:confluence",
-      "directory:static",
-      "directory:zitadel",
+  test("every package an app can add, by group, as the site groups them", () => {
+    expect(CATALOG.map((e) => `${e.group}:${e.id}`)).toEqual([
+      "channels:channel-google-chat",
+      "channels:channel-http",
+      "auth:auth-oidc",
+      "auth:auth-static",
+      "directories:directory-static",
+      "directories:zitadel-directory",
+      "tools:plugin-jira",
+      "tools:plugin-bitbucket",
+      "tools:plugin-atlassian-admin",
+      "tools:plugin-zitadel",
+      "tools:plugin-confluence",
+      "tools:plugin-web-search",
+      "tools:web-search-searxng",
+      "memory:conversation-window",
+      "memory:wiki",
+      "memory:memory",
+      "memory:archive",
+      "memory:titles",
+      "memory:profile",
+      "memory:corrections",
+      "stores:store-qdrant",
+      "traces:trace-jsonl",
     ]);
   });
 
-  test("every entry's package exports what the catalog says, named as its id", async () => {
-    for (const entry of CATALOG.filter((e) => e.build === undefined)) {
-      const mod = (await import(entry.package)) as Record<string, { name?: unknown } | undefined>;
-      const raw = mod[entry.exportName] as unknown;
-      expect(raw, `${entry.package} has no export ${entry.exportName}`).toBeDefined();
-      const exported = (entry.factory ? (raw as () => { name?: unknown })() : raw) as { name?: unknown } | undefined;
-      // The id is what the CLI calls a plugin, so it must be the name the
-      // plugin loads under (the logs and `dependsOn` use it). A directory's
-      // name prefixes its people's keys instead, so its id is the choice's.
-      if (entry.kind !== "directory") expect(exported?.name).toBe(entry.id);
+  test("entries are in the groups' order, and every group has some", () => {
+    const order = CATALOG_GROUPS.map((g) => g.group);
+    const seen = CATALOG.map((e) => order.indexOf(e.group));
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    for (const group of order) expect(CATALOG.some((e) => e.group === group)).toBe(true);
+  });
+
+  test("an entry's id is its package's name without the scope, and its group the package's folder", () => {
+    const folders = new Map(repoPackages().map((p) => [String(p.pkg.name), p.bucket]));
+    for (const entry of CATALOG) {
+      expect(folders.has(entry.package), `${entry.package} isn't in packages/`).toBe(true);
+      // A second entry of one package (the ZITADEL directory) names what it is, in its own group.
+      if (entry.id === "zitadel-directory") continue;
+      expect(folders.get(entry.package)).toBe(entry.group);
+      expect(`@mercury-fw/${entry.id}`).toBe(entry.package);
+    }
+    expect(new Set(CATALOG.map((e) => e.id)).size).toBe(CATALOG.length);
+  });
+
+  test("every package the documentation site's catalog lists is offered, but the ones it can't add on their own", () => {
+    const offered = new Set(CATALOG.map((e) => e.package));
+    const listed = repoPackages()
+      .filter((p) => CATALOG_GROUPS.some((g) => g.group === p.bucket) || p.bucket === "formatters")
+      .filter((p) => p.pkg.private !== true)
+      .map((p) => String(p.pkg.name));
+    for (const name of listed) {
+      if (NOT_OFFERED[name] === undefined) expect(offered.has(name), `${name} isn't offered`).toBe(true);
+      else expect(offered.has(name), `${name} is offered`).toBe(false);
     }
   });
 
-  test("a plugin built by a call: every name its config imports exists, and web search builds as web-search", async () => {
-    for (const entry of CATALOG.filter((e) => e.build !== undefined)) {
-      for (const { names, package: pkg } of [{ names: entry.exportName, package: entry.package }, ...entry.build!.imports]) {
-        const mod = (await import(pkg)) as Record<string, unknown>;
-        for (const name of names.split(",").map((n) => n.trim())) {
-          expect(mod[name], `${pkg} has no export ${name}`).toBeDefined();
+  test("every name an entry's config imports exists, whatever else is chosen", async () => {
+    // From the package's folder: the CLI doesn't depend on every package it writes into an app.
+    const folders = new Map(repoPackages().map((p) => [String(p.pkg.name), join(PACKAGES, p.bucket, p.dir, "index.ts")]));
+    for (const entry of CATALOG) {
+      for (const has of [() => true, () => false]) {
+        for (const { names, package: pkg } of entry.config(has).imports) {
+          const mod = (await import(folders.get(pkg)!)) as Record<string, unknown>;
+          for (const name of names.split(",").map((n) => n.trim())) expect(mod[name], `${pkg} has no export ${name}`).toBeDefined();
         }
       }
     }
-    const { webSearchPlugin } = await import("@mercury-fw/plugin-web-search");
-    const { searxngBackend } = await import("@mercury-fw/web-search-searxng");
-    expect(webSearchPlugin({ backend: searxngBackend({ url: "http://searxng:8080" }) }).name).toBe("web-search");
   });
 
-  test("every env var has a comment, and no var is declared twice", () => {
-    const names = CATALOG.flatMap((e) => e.env.map((v) => v.name));
-    expect(new Set(names).size).toBe(names.length);
-    for (const v of CATALOG.flatMap((e) => e.env)) {
-      expect(v.comment.length).toBeGreaterThan(0);
+  test("no variable is declared by two packages, nor by a package and the core's lines", () => {
+    const owners = new Map<string, string>();
+    for (const { pkg } of repoPackages()) {
+      for (const v of readPackageEnv(pkg)) {
+        expect(owners.get(v.name), `${v.name} is declared by ${owners.get(v.name)} and ${String(pkg.name)}`).toBeUndefined();
+        owners.set(v.name, String(pkg.name));
+      }
     }
+    for (const v of CORE_ENV) expect(owners.get(v.name), `${v.name} is the core's`).toBeUndefined();
+  });
+});
+
+describe("how the memory packages are wired", () => {
+  const has = (...ids: string[]) => (id: string) => ids.includes(id);
+
+  test("the conversation reopens from the store only with one, and reads the memory's summaries only with it", () => {
+    const conversation = findEntry("conversation-window")!;
+    expect(conversation.config(has()).declaration).toEndWith("const conversation = conversationWindow({ reopen: false });");
+    expect(conversation.config(has("store-qdrant")).declaration).toEndWith("const conversation = conversationWindow();");
+    expect(conversation.config(has("store-qdrant", "memory")).declaration).toEndWith("const conversation = conversationWindow({ earlier: longTermMemory });");
+    expect(conversation.config(has("memory")).declaration).toEndWith("const conversation = conversationWindow({ earlier: longTermMemory, reopen: false });");
+  });
+
+  test("the wiki dreams only with a conversation store; the memory promotes facts only with the wiki", () => {
+    expect(findEntry("wiki")!.config(has()).declaration).toEndWith("const teamWiki = wiki();");
+    expect(findEntry("wiki")!.config(has("store-qdrant")).declaration).toEndWith("const teamWiki = wiki({ review: { dreaming: {} } });");
+    expect(findEntry("memory")!.config(has()).declaration).toEndWith("const longTermMemory = memory();");
+    expect(findEntry("memory")!.config(has("wiki")).declaration).toEndWith("const longTermMemory = memory({ wiki: teamWiki });");
+  });
+});
+
+describe("entryCapabilities", () => {
+  const declared = { needs: [], uses: [], provides: ["directory"] };
+
+  test("an entry takes its package's declaration, unless it narrows what it provides", () => {
+    expect(entryCapabilities(findEntry("plugin-zitadel")!, declared)).toEqual({ needs: [], uses: [], provides: [] });
+    expect(entryCapabilities(findEntry("zitadel-directory")!, declared)).toEqual(declared);
+    expect(entryCapabilities(findEntry("directory-static")!, declared)).toBe(declared);
   });
 });
 
 describe("findEntry", () => {
-  test("returns the entry of that kind with that id", () => {
-    expect(findEntry("tool", "jira")?.package).toBe("@mercury-fw/plugin-jira");
-    expect(findEntry("channel", "http")?.exportName).toBe("httpChannel");
-    expect(findEntry("auth", "static")?.package).toBe("@mercury-fw/auth-static");
-    expect(findEntry("directory", "zitadel")?.exportName).toBe("zitadelDirectory");
+  test("returns the entry with that id", () => {
+    expect(findEntry("plugin-jira")?.package).toBe("@mercury-fw/plugin-jira");
+    expect(findEntry("zitadel-directory")?.package).toBe("@mercury-fw/plugin-zitadel");
   });
 
-  test("returns undefined for an unknown id or the wrong kind", () => {
-    expect(findEntry("tool", "slack")).toBeUndefined();
-    expect(findEntry("channel", "jira")).toBeUndefined();
+  test("returns undefined for an id there's none of", () => {
+    expect(findEntry("slack")).toBeUndefined();
   });
 });

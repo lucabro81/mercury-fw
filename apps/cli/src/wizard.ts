@@ -1,163 +1,160 @@
 /**
- * The interactive side of `mfw create`: asks for the answers, pre-filled
- * with whatever the flags already gave, shows a summary and asks to confirm.
- * Only questions; building and writing the app is `index.ts`'s job.
+ * The interactive side of `mfw create`, as `npm create nuxt` asks: which
+ * template; for `minimal` alone, the app's and the assistant's names, the
+ * role and the remote, each with its default filled in; then "Add
+ * packages?", and on yes the catalog's packages to tick (`package-prompt.ts`),
+ * without the template's; then a summary to confirm. A flag that answers a
+ * question skips it. Only questions: building and writing the app is
+ * `main.ts`'s job.
  */
 import { basename } from "node:path";
 import * as p from "@clack/prompts";
-import { CATALOG, type CatalogEntry } from "./catalog.ts";
-import { appNameError } from "./render.ts";
+import { CATALOG, CATALOG_GROUPS } from "./catalog.ts";
+import type { PackageManifest } from "./manifests.ts";
+import { pickPackages } from "./package-prompt.ts";
+import { appNameError, resolvePackages, selectionEntries } from "./render.ts";
 import type { CreateArgs } from "./args.ts";
-import { findStarter, keepStarter, STARTERS } from "./starters.ts";
+import { createSelection } from "./selection.ts";
+import { findTemplate, TEMPLATES, type Template } from "./templates.ts";
 
-/** The answers `renderApp` needs, apart from the package versions, and the
+/** What `renderApp` needs apart from the manifests and the versions, and the
  * repository's origin (none when absent). */
 export type Answers = {
   name: string;
   assistantName: string;
   role: string;
-  channels: string[];
-  plugins: string[];
-  /** The HTTP channel's auth provider, there exactly when that channel is. */
-  auth?: string;
-  /** The user directory, when there's one. */
-  directory?: string;
-  /** The starter the app begins from, when there's one. */
-  starter?: string;
+  template: string;
+  /** Every package the app is made of: the template's and those added. */
+  packages: string[];
   gitRemote?: string;
 };
 
 export const DEFAULT_ASSISTANT_NAME = "Mercury";
 export const DEFAULT_ROLE = "an internal assistant";
 
-/** A text answer's default, shown greyed out and taken on a bare Enter; typing
- * replaces it instead of appending to it. */
-const suggest = (value: string) => ({ placeholder: value, defaultValue: value });
+/** The template with no other given. */
+export const DEFAULT_TEMPLATE = "minimal";
 
-/** A multi-select over the catalog entries of `kind`; none selected is fine.
- * Undefined when the user cancels. */
-async function pick(kind: CatalogEntry["kind"], message: string, initial: string[]): Promise<string[] | undefined> {
-  const picked = await p.multiselect({
-    message,
-    options: CATALOG.filter((e) => e.kind === kind).map((e) => ({ value: e.id, label: e.id, hint: e.package })),
-    initialValues: initial,
-    required: false,
-  });
-  return p.isCancel(picked) ? undefined : picked;
+/** A text answer's default, filled in: Enter takes it, typing edits it. */
+const prefill = (value: string) => ({ initialValue: value, defaultValue: value });
+
+/** The answers the flags give, the template's or the defaults for the rest,
+ * with what the packages need added as the list would. Throws on a template
+ * there's none of or packages that don't hold together. */
+export function answersFromFlags(args: CreateArgs, defaultName: string, manifests: Map<string, PackageManifest>): Answers {
+  const template = templateOf(args.template ?? DEFAULT_TEMPLATE);
+  return {
+    name: args.name ?? defaultName,
+    assistantName: args.assistantName ?? DEFAULT_ASSISTANT_NAME,
+    role: args.role ?? template.role ?? DEFAULT_ROLE,
+    template: template.id,
+    packages: packagesOf(template, args.packages ?? [], manifests),
+    ...(args.gitRemote !== undefined ? { gitRemote: args.gitRemote } : {}),
+  };
 }
 
-/** Asks every question, starting from `args`, for an app to be written into
- * `dir` (already in kebab case, and the app name's default). Resolves to
- * undefined when the user cancels (Ctrl+C) or doesn't confirm. */
-export async function askAnswers(args: CreateArgs, dir: string): Promise<Answers | undefined> {
+/** The template with `id`; throws naming the valid ones. */
+export function templateOf(id: string): Template {
+  const template = findTemplate(id);
+  if (template === undefined) throw new Error(`Unknown template "${id}" (valid: ${TEMPLATES.map((t) => t.id).join(", ")})`);
+  return template;
+}
+
+/** The template's packages with `added`, and what they need; throws on what doesn't hold together. */
+function packagesOf(template: Template, added: string[], manifests: Map<string, PackageManifest>): string[] {
+  const { packages, problems } = resolvePackages([...template.packages, ...added], manifests);
+  if (problems.length > 0) throw new Error(problems.join("\n"));
+  return packages;
+}
+
+/** Asks every question the flags don't answer, for an app to be written into
+ * `dir` (already in kebab case, and the app name's default), over the
+ * catalog's `manifests`. Resolves to undefined when the user cancels (Ctrl+C)
+ * or doesn't confirm. */
+export async function askAnswers(args: CreateArgs, dir: string, manifests: Map<string, PackageManifest>): Promise<Answers | undefined> {
   p.intro("mfw create");
-  // A --name that isn't a valid app name isn't offered; then there's no
-  // default, and an empty answer is rejected.
+  let templateId = args.template;
+  if (templateId === undefined) {
+    const picked = await p.select({
+      message: "Which template?",
+      options: TEMPLATES.map((t) => ({ value: t.id, label: t.id, hint: t.summary })),
+      initialValue: DEFAULT_TEMPLATE,
+    });
+    if (p.isCancel(picked)) return cancelled();
+    templateId = picked;
+  }
+  const template = templateOf(templateId);
+
   const nameDefault = args.name ?? basename(dir);
-  const name = await p.text({
-    message: "App name",
-    ...(appNameError(nameDefault) === undefined ? suggest(nameDefault) : {}),
-    validate: (v) => (v ? appNameError(v) : appNameError(nameDefault)),
-  });
-  if (p.isCancel(name)) return cancelled();
-  // What the agent is for: a starter pre-fills the role and the plugins below.
-  const NO_STARTER = "";
-  let starterId = args.starter;
-  if (starterId === undefined) {
-    const picked = await p.select({
-      message: "What is the agent for?",
-      options: [
-        ...STARTERS.map((s) => ({ value: s.id, label: s.title, hint: s.summary })),
-        { value: NO_STARTER, label: "Something else (start empty)" },
-      ],
-      initialValue: NO_STARTER,
-    });
-    if (p.isCancel(picked)) return cancelled();
-    starterId = picked === NO_STARTER ? undefined : picked;
-  }
-  const starter = starterId === undefined ? undefined : findStarter(starterId);
-  const assistantName = await p.text({
-    message: "Assistant name",
-    ...suggest(args.assistantName ?? DEFAULT_ASSISTANT_NAME),
-    validate: (v) => (v === undefined || v === "" || v.trim() ? undefined : "The assistant needs a name"),
-  });
-  if (p.isCancel(assistantName)) return cancelled();
-  const role = await p.text({
-    message: `${assistantName} is… (completes "You are ${assistantName}, …")`,
-    ...suggest(args.role ?? starter?.role ?? DEFAULT_ROLE),
-    validate: (v) => (v === undefined || v === "" || v.trim() ? undefined : "The role can't be empty"),
-  });
-  if (p.isCancel(role)) return cancelled();
-  // A --auth with no --channels starts from the HTTP channel it goes with.
-  const initialChannels = args.channels ?? (args.auth !== undefined ? ["http"] : []);
-  const channels = await pick("channel", "Channels (space to select, none is fine: the REPL always works)", initialChannels);
-  if (channels === undefined) return cancelled();
-  // The HTTP channel doesn't start without an auth provider, so choosing it
-  // means choosing one; without it there's nothing to ask.
-  let auth: string | undefined;
-  if (channels.includes("http")) {
-    const picked = await p.select({
-      message: "Auth provider for the HTTP channel (who may call it)",
-      options: CATALOG.filter((e) => e.kind === "auth").map((e) => ({ value: e.id, label: e.id, hint: e.package })),
-      ...(args.auth !== undefined ? { initialValue: args.auth } : {}),
-    });
-    if (p.isCancel(picked)) return cancelled();
-    auth = picked;
-  } else if (args.auth !== undefined) {
-    p.log.warn(`--auth ${args.auth} ignored: it goes with the http channel, which isn't chosen`);
-  }
-  const plugins = await pick("tool", "Tool plugins (space to select)", args.plugins ?? starter?.plugins ?? []);
-  if (plugins === undefined) return cancelled();
-  const kept = keepStarter(starter, plugins);
-  if (kept.warning !== undefined) p.log.warn(kept.warning);
-  const NO_DIRECTORY = "";
-  const pickedDirectory = await p.select({
-    message: "User directory (who the people are and their roles; none: whoever the channel says, with no roles)",
-    options: [
-      { value: NO_DIRECTORY, label: "none" },
-      ...CATALOG.filter((e) => e.kind === "directory").map((e) => ({ value: e.id, label: e.id, hint: e.package })),
-    ],
-    initialValue: args.directory ?? NO_DIRECTORY,
-  });
-  if (p.isCancel(pickedDirectory)) return cancelled();
-  const directory = pickedDirectory === NO_DIRECTORY ? undefined : pickedDirectory;
-  // Asked only when there will be a repository and the flag didn't say.
+  let name = nameDefault;
+  let assistantName = args.assistantName ?? DEFAULT_ASSISTANT_NAME;
+  let role = args.role ?? template.role ?? DEFAULT_ROLE;
   let gitRemote = args.gitRemote;
-  if (args.git && gitRemote === undefined) {
-    const typed = await p.text({
-      message: "Git remote for origin (empty: none, add it later)",
-      validate: (v) => (v?.trim().startsWith("-") ? "That's not a remote: git would read it as an option" : undefined),
+  if (template.asks) {
+    // A --name that isn't a valid app name isn't offered; then there's no
+    // default, and an empty answer is rejected.
+    const typedName = await p.text({
+      message: "App name",
+      ...(appNameError(nameDefault) === undefined ? prefill(nameDefault) : {}),
+      validate: (v) => (v ? appNameError(v) : appNameError(nameDefault)),
     });
-    if (p.isCancel(typed)) return cancelled();
-    if (typed && typed.trim()) gitRemote = typed.trim();
+    if (p.isCancel(typedName)) return cancelled();
+    name = typedName;
+    const typedAssistant = await p.text({
+      message: "Assistant name",
+      ...prefill(assistantName),
+      validate: (v) => (v === undefined || v === "" || v.trim() ? undefined : "The assistant needs a name"),
+    });
+    if (p.isCancel(typedAssistant)) return cancelled();
+    assistantName = typedAssistant;
+    const typedRole = await p.text({
+      message: `${assistantName} is… (completes "You are ${assistantName}, …")`,
+      ...prefill(role),
+      validate: (v) => (v === undefined || v === "" || v.trim() ? undefined : "The role can't be empty"),
+    });
+    if (p.isCancel(typedRole)) return cancelled();
+    role = typedRole;
+    // Asked only when there will be a repository and the flag didn't say.
+    if (args.git && gitRemote === undefined) {
+      const typed = await p.text({
+        message: "Git remote for origin (empty: none, add it later)",
+        validate: (v) => (v?.trim().startsWith("-") ? "That's not a remote: git would read it as an option" : undefined),
+      });
+      if (p.isCancel(typed)) return cancelled();
+      if (typed && typed.trim()) gitRemote = typed.trim();
+    }
   }
 
+  let packages: string[];
+  if (args.packages !== undefined) {
+    packages = packagesOf(template, args.packages, manifests);
+  } else {
+    const add = await p.confirm({ message: "Add packages?", initialValue: false });
+    if (p.isCancel(add)) return cancelled();
+    packages = template.packages;
+    if (add) {
+      const selection = createSelection(selectionEntries(manifests), { fixed: template.packages });
+      const groups = CATALOG_GROUPS.map((g) => ({ label: g.label, ids: CATALOG.filter((e) => e.group === g.group).map((e) => e.id) }));
+      const picked = await pickPackages({ message: "Packages to add (space to tick)", selection, groups });
+      if (p.isCancel(picked)) return cancelled();
+      packages = [...template.packages, ...(picked as string[])];
+    }
+  }
+
+  const added = packages.filter((id) => !template.packages.includes(id));
   p.note(
     [
       `App: ${name}`,
-      ...(kept.starter ? [`Starter: ${kept.starter.title}`] : []),
+      `Template: ${template.id}`,
+      ...(added.length > 0 ? [`Added: ${added.join(", ")}`] : []),
       `Assistant: You are ${assistantName}, ${role}.`,
-      `Channels: ${channels.length > 0 ? channels.join(", ") : "none"}`,
-      ...(auth !== undefined ? [`Auth: ${auth}`] : []),
-      `Tool plugins: ${plugins.length > 0 ? plugins.join(", ") : "none"}`,
-      `Directory: ${directory ?? "none"}`,
       ...(args.git ? [`Origin: ${gitRemote ?? "none"}`] : []),
     ].join("\n"),
     "Summary",
   );
   const ok = await p.confirm({ message: `Create it in ${dir}?` });
   if (p.isCancel(ok) || !ok) return cancelled();
-  return {
-    name,
-    assistantName,
-    role,
-    channels,
-    plugins,
-    ...(auth !== undefined ? { auth } : {}),
-    ...(directory !== undefined ? { directory } : {}),
-    ...(kept.starter ? { starter: kept.starter.id } : {}),
-    ...(gitRemote !== undefined ? { gitRemote } : {}),
-  };
+  return { name, assistantName, role, template: template.id, packages, ...(gitRemote !== undefined ? { gitRemote } : {}) };
 }
 
 function cancelled(): undefined {

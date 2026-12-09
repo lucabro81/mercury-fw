@@ -44,7 +44,7 @@ export function withoutLocalOverrides(pkg: Manifest): Manifest {
 
 /** A local tarball: its file name in the folder (`source`), its name in the
  * app's `.packs/` (`file`), and the package it holds. */
-export type Pack = { source: string; file: string; name: string; version: string };
+export type Pack = { source: string; file: string; name: string; version: string; manifest: Record<string, unknown> };
 
 /** `file`'s name with the first 8 hex digits of `tarball`'s sha256 before `.tgz`. */
 function contentName(file: string, tarball: string): string {
@@ -52,17 +52,18 @@ function contentName(file: string, tarball: string): string {
   return `${file.slice(0, -".tgz".length)}-${hash}.tgz`;
 }
 
-/** The package name and version in a `bun pm pack` tarball, read from its
- * `package/package.json`. */
-export async function packageOf(tarball: string): Promise<{ name: string; version: string }> {
+/** The package name and version in a `bun pm pack` tarball, and the whole
+ * manifest (what it declares), read from its `package/package.json`. */
+export async function packageOf(tarball: string): Promise<{ name: string; version: string; manifest: Record<string, unknown> }> {
   const proc = Bun.spawn(["tar", "-xOzf", tarball, "package/package.json"], { stdout: "pipe", stderr: "pipe" });
   const [manifest, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   try {
     if (code !== 0) throw new Error(`tar exited with ${code}`);
-    const { name, version } = JSON.parse(manifest) as { name?: unknown; version?: unknown };
+    const parsed = JSON.parse(manifest) as Record<string, unknown>;
+    const { name, version } = parsed;
     if (typeof name !== "string") throw new Error("no name in its package.json");
     if (typeof version !== "string") throw new Error("no version in its package.json");
-    return { name, version };
+    return { name, version, manifest: parsed };
   } catch (err) {
     throw new Error(`${tarball} isn't a package tarball: ${err instanceof Error ? err.message : String(err)}`);
   }

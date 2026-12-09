@@ -1,0 +1,35 @@
+services:
+  mercury:
+    build: .
+    # The image mfw start builds; on a server, MERCURY_IMAGE names the one to
+    # pull from a registry (docker compose pull, then up -d --no-build).
+    image: ${MERCURY_IMAGE:-demo}
+    # Back up after a crash or a host reboot.
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - mercury-data:/app/data
+      - wiki-vault:/app/wiki-vault
+    # The HTTP surface, on the host: every route but its OpenAPI document needs a token.
+    ports:
+      - "${HTTP_SURFACE_PORT:-4100}:${HTTP_SURFACE_PORT:-4100}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - qdrant
+
+  qdrant:
+    image: qdrant/qdrant:v1
+    restart: unless-stopped
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+volumes:
+  mercury-data:
+    name: demo_mercury-data
+  wiki-vault:
+    name: demo_wiki-vault
+  qdrant-data:
+    name: demo_qdrant-data

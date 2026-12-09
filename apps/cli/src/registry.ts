@@ -4,6 +4,9 @@
  * from, and what tells a stale CLI there's a newer one.
  */
 
+/** The registry answered and doesn't have the package (as opposed to not answering). */
+export class NotOnRegistryError extends Error {}
+
 /** `name`'s package.json at `tag` on `opts.registry`. Rejects naming the
  * package the registry doesn't have, or saying the registry can't be reached
  * (also when it hasn't answered within `timeoutMs`, if given). */
@@ -22,7 +25,7 @@ export async function registryPackageJson(
     throw new Error(`Can't reach ${registry} to look up ${name}`);
   }
   if (!res.ok) {
-    throw new Error(`${name} is not on ${registry}`);
+    throw new NotOnRegistryError(`${name} is not on ${registry}`);
   }
   const body = (await res.json().catch(() => undefined)) as unknown;
   if (typeof body !== "object" || body === null || typeof (body as { version?: unknown }).version !== "string") {

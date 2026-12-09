@@ -8,7 +8,7 @@
  */
 import { readPackageCapabilities, type PackageCapabilities } from "./package-capabilities.ts";
 import { readPackageEnv, type EnvDeclaration } from "./package-env.ts";
-import { registryPackageJson } from "./registry.ts";
+import { NotOnRegistryError, registryPackageJson } from "./registry.ts";
 import { cliVersion, FRAMEWORK_PACKAGES } from "./versions.ts";
 
 /** A package as `mfw create` writes it into an app. */
@@ -54,4 +54,30 @@ export async function packageManifests(
     }),
   );
   return new Map(read);
+}
+
+/**
+ * The manifests of `names` the registry has, as `packageManifests` reads
+ * them, and the names it doesn't have (a package published by hand the first
+ * time, maybe after a CLI that offers it). Rejects when the registry can't be
+ * reached, or on a malformed declaration.
+ */
+export async function availableManifests(
+  names: string[],
+  opts: { registry: string; fetchFn?: typeof fetch; local?: Map<string, unknown> },
+): Promise<{ manifests: Map<string, PackageManifest>; missing: string[] }> {
+  const read = await Promise.all(
+    names.map(async (name) => {
+      try {
+        return (await packageManifests([name], opts)).get(name)!;
+      } catch (err) {
+        if (err instanceof NotOnRegistryError) return undefined;
+        throw err;
+      }
+    }),
+  );
+  return {
+    manifests: new Map(read.flatMap((m, i) => (m ? [[names[i]!, m] as const] : []))),
+    missing: names.filter((_, i) => read[i] === undefined),
+  };
 }

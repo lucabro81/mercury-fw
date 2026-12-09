@@ -4,7 +4,7 @@
  * capabilities, a CLI login), from the registry or from a packed tarball.
  */
 import { describe, expect, test } from "bun:test";
-import { packageManifests, readManifest } from "./manifests.ts";
+import { availableManifests, packageManifests, readManifest } from "./manifests.ts";
 import { cliVersion } from "./versions.ts";
 
 /** A fake registry answering `/<name>/<tag>` from `packages` (tag `latest` or a version), recording what was asked. */
@@ -109,6 +109,25 @@ describe("packageManifests", () => {
     const { fetchFn } = fakeRegistry({ "@mercury-fw/plugin-x": { latest: { name: "@mercury-fw/plugin-x", version: "1.0.0", mercury: { env: {} } } } });
     await expect(packageManifests(["@mercury-fw/plugin-x"], { registry: "https://registry.test", fetchFn })).rejects.toThrow(
       "@mercury-fw/plugin-x: invalid mercury.env",
+    );
+  });
+});
+
+describe("availableManifests", () => {
+  // A catalog package is published by hand the first time, maybe after a CLI that offers it.
+  test("a package the registry doesn't have yet is left out, named, and the rest are read", async () => {
+    const { fetchFn } = fakeRegistry({ "@mercury-fw/plugin-jira": { latest: JIRA } });
+    const { manifests, missing } = await availableManifests(["@mercury-fw/plugin-jira", "@mercury-fw/plugin-new"], { registry: "https://registry.test", fetchFn });
+    expect([...manifests.keys()]).toEqual(["@mercury-fw/plugin-jira"]);
+    expect(missing).toEqual(["@mercury-fw/plugin-new"]);
+  });
+
+  test("a registry that can't be reached is still refused", async () => {
+    const down = (async () => {
+      throw new Error("ECONNREFUSED");
+    }) as unknown as typeof fetch;
+    await expect(availableManifests(["@mercury-fw/plugin-jira"], { registry: "https://registry.test", fetchFn: down })).rejects.toThrow(
+      "Can't reach https://registry.test to look up @mercury-fw/plugin-jira",
     );
   });
 });

@@ -13,7 +13,7 @@ import type { AppDeps } from "./commands.ts";
 import { pluginCreate } from "./plugin-create.ts";
 import { cliVersion } from "../versions.ts";
 
-const NEW_APP_CONFIG = readFileSync(new URL("../__fixtures__/render/empty.mercury.config.ts.golden", import.meta.url), "utf-8");
+const NEW_APP_CONFIG = readFileSync(new URL("../__fixtures__/plugin/app-before-templates.mercury.config.ts.golden", import.meta.url), "utf-8");
 
 let dir: string;
 beforeEach(() => {

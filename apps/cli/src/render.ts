@@ -1,15 +1,17 @@
 /// <reference path="./template.d.ts" />
 /**
- * Turns the wizard's answers into the new app's files, as a `path → content`
- * map, without touching the disk (`write.ts` does that). The static files come
- * from `template/` imported as text, so they are bundled with the CLI; the
- * config (with the persona), the manifest, the env example, the compose file
- * and the README are generated from the selection. Channels and plugins are always
- * written in catalog order, whatever order they were chosen in; the auth
- * provider, when there is one, after the channels.
+ * Turns what the app is made of (a template's packages and those added, each
+ * a catalog entry, with what its package.json declares) into the new app's
+ * files, as a `path → content` map, without touching the disk (`write.ts`
+ * does that). The static files come from `template/` imported as text, so
+ * they are bundled with the CLI; the config (with the persona), the manifest,
+ * the env example, the compose file, the Dockerfile and the README are
+ * generated from the packages, written in the catalog's order whatever order
+ * they were chosen in: what isn't chosen isn't there.
  */
 import { DEFAULT_PERSONA_TONE, assistantNameOf } from "@mercury-fw/core";
-import { CATALOG, type CatalogEntry, type EnvVar } from "./catalog.ts";
+import { CATALOG, entryCapabilities, type CatalogEntry, type ConfigPart } from "./catalog.ts";
+import type { PackageManifest } from "./manifests.ts";
 import indexTs from "../template/src/index.ts.tpl" with { type: "text" };
 import replTs from "../template/src/repl.ts.tpl" with { type: "text" };
 import tsconfigJson from "../template/tsconfig.json.tpl" with { type: "text" };
@@ -17,24 +19,26 @@ import gitignore from "../template/gitignore.tpl" with { type: "text" };
 import dockerignore from "../template/dockerignore.tpl" with { type: "text" };
 import dockerfile from "../template/Dockerfile.tpl" with { type: "text" };
 import { agentFiles } from "./agent-files.ts";
-import { findStarter, STARTERS, type Starter } from "./starters.ts";
+import { createSelection, type SelectionEntry } from "./selection.ts";
+import { findTemplate, TEMPLATES, type Template } from "./templates.ts";
 
-/** What the new app is made of. `versions` maps each package the app depends
- * on to the version its range is written against. */
+/** What the new app is made of. */
 export type RenderInput = {
   name: string;
   assistantName: string;
   role: string;
-  channels: string[];
-  plugins: string[];
-  /** The HTTP channel's auth provider: required with it, refused without it. */
-  auth?: string;
-  /** The user directory: who the people are and their roles. */
-  directory?: string;
-  /** The starter the app begins from (see `starters.ts`): its e2e test and README section. */
-  starter?: string;
+  /** Catalog ids of every package the app is made of, its template's included. */
+  packages: string[];
+  /** The template it began from: its e2e test and README section. */
+  template?: string;
+  /** What each chosen package's package.json declares, by package name. */
+  manifests: Map<string, PackageManifest>;
+  /** The versions of what the app depends on besides its packages: the core, the CLI, the formatter. */
   versions: Record<string, string>;
 };
+
+/** One environment variable as the app's env example writes it: `value` is the example, empty when the deployer must fill it. */
+export type EnvVar = { name: string; comment: string; value?: string };
 
 /** An app name that is a valid unscoped npm name and a valid prefix for the
  * compose volume names. */
@@ -58,9 +62,6 @@ export const CORE_ENV: EnvVar[] = [
     name: "OLLAMA_BACKGROUND_SLOTS",
     comment: "How many of those the work nobody waits on may take, below the capacity when it's above 1 (empty: 1)",
   },
-  { name: "OLLAMA_EMBEDDING_MODEL", comment: "Embedding model for the episodic memory", value: "nomic-embed-text" },
-  { name: "QDRANT_URL", comment: "Qdrant, the compose service", value: "http://qdrant:6333" },
-  { name: "WIKI_VAULT_PATH", comment: "Wiki vault, the named volume's mount point", value: "/app/wiki-vault" },
   {
     name: "MERCURY_DATA_PATH",
     comment: "Mercury's own state (account links, profiles, plugins' data, traces), the named volume's mount point",
@@ -72,6 +73,17 @@ export const CORE_ENV: EnvVar[] = [
     value: "120000",
   },
 ];
+
+/** The embedding model's variable, in the env example only when a package needs one. */
+const EMBEDDING_ENV: EnvVar = { name: "OLLAMA_EMBEDDING_MODEL", comment: "Embedding model for the memory found by meaning", value: "nomic-embed-text" };
+
+/** The compose file's own variable: which image the app's service runs. */
+function imageEnv(name: string): EnvVar {
+  return {
+    name: "MERCURY_IMAGE",
+    comment: `The image the compose file runs: empty, the one mfw start builds (${name}); on a server, the one pushed to a registry (registry.example.com/team/${name}:0.1.0)`,
+  };
+}
 
 /** Above the config: the turn model, its name, settings and capacity each from its env variable (#355, #383). */
 const MAIN_MODEL = [
@@ -91,16 +103,25 @@ const MAIN_MODEL = [
   "});",
 ].join("\n");
 
-/** The config's `models` section: the model of each of the core's roles (#383). */
-const MODELS_SECTION = [
-  "  // The models it runs on, by role: the turns on `main`, and the work no one",
-  "  // waits on too unless a `background` model is added here; the memory",
-  "  // found by meaning is embedded with `embedding`.",
-  "  models: {",
-  "    turn: main,",
-  '    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),',
-  "  },",
-].join("\n");
+/** The config's `models` section: the model of each of the core's roles, the embedding one only when a package needs it. */
+function modelsSection(embedding: boolean): string {
+  if (!embedding) {
+    return [
+      "  // The models it runs on, by role: the turns on `main`, and the work no one",
+      "  // waits on too unless a `background` model is added here.",
+      "  models: { turn: main },",
+    ].join("\n");
+  }
+  return [
+    "  // The models it runs on, by role: the turns on `main`, and the work no one",
+    "  // waits on too unless a `background` model is added here; the memory",
+    "  // found by meaning is embedded with `embedding`.",
+    "  models: {",
+    "    turn: main,",
+    '    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),',
+    "  },",
+  ].join("\n");
+}
 
 /** Above the config's `version`: what it does, and what it doesn't. */
 const VERSION_COMMENT = [
@@ -121,116 +142,43 @@ const CONFIG_HEADER = `/**
  * Every tool plugin and channel declared here is active.
  */`;
 
-/** The trace sink every new app declares, writing the traces to files in Mercury's data folder. */
-export const TRACE_SINK_PACKAGE = "@mercury-fw/trace-jsonl";
+/** What the plugins declared without a `const` of their own do, said above the config when they're there. */
+const PLUGIN_NOTES: Record<string, string> = {
+  archive: "`archive()` keeps every conversation as it was said, in the conversation store, so a person reopens and lists it",
+  titles: "`titles()` names each one after its first turn",
+  profile: "`profile()` lets the assistant save how each person wants to be called, their time zone and their language",
+  corrections: "`corrections()` learns from a command that failed and the one that worked, and writes the rule in the wiki",
+};
 
-/** The vector index and the conversation store every new app declares: Qdrant, the compose service. */
-export const VECTOR_INDEX_PACKAGE = "@mercury-fw/store-qdrant";
-
-/** The packages keeping memory every new app declares: framework packages, at the CLI's version. */
-export const MEMORY_PACKAGES = [
-  "@mercury-fw/conversation-window",
-  "@mercury-fw/wiki",
-  "@mercury-fw/archive",
-  "@mercury-fw/titles",
-  "@mercury-fw/profile",
-  "@mercury-fw/memory",
-  "@mercury-fw/corrections",
-];
-
-/** Above the config: the wiki, the memory and the conversation every new app keeps, and what the other memory plugins do. */
-const CONVERSATION = [
-  "/**",
-  " * The team's wiki: notes everyone shares (`curated/`) and each person's own,",
-  " * in the vault at WIKI_VAULT_PATH, its index read at the start of each",
-  " * session and the vault reviewed every night at 03:00. The review ends with",
-  " * the dreaming pass: the notes used that day checked against the",
-  " * conversations they were used in (`dreaming: false` turns it off).",
-  " */",
-  "const teamWiki = wiki({ review: { dreaming: {} } });",
-  "",
-  "/**",
-  " * What the assistant remembers of its conversations with each person: a",
-  " * summary every few messages and when a conversation closes, the facts",
-  " * about them it finds (promoted to their notes in the wiki), the last",
-  " * conversation's summary at the start of a new one, and recall_verbatim.",
-  " */",
-  "const longTermMemory = memory({ wiki: teamWiki });",
-  "",
-  "/**",
-  " * The conversation each session keeps for the model: its recent messages,",
-  " * summarized on the model once they pass 60000 characters, and the end of a",
-  " * conversation the person reopens, from the conversation store, with the",
-  " * memory's summaries of what came before it.",
-  " */",
-  "const conversation = conversationWindow({ earlier: longTermMemory });",
-  "",
-  "/*",
-  " * Also declared in `plugins`: `archive()` keeps every conversation as it was",
-  " * said, in the conversation store, so a person reopens and lists it;",
-  " * `titles()` names each one after its first turn; `profile()` lets the",
-  " * assistant save how each person wants to be called, their time zone and",
-  " * their language; `corrections()` learns from a command that failed and the",
-  " * one that worked, and writes the rule in the wiki. Remove one to do",
-  " * without what it does.",
-  " */",
-].join("\n");
-
-/** The config's `context`: the default profile, keeping the conversation, the wiki's index and the memory's recap. */
-const CONTEXT_SECTION = [
-  "  // What the model reads besides each message: the conversation `conversation`",
-  "  // keeps (remove it here and from plugins to keep none, and each message is",
-  "  // read alone), and the context layers of the plugins listed in `layers`.",
-  "  context: { profiles: { default: { conversation, layers: [teamWiki, longTermMemory], budget: { maxChars: 8000 } } } },",
-].join("\n");
-
-/** The config's `vectorIndex` and `conversationStore` entries, with what each holds. */
-const VECTOR_INDEX_SECTION = [
-  "  // Where the memory is found by meaning (what past conversations were about,",
-  "  // what the agent learned about each person, the corrections to how a tool",
-  "  // is used, and searching past messages): Qdrant, the compose service.",
-  "  // Remove to keep no memory.",
-  "  vectorIndex: qdrantIndex(),",
-  "  // Where what was said is kept: every conversation, to reopen and list it,",
-  "  // and its title. Qdrant, the compose service. Remove to archive nothing.",
-  "  conversationStore: qdrantConversations(),",
-].join("\n");
-
-/** The config's `traces` entry, with what it records and where. */
-const TRACES_SECTION = [
-  "  // What the agent does, as events in traces/ in Mercury's data folder:",
-  "  // a file per day, the last 7 days with activity kept. \"meta\" records names,",
-  "  // outcomes and times; \"args\" also what the tools were given. Remove to record nothing.",
-  '  traces: { sink: jsonlTraces(), level: "meta" },',
-].join("\n");
+/** The entries whose `const` others refer to, declared first: the memory takes the wiki, the conversation the memory. */
+const DECLARED_FIRST = ["wiki", "memory"];
 
 /** Builds every file of the new app. Throws on an invalid app name, an empty
- * assistant name or role, an id the catalog doesn't have, or a package with no
- * version in `input.versions`. */
+ * assistant name or role, an id the catalog doesn't have, packages that need
+ * what none of them provides or clash, a template that isn't there, or a
+ * package with no manifest or version. */
 export function renderApp(input: RenderInput): Map<string, string> {
-  validate(input);
-  const channels = selected("channel", input.channels);
-  const tools = selected("tool", input.plugins);
-  const auth = selected("auth", input.auth === undefined ? [] : [input.auth])[0];
-  const directory = selected("directory", input.directory === undefined ? [] : [input.directory])[0];
+  const template = validate(input);
+  const chosen = CATALOG.filter((e) => input.packages.includes(e.id));
+  const has = (id: string) => input.packages.includes(id);
+  const manifest = (e: CatalogEntry) => input.manifests.get(e.package)!;
+  const embedding = chosen.some((e) => entryCapabilities(e, manifest(e).capabilities).needs.includes("embedding"));
+  const credentials = chosen.some((e) => manifest(e).cliCredentials);
   const assistantName = input.assistantName.trim();
-  const starter = input.starter === undefined ? undefined : findStarter(input.starter);
 
-  const extraFiles = [...channels, ...tools].flatMap((e) => Object.entries(e.files ?? {}));
-  const services = tools.flatMap((t) => (t.service ? [t.service] : []));
   return new Map([
-    ...extraFiles,
+    ...chosen.flatMap((e) => Object.entries(e.files ?? {})),
     ...agentFiles(input.name),
-    ...(starter ? [[`e2e/${starter.id}.e2e.ts`, starter.e2e] as [string, string]] : []),
+    ...(template?.e2e ? [[`e2e/${template.id}.e2e.ts`, template.e2e] as [string, string]] : []),
     [".dockerignore", dockerignore],
-    [".env.example", renderEnv(channels, auth, tools, directory)],
+    [".env.example", renderEnv(input.name, chosen, input.manifests, embedding)],
     [".gitignore", gitignore],
-    ["Dockerfile", dockerfile],
-    ["README.md", renderReadme(input.name, channels, auth, tools, directory, starter)],
-    ["docker-compose.yml", renderCompose(input.name, channels.some((c) => c.id === "http"), services)],
-    ["locales/en.json", renderEnglish(tools)],
-    ["mercury.config.ts", renderConfig(assistantName, input.role, channels, auth, tools, directory)],
-    ["package.json", renderPackageJson(input.name, channels, auth, tools, input.versions, directory)],
+    ["Dockerfile", renderDockerfile(has("wiki"))],
+    ["README.md", renderReadme(input.name, chosen, input.manifests, template, credentials)],
+    ["docker-compose.yml", renderCompose(input.name, chosen, credentials)],
+    ["locales/en.json", renderEnglish(chosen)],
+    ["mercury.config.ts", renderConfig(assistantName, input.role, chosen, has, embedding)],
+    ["package.json", renderPackageJson(input.name, chosen, input.manifests, input.versions)],
     ["src/index.ts", indexTs],
     ["src/repl.ts", replTs],
     ["tsconfig.json", tsconfigJson],
@@ -246,8 +194,8 @@ export function appNameError(name: string): string | undefined {
   return undefined;
 }
 
-/** Rejects what would produce a broken app, naming the valid choices. */
-function validate(input: RenderInput): void {
+/** Rejects what would produce a broken app, naming what's wrong; the template, when there is one. */
+function validate(input: RenderInput): Template | undefined {
   const nameError = appNameError(input.name);
   if (nameError !== undefined) {
     throw new Error(nameError);
@@ -263,58 +211,51 @@ function validate(input: RenderInput): void {
   }
   // What the app would refuse at startup.
   assistantNameOf({ name: input.assistantName });
-  const selection =
-    selectionError(input.channels, input.plugins, input.auth, input.directory) ?? pairingError(input.channels, input.auth);
-  if (selection !== undefined) {
-    throw new Error(selection);
+  const problems = packagesProblems(input.packages, input.manifests);
+  if (problems.length > 0) throw new Error(problems.join("\n"));
+  if (input.template === undefined) return undefined;
+  const template = findTemplate(input.template);
+  if (template === undefined) {
+    throw new Error(`Unknown template "${input.template}" (valid: ${TEMPLATES.map((t) => t.id).join(", ")})`);
   }
-  if (input.starter !== undefined) {
-    const starter = findStarter(input.starter);
-    if (starter === undefined) {
-      throw new Error(`Unknown starter "${input.starter}" (valid: ${STARTERS.map((s) => s.id).join(", ")})`);
-    }
-    // Its e2e test calls these plugins: without them it can't pass.
-    const missing = starter.plugins.filter((p) => !input.plugins.includes(p));
-    if (missing.length > 0) throw new Error(`The ${starter.id} starter needs the ${missing.join(", ")} plugin`);
-  }
+  const missing = template.packages.filter((id) => !input.packages.includes(id));
+  if (missing.length > 0) throw new Error(`The ${template.id} template needs ${missing.join(", ")}`);
+  return template;
 }
 
-/** The ids of the catalog entries of `kind`. */
-const idsOf = (kind: CatalogEntry["kind"]): string[] => CATALOG.filter((e) => e.kind === kind).map((e) => e.id);
-
-/** Names the first channel, plugin, auth provider or directory id the catalog
- * doesn't have, with the valid ones, or undefined when all are known. Shared
- * with the command, which checks the flags before asking anything. */
-export function selectionError(channels: string[], plugins: string[], auth?: string, directory?: string): string | undefined {
-  for (const [kind, ids, label] of [
-    ["channel", channels, "channel"],
-    ["tool", plugins, "plugin"],
-    ["auth", auth === undefined ? [] : [auth], "auth provider"],
-    ["directory", directory === undefined ? [] : [directory], "directory"],
-  ] as const) {
-    const valid = idsOf(kind);
-    const unknown = ids.find((id) => !valid.includes(id));
-    if (unknown !== undefined) {
-      return `Unknown ${label} "${unknown}" (valid: ${valid.join(", ")})`;
-    }
+/** The packages of an app asked for as `ids` (`--packages`, a template's),
+ * with what they need ticked as the list would, and what's wrong with them:
+ * an id the catalog doesn't have, a package with no manifest, a need with
+ * several providers and none chosen, a clash. */
+export function resolvePackages(ids: string[], manifests: Map<string, PackageManifest>): { packages: string[]; problems: string[] } {
+  const unknown = ids.filter((id) => !CATALOG.some((e) => e.id === id));
+  if (unknown.length > 0) {
+    return { packages: [], problems: unknown.map((id) => `Unknown package "${id}" (valid: ${CATALOG.map((e) => e.id).join(", ")})`) };
   }
-  return undefined;
+  const missing = CATALOG.filter((e) => ids.includes(e.id) && !manifests.has(e.package)).map((e) => `No manifest known for ${e.package}`);
+  if (missing.length > 0) return { packages: [], problems: missing };
+  const selection = createSelection(selectionEntries(manifests));
+  const problems = selection.pick(ids);
+  return { packages: selection.chosen(), problems };
 }
 
-/** What's wrong with pairing the HTTP channel and the auth provider: it
- * doesn't start without one, and one without it has nothing to authenticate.
- * Undefined when they go together. Shared with the command, which checks it
- * before writing when nothing will ask (`--yes`). */
-export function pairingError(channels: string[], auth?: string): string | undefined {
-  const http = channels.includes("http");
-  if (http && auth === undefined) return `The http channel needs an auth provider (valid: ${idsOf("auth").join(", ")})`;
-  if (!http && auth !== undefined) return `The auth provider "${auth}" goes with the http channel, which isn't chosen`;
-  return undefined;
+/** What's wrong with an app made of exactly `ids`: what `resolvePackages`
+ * finds, and a package they need that isn't among them. None when it holds
+ * together. */
+export function packagesProblems(ids: string[], manifests: Map<string, PackageManifest>): string[] {
+  const { problems } = resolvePackages(ids, manifests);
+  if (problems.length > 0) return problems;
+  const selection = createSelection(selectionEntries(manifests));
+  selection.pick(ids);
+  return selection
+    .view()
+    .rows.filter((r) => r.by === "selection" && !ids.includes(r.id))
+    .map((r) => `${r.id} is needed by ${r.addedFor.join(", ")}: add it`);
 }
 
-/** The catalog entries of `kind` among `ids`, deduplicated, in catalog order. */
-function selected(kind: CatalogEntry["kind"], ids: string[]): CatalogEntry[] {
-  return CATALOG.filter((e) => e.kind === kind && ids.includes(e.id));
+/** The catalog's entries whose manifest is known, with what each needs and provides, for a selection. */
+export function selectionEntries(manifests: Map<string, PackageManifest>): SelectionEntry[] {
+  return CATALOG.filter((e) => manifests.has(e.package)).map((e) => ({ id: e.id, capabilities: entryCapabilities(e, manifests.get(e.package)!.capabilities) }));
 }
 
 /** What the core's persona texts write where the assistant's name goes. */
@@ -348,67 +289,57 @@ function renderPersona(role: string): string[] {
 
 /** `locales/en.json`: the English texts of the chosen plugins' starting
  * formatter rules (the app's own `app.` keys), `{}` when there are none. */
-function renderEnglish(tools: CatalogEntry[]): string {
-  const messages = Object.assign({}, ...tools.map((t) => t.formatter?.messages ?? {})) as Record<string, string>;
+function renderEnglish(chosen: CatalogEntry[]): string {
+  const messages = Object.assign({}, ...chosen.map((t) => t.formatter?.messages ?? {})) as Record<string, string>;
   return Object.keys(messages).length === 0 ? "{}\n" : `${JSON.stringify(messages, null, 2)}\n`;
 }
 
-/** `mercury.config.ts`: imports, the assistant's name, the formatter helpers of
- * the plugins that have any, then the config with the persona, each plugin
- * (wrapped in the formatter when it has starting rules) and channel. */
-function renderConfig(
-  assistantName: string,
-  role: string,
-  channels: CatalogEntry[],
-  auth: CatalogEntry | undefined,
-  tools: CatalogEntry[],
-  directory: CatalogEntry | undefined,
-): string {
-  const withRules = tools.filter((t) => t.formatter);
+/** The imports of `parts`, one line per package in the order they first appear, its names merged. */
+function importLines(parts: Array<{ entry: CatalogEntry; part: ConfigPart }>): string[] {
+  const names = new Map<string, string[]>();
+  for (const { entry, part } of parts) {
+    part.imports.forEach((imp, i) => {
+      const list = names.get(imp.package) ?? [];
+      const own = i === 0 && imp.package === entry.package && entry.formatter ? `${imp.names}, type ${entry.formatter.displaysType}` : imp.names;
+      for (const name of own.split(",").map((n) => n.trim())) if (!list.includes(name)) list.push(name);
+      names.set(imp.package, list);
+    });
+  }
+  return [...names].map(([pkg, list]) => `import { ${list.join(", ")} } from "${pkg}";`);
+}
+
+/** `mercury.config.ts`: imports, the assistant's name, the model, the
+ * `const`s the chosen packages declare, the formatter helpers of the plugins
+ * that have any, then the config with the persona and each chosen package
+ * where it goes. */
+function renderConfig(assistantName: string, role: string, chosen: CatalogEntry[], has: (id: string) => boolean, embedding: boolean): string {
+  const parts = chosen.map((entry) => ({ entry, part: entry.config(has) }));
+  const withRules = chosen.filter((t) => t.formatter);
+  const core = ["defineMercuryConfig", "envBoolean", "envNumber", ...(embedding ? ["ollamaEmbedding"] : []), "ollamaModel"];
   const imports = [
-    'import { defineMercuryConfig, envBoolean, envNumber, ollamaEmbedding, ollamaModel } from "@mercury-fw/core";',
+    `import { ${core.join(", ")} } from "@mercury-fw/core";`,
     'import en from "./locales/en.json";',
     'import pkg from "./package.json";',
+    ...(withRules.length > 0 ? ['import { formatterPlugin, formatter } from "@mercury-fw/formatter";'] : []),
+    ...importLines(parts),
   ];
-  if (withRules.length > 0) {
-    imports.push('import { formatterPlugin, formatter } from "@mercury-fw/formatter";');
+
+  const rank = (id: string) => (DECLARED_FIRST.includes(id) ? DECLARED_FIRST.indexOf(id) : DECLARED_FIRST.length);
+  const declarations = parts
+    .filter((p) => p.part.declaration !== undefined)
+    .sort((a, b) => rank(a.entry.id) - rank(b.entry.id))
+    .map((p) => p.part.declaration!);
+  const notes = chosen.filter((e) => PLUGIN_NOTES[e.id] !== undefined).map((e) => PLUGIN_NOTES[e.id]!);
+  if (notes.length > 0) {
+    declarations.push(["/*", ...wrapComment(`Also declared in \`plugins\`: ${notes.join("; ")}. Remove one to do without what it does.`), " */"].join("\n"));
   }
-  for (const t of tools) {
-    const names = t.formatter ? `${t.exportName}, type ${t.formatter.displaysType}` : t.exportName;
-    imports.push(`import { ${names} } from "${t.package}";`);
-    for (const extra of t.build?.imports ?? []) imports.push(`import { ${extra.names} } from "${extra.package}";`);
-  }
-  for (const c of [...channels, ...(auth ? [auth] : []), ...(directory ? [directory] : [])]) {
-    imports.push(`import { ${c.exportName} } from "${c.package}";`);
-  }
-  imports.push(`import { jsonlTraces } from "${TRACE_SINK_PACKAGE}";`);
-  imports.push(`import { qdrantConversations, qdrantIndex } from "${VECTOR_INDEX_PACKAGE}";`);
-  imports.push('import { conversationWindow } from "@mercury-fw/conversation-window";');
-  imports.push('import { wiki } from "@mercury-fw/wiki";');
-  imports.push('import { archive } from "@mercury-fw/archive";');
-  imports.push('import { titles } from "@mercury-fw/titles";');
-  imports.push('import { profile } from "@mercury-fw/profile";');
-  imports.push('import { memory } from "@mercury-fw/memory";');
-  imports.push('import { corrections } from "@mercury-fw/corrections";');
 
   const helpers = withRules.map((t) => `${t.formatter?.helpers}\n\n`).join("");
-
-  const plugins =
-    tools.length === 0
-      ? "  plugins: [conversation, teamWiki, longTermMemory, archive(), titles(), profile(), corrections({ wiki: teamWiki })],"
-      : [
-          "  plugins: [",
-          "    conversation,",
-          "    teamWiki,",
-          "    longTermMemory,",
-          "    archive(),",
-          "    titles(),",
-          "    profile(),",
-          "    corrections({ wiki: teamWiki }),",
-          ...tools.map(renderPluginEntry),
-          "  ],",
-        ].join("\n");
-  const channelList = `  channels: [${channels.map(configValue).join(", ")}],`;
+  const plugins = parts.filter((p) => p.part.plugin !== undefined).map(({ entry, part }) => renderPluginEntry(entry, part.plugin!));
+  const pluginsSection = plugins.length === 0 ? "  plugins: []," : ["  plugins: [", ...plugins, "  ],"].join("\n");
+  const channels = parts.flatMap((p) => (p.part.channel ? [p.part.channel] : []));
+  const auth = parts.flatMap((p) => (p.part.auth ? [p.part.auth] : []));
+  const directory = parts.find((p) => p.part.directory)?.part.directory;
 
   return [
     CONFIG_HEADER,
@@ -419,19 +350,17 @@ function renderConfig(
     "",
     MAIN_MODEL,
     "",
-    CONVERSATION,
-    "",
+    ...declarations.flatMap((d) => [d, ""]),
     `${helpers}export default defineMercuryConfig({`,
     ...renderPersona(role),
-    plugins,
-    channelList,
-    ...(auth ? [`  auth: ${configValue(auth)},`] : []),
-    ...(directory ? [`  directory: ${configValue(directory)},`] : []),
-    VECTOR_INDEX_SECTION,
-    MODELS_SECTION,
-    CONTEXT_SECTION,
+    pluginsSection,
+    `  channels: [${channels.join(", ")}],`,
+    ...(auth.length === 1 ? [`  auth: ${auth[0]},`] : auth.length > 1 ? [`  auth: [${auth.join(", ")}],`] : []),
+    ...(directory ? [`  directory: ${directory},`] : []),
+    ...parts.flatMap((p) => p.part.lines ?? []),
+    modelsSection(embedding),
+    ...contextSection(parts.map((p) => p.part)),
     "  i18n: { locales: { en } },",
-    TRACES_SECTION,
     VERSION_COMMENT,
     "  version: pkg.version,",
     "});",
@@ -439,60 +368,59 @@ function renderConfig(
   ].join("\n");
 }
 
-/** What the config writes for `entry`: its export, called when it makes the plugin. */
-export function configValue(entry: CatalogEntry): string {
-  return entry.factory ? `${entry.exportName}()` : entry.exportName;
+/** `text` as the lines of a block comment, at most 78 columns. */
+function wrapComment(text: string): string[] {
+  const lines: string[] = [];
+  let line = " *";
+  for (const word of text.split(" ")) {
+    if (line.length + word.length + 1 > 78) {
+      lines.push(line);
+      line = " *";
+    }
+    line += ` ${word}`;
+  }
+  return [...lines, line];
 }
 
-/** One element of the config's `plugins` array. */
-function renderPluginEntry(t: CatalogEntry): string {
-  if (t.build) return `${t.build.expression},`;
-  if (!t.formatter) {
-    return `    ${configValue(t)},`;
-  }
+/** The config's `context`: the default profile, with the conversation and the layers the chosen packages keep; none when they keep neither. */
+function contextSection(parts: ConfigPart[]): string[] {
+  const conversation = parts.find((p) => p.conversation)?.conversation;
+  const layers = parts.flatMap((p) => (p.layer ? [p.layer] : []));
+  if (conversation === undefined && layers.length === 0) return [];
+  const profile = [...(conversation ? [conversation] : []), ...(layers.length > 0 ? [`layers: [${layers.join(", ")}]`] : []), "budget: { maxChars: 8000 }"];
+  return [
+    "  // What the model reads besides each message: the conversation the profile",
+    "  // keeps (remove it here and from plugins to keep none, and each message is",
+    "  // read alone), and the context layers of the plugins listed in `layers`.",
+    `  context: { profiles: { default: { ${profile.join(", ")} } } },`,
+  ];
+}
+
+/** One element of the config's `plugins` array: `value`, wrapped in the formatter when the entry has starting rules. */
+function renderPluginEntry(entry: CatalogEntry, value: string): string {
+  if (!entry.formatter) return `    ${value},`;
   return [
     "    formatterPlugin(",
-    `      ${configValue(t)},`,
-    `      formatter<${t.formatter.displaysType}>({`,
-    ...t.formatter.rules.map((r) => `        ${r}`),
+    `      ${value},`,
+    `      formatter<${entry.formatter.displaysType}>({`,
+    ...entry.formatter.rules.map((r) => `        ${r}`),
     "      }),",
     "    ),",
   ].join("\n");
 }
 
-/** The packages an entry brings into the app: its own, and those its config imports. */
-export function entryPackages(e: CatalogEntry): string[] {
-  return [e.package, ...(e.build?.imports ?? []).map((i) => i.package)];
-}
-
-/** `package.json`: the core, the formatter when a plugin is wrapped in it, the
- * chosen packages, and every tool plugin trusted to run its postinstall (it
- * downloads the plugin's CLI), plus what a chosen entry says it needs trusted. */
-function renderPackageJson(
-  name: string,
-  channels: CatalogEntry[],
-  auth: CatalogEntry | undefined,
-  tools: CatalogEntry[],
-  versions: Record<string, string>,
-  directory: CatalogEntry | undefined,
-): string {
-  const chosen = [...channels, ...(auth ? [auth] : []), ...tools, ...(directory ? [directory] : [])];
-  const packages = [...new Set(["@mercury-fw/core", TRACE_SINK_PACKAGE, VECTOR_INDEX_PACKAGE, ...MEMORY_PACKAGES, ...chosen.flatMap(entryPackages)])];
-  if (tools.some((t) => t.formatter)) {
-    packages.push("@mercury-fw/formatter");
-  }
+/** `package.json`: the core, each chosen package at its manifest's version,
+ * the formatter when a plugin is wrapped in it, and the packages trusted to
+ * run their install scripts (a CLI plugin downloads its CLI). */
+function renderPackageJson(name: string, chosen: CatalogEntry[], manifests: Map<string, PackageManifest>, versions: Record<string, string>): string {
+  const known = (pkg: string): string => {
+    const version = manifests.get(pkg)?.version ?? versions[pkg];
+    if (version === undefined) throw new Error(`No version known for ${pkg}`);
+    return version;
+  };
+  const packages = [...new Set(["@mercury-fw/core", ...chosen.map((e) => e.package), ...(chosen.some((e) => e.formatter) ? ["@mercury-fw/formatter"] : [])])];
   const dependencies: Record<string, string> = {};
-  for (const pkg of packages.sort()) {
-    const version = versions[pkg];
-    if (version === undefined) {
-      throw new Error(`No version known for ${pkg}`);
-    }
-    dependencies[pkg] = `^${version}`;
-  }
-  const cli = versions["@mercury-fw/cli"];
-  if (cli === undefined) {
-    throw new Error("No version known for @mercury-fw/cli");
-  }
+  for (const pkg of packages.sort()) dependencies[pkg] = `^${known(pkg)}`;
   const manifest: Record<string, unknown> = {
     name,
     version: "0.1.0",
@@ -504,112 +432,119 @@ function renderPackageJson(
     dependencies,
     // The CLI in the app itself, at the framework's version: a global `mfw`
     // hands the app's commands over to it.
-    devDependencies: { "@mercury-fw/cli": `^${cli}`, "@types/bun": "^1.4.2", typescript: "^6.0.3" },
+    devDependencies: { "@mercury-fw/cli": `^${known("@mercury-fw/cli")}`, "@types/bun": "^1.4.2", typescript: "^6.0.3" },
   };
-  const trusted = [...new Set([...tools.map((t) => t.package), ...chosen.flatMap((e) => e.trusts ?? [])])];
+  const trusted = [...new Set(chosen.flatMap((e) => e.trusts ?? []))];
   if (trusted.length > 0) {
     manifest.trustedDependencies = trusted.sort();
   }
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
-/** The env example: the core's variables, then a section per chosen entry
- * that reads any variable. */
-function renderEnv(
-  channels: CatalogEntry[],
-  auth: CatalogEntry | undefined,
-  tools: CatalogEntry[],
-  directory: CatalogEntry | undefined,
-): string {
+/** The env example: the core's variables (the embedding model's when a
+ * package needs one), the compose file's image, then a section per chosen
+ * package declaring any variable, as its package.json words it. */
+function renderEnv(name: string, chosen: CatalogEntry[], manifests: Map<string, PackageManifest>, embedding: boolean): string {
   const block = (vars: EnvVar[]) => vars.map((v) => `# ${v.comment}\n${v.name}=${v.value ?? ""}`).join("\n");
-  const sections = [block(CORE_ENV)];
-  for (const entry of [...channels, ...(auth ? [auth] : []), ...tools, ...(directory ? [directory] : [])]) {
-    if (entry.env.length > 0) {
-      // A directory can share its id with a tool plugin of the same package.
-      sections.push(`# --- ${entry.id}${entry.kind === "directory" ? " directory" : ""}\n${block(entry.env)}`);
-    }
+  const at = CORE_ENV.findIndex((v) => v.name === "MERCURY_DATA_PATH");
+  const core = embedding ? [...CORE_ENV.slice(0, at), EMBEDDING_ENV, ...CORE_ENV.slice(at)] : CORE_ENV;
+  const sections = [block(core), block([imageEnv(name)])];
+  const seen = new Set<string>();
+  for (const entry of chosen) {
+    if (seen.has(entry.package)) continue;
+    seen.add(entry.package);
+    const vars = manifests
+      .get(entry.package)!
+      .env.map((v): EnvVar => ({ name: v.name, comment: v.required ? `Required: ${v.description}` : v.description, ...(v.example ? { value: v.example } : {}) }));
+    if (vars.length > 0) sections.push(`# --- ${entry.id}\n${block(vars)}`);
   }
   return `${sections.join("\n\n")}\n`;
 }
 
-/** `docker-compose.yml`: the app and Qdrant, with named volumes prefixed by the
- * app's name, the CLI credentials one included whatever was chosen (a plugin
- * with a CLI can come later); the HTTP surface's port published on the host
- * only with the HTTP channel; and the services chosen plugins need. */
-function renderCompose(name: string, hasHttp: boolean, services: Array<{ name: string; lines: string[] }>): string {
-  const httpPort = hasHttp
-    ? [
-        "    # The HTTP surface, on the host: every route but its OpenAPI document needs a token.",
-        "    ports:",
-        '      - "${HTTP_SURFACE_PORT:-4100}:${HTTP_SURFACE_PORT:-4100}"',
-      ]
-    : [];
+/** The Dockerfile: git and the vault's mount point only with the wiki, whose vault is a git repository. */
+function renderDockerfile(wiki: boolean): string {
+  if (wiki) return dockerfile;
+  return dockerfile
+    .replace("# git: the wiki vault is a git repository Mercury initializes at startup.\n", "")
+    .replace("ca-certificates git", "ca-certificates")
+    .replace("mkdir -p /app/wiki-vault /app/data", "mkdir -p /app/data")
+    .replace("chown mercury:mercury /app/wiki-vault /app/data", "chown mercury:mercury /app/data");
+}
+
+/** `docker-compose.yml`: the app, built here or pulled (`MERCURY_IMAGE`), with
+ * Mercury's data volume, the volumes and services the chosen packages bring,
+ * the CLI credentials volume when a package keeps a CLI login, and the HTTP
+ * surface's port with the HTTP channel. Volume names are prefixed by the
+ * app's name. */
+function renderCompose(name: string, chosen: CatalogEntry[], credentials: boolean): string {
+  const volumes: Array<{ name: string; mount?: string }> = [{ name: "mercury-data", mount: "/app/data" }, ...chosen.flatMap((e) => e.volumes ?? [])];
+  if (credentials) volumes.push({ name: "cli-credentials", mount: "/home/mercury/.config" });
+  const services = chosen.flatMap((e) => (e.service ? [e.service] : []));
+  const mounts = volumes.flatMap((v) => {
+    if (v.mount === undefined) return [];
+    const line = `      - ${v.name}:${v.mount}`;
+    return v.name === "cli-credentials"
+      ? ["      # The login of a plugin's CLI, on a volume so what the CLI writes back", "      # (refreshed tokens) survives a redeploy: see README.md.", line]
+      : [line];
+  });
   return [
     "services:",
     "  mercury:",
     "    build: .",
+    "    # The image mfw start builds; on a server, MERCURY_IMAGE names the one to",
+    "    # pull from a registry (docker compose pull, then up -d --no-build).",
+    `    image: \${MERCURY_IMAGE:-${name}}`,
     "    # Back up after a crash or a host reboot.",
     "    restart: unless-stopped",
     "    env_file:",
     "      - path: .env",
     "        required: false",
     "    volumes:",
-    "      - wiki-vault:/app/wiki-vault",
-    "      - mercury-data:/app/data",
-    "      # The login of a plugin's CLI, on a volume so what the CLI writes back",
-    "      # (refreshed tokens) survives a redeploy: see README.md.",
-    "      - cli-credentials:/home/mercury/.config",
-    ...httpPort,
+    ...mounts,
+    ...chosen.flatMap((e) => e.appServiceLines ?? []),
     "    extra_hosts:",
     '      - "host.docker.internal:host-gateway"',
-    "    depends_on:",
-    "      - qdrant",
-    ...services.map((s) => `      - ${s.name}`),
-    "",
-    "  qdrant:",
-    "    image: qdrant/qdrant:v1",
-    "    volumes:",
-    "      - qdrant-data:/qdrant/storage",
+    ...(services.length > 0 ? ["    depends_on:", ...services.map((s) => `      - ${s.name}`)] : []),
     "",
     ...services.flatMap((s) => [...s.lines, ""]),
     "volumes:",
-    "  wiki-vault:",
-    `    name: ${name}_wiki-vault`,
-    "  mercury-data:",
-    `    name: ${name}_mercury-data`,
-    "  qdrant-data:",
-    `    name: ${name}_qdrant-data`,
-    "  cli-credentials:",
-    `    name: ${name}_cli-credentials`,
+    ...volumes.flatMap((v) => [`  ${v.name}:`, `    name: ${name}_${v.name}`]),
     "",
   ].join("\n");
 }
 
-/** The app's README: what it was scaffolded with and how to run it. */
-function renderReadme(
-  name: string,
-  channels: CatalogEntry[],
-  auth: CatalogEntry | undefined,
-  tools: CatalogEntry[],
-  directory: CatalogEntry | undefined,
-  starter?: Starter,
-): string {
-  const list = (entries: CatalogEntry[]) => (entries.length > 0 ? entries.map((e) => e.id).join(", ") : "none");
+/** The README's lines naming what the app is made of, by group. */
+const README_GROUPS = [
+  ["Channels", "channels"],
+  ["Auth", "auth"],
+  ["Directory", "directories"],
+  ["Tools", "tools"],
+  ["Memory and context", "memory"],
+  ["Stores", "stores"],
+  ["Traces", "traces"],
+] as const;
+
+/** The app's README: what it was made of and how to run it. */
+function renderReadme(name: string, chosen: CatalogEntry[], manifests: Map<string, PackageManifest>, template: Template | undefined, credentials: boolean): string {
+  const lines = README_GROUPS.flatMap(([label, group]) => {
+    const ids = chosen.filter((e) => e.group === group).map((e) => e.id);
+    return ids.length > 0 ? [`- ${label}: ${ids.join(", ")}`] : [];
+  });
   // What the app can't start without, named where the reader is about to start it.
-  const required = [...channels, ...(auth ? [auth] : []), ...tools, ...(directory ? [directory] : [])]
-    .flatMap((e) => e.env)
-    .filter((v) => v.comment.startsWith("Required:"))
+  const required = [...new Set(chosen.map((e) => e.package))]
+    .flatMap((pkg) => manifests.get(pkg)!.env)
+    .filter((v) => v.required)
     .map((v) => `\`${v.name}\``);
   const requiredNote =
     required.length > 0 ? `\nBefore \`mfw start\`, fill in the variables the chosen pieces require: ${required.join(", ")}.\n` : "";
+  const qdrant = chosen.some((e) => e.id === "store-qdrant");
   return `# ${name}
 
-A Mercury app, scaffolded by \`mfw create\`.
+A Mercury app, scaffolded by \`mfw create\`${template ? ` from the \`${template.id}\` template` : ""}.
 
-- Channels: ${list(channels)}
-${auth ? `- Auth: ${auth.id}\n` : ""}- Tool plugins: ${list(tools)}
-${directory ? `- Directory: ${directory.id}\n` : ""}
-${starter ? `${starter.readme}\n` : ""}## Layout
+${lines.join("\n")}
+
+${template?.readme ? `${template.readme}\n` : ""}## Layout
 
 - \`mercury.config.ts\`: what the app is made of (tool plugins, channels, how their lists read) and the assistant's persona: its name, who it is and how it answers. Edit them freely. Its \`model\` section is how the chat model generates (thinking, temperature, top_p, top_k), each value from \`.env\`: left empty, the model's own applies. Its \`version\` is the one in \`package.json\`, which the HTTP channel's \`GET /version\` shows to anyone, no token needed: Mercury never changes it, and a new one shows once the app is rebuilt. Remove the line to show none.
 - \`locales/\`: the texts people see, one file per language the assistant speaks. \`en.json\` overrides the English ones; add \`it.json\` (and \`it\` to \`i18n.locales\` in the config) for Italian, \`i18n.defaultLocale\` for the language people get when they haven't picked one, \`i18n.timeZone\` (an IANA name such as \`Europe/Rome\`) for the time zone of whoever saved none and whose app says none. The app's own texts (a formatter rule's) are \`app.\` keys, written in English in \`en.json\` and translated in every other file. Mercury logs at startup the keys a file is missing.
@@ -635,18 +570,21 @@ mfw start
 mfw repl
 \`\`\`
 ${requiredNote}
-\`bun install\` here gives your editor, \`bun run typecheck\` and the app's own \`mfw\` (the one a global \`mfw\` runs inside the app) the packages (tool plugins download their CLI binary as they install); the image installs its own copy when it builds. \`mfw start\` builds the image and starts the app with Qdrant in the background, \`mfw repl\` opens a terminal conversation with the assistant. \`mfw --help\` lists the rest: stopping and restarting, logs, a shell in the container, the wiki and the memory, and resetting them.
-${renderHttpSection(channels, auth)}${CREDENTIALS_SECTION}`;
+\`bun install\` here gives your editor, \`bun run typecheck\` and the app's own \`mfw\` (the one a global \`mfw\` runs inside the app) the packages (tool plugins download their CLI binary as they install); the image installs its own copy when it builds. \`mfw start\` builds the image and starts the app${qdrant ? " with Qdrant" : ""} in the background, \`mfw repl\` opens a terminal conversation with the assistant. \`mfw --help\` lists the rest: stopping and restarting, logs, a shell in the container, and the commands the app's packages bring.
+${renderHttpSection(chosen)}${credentials ? CREDENTIALS_SECTION : ""}`;
 }
 
 /** The README section on the HTTP surface, for an app with the HTTP channel
- * (and so its auth provider); nothing without it. */
-function renderHttpSection(channels: CatalogEntry[], auth: CatalogEntry | undefined): string {
-  if (!channels.some((c) => c.id === "http") || auth === undefined) return "";
+ * (and so its auth providers); nothing without it. */
+function renderHttpSection(chosen: CatalogEntry[]): string {
+  const auth = chosen.filter((e) => e.group === "auth");
+  if (!chosen.some((e) => e.id === "channel-http") || auth.length === 0) return "";
+  const several = auth.length > 1;
+  const providers = auth.map((a) => `\`${a.id}\``).join(" and ");
   return `
 ## HTTP surface
 
-The HTTP channel listens on \`http://<host>:4100\`, the port in \`HTTP_SURFACE_PORT\` (the compose file publishes whatever port it holds on the host). Every route but its OpenAPI document needs \`Authorization: Bearer <token>\`, and the auth provider, \`${auth.id}\` (\`${auth.package}\`), decides who the token belongs to: its variables are in the env example. If the provider can't load, the channel doesn't start and the logs say why.
+The HTTP channel listens on \`http://<host>:4100\`, the port in \`HTTP_SURFACE_PORT\` (the compose file publishes whatever port it holds on the host). Every route but its OpenAPI document needs \`Authorization: Bearer <token>\`, and the auth ${several ? "providers" : "provider"}, ${providers}, ${several ? "decide" : "decides"} who the token belongs to: ${several ? "their" : "its"} variables are in the env example. If ${several ? "none of them" : "the provider"} can load, the channel doesn't start and the logs say why.
 `;
 }
 

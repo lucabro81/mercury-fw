@@ -83,14 +83,10 @@ describe("create", () => {
       "Hermes",
       "--role",
       "the release assistant",
-      "--channels",
-      "http,google-chat",
-      "--plugins",
-      "jira",
-      "--auth",
-      "static",
-      "--directory",
-      "zitadel",
+      "--template",
+      "complete",
+      "--packages",
+      "plugin-jira,zitadel-directory",
       "--git-remote",
       "git@example.com:acme/demo.git",
       "--yes",
@@ -103,10 +99,8 @@ describe("create", () => {
           name: "demo",
           assistantName: "Hermes",
           role: "the release assistant",
-          channels: ["http", "google-chat"],
-          plugins: ["jira"],
-          auth: "static",
-          directory: "zitadel",
+          template: "complete",
+          packages: ["plugin-jira", "zitadel-directory"],
           gitRemote: "git@example.com:acme/demo.git",
           yes: true,
           install: true,
@@ -118,8 +112,10 @@ describe("create", () => {
 
   test("lists tolerate spaces and empty items; an empty list means none", async () => {
     const h = harness();
-    await h.run("create", "d", "--channels", " http , ", "--plugins", "");
-    expect(h.calls[0]?.[1]).toMatchObject({ channels: ["http"], plugins: [] });
+    await h.run("create", "d", "--packages", " plugin-jira , ");
+    expect(h.calls[0]?.[1]).toMatchObject({ packages: ["plugin-jira"] });
+    await h.run("create", "d", "--packages", "");
+    expect(h.calls[1]?.[1]).toMatchObject({ packages: [] });
   });
 
   test("--local-packages: the folder of tarballs, as typed", async () => {
@@ -140,16 +136,25 @@ describe("create", () => {
     expect(h.calls[0]?.[1]).not.toHaveProperty("gitRemote");
   });
 
-  test("--starter: the starter's id, as typed", async () => {
+  test("--template: the template's id, as typed", async () => {
     const h = harness();
-    await h.run("create", "my-app", "--starter", "jira-assistant");
-    expect(h.calls).toEqual([["create", { dir: "my-app", starter: "jira-assistant", yes: false, install: true, git: true }]]);
+    await h.run("create", "my-app", "--template", "jira-assistant");
+    expect(h.calls).toEqual([["create", { dir: "my-app", template: "jira-assistant", yes: false, install: true, git: true }]]);
   });
 
-  test("--help lists the starters", async () => {
+  test("--help lists the templates and the catalog's packages by group", async () => {
     const h = harness();
     await h.run("create", "--help");
     expect(h.out()).toContain("  jira-assistant  finds, reads and updates the team's Jira issues");
+    expect(h.out()).toContain("  minimal         the HTTP channel and a static token");
+    expect(h.out()).toContain("  Stores:              store-qdrant\n");
+  });
+
+  // The flags `--packages` replaced: refused as unknown, like any option create doesn't have.
+  test.each(["--starter", "--channels", "--plugins", "--auth", "--directory"])("%s is unknown", async (flag) => {
+    const h = harness();
+    expect(await h.run("create", "d", flag, "x")).toBe(1);
+    expect(h.err()).toContain(`unknown option '${flag}'`);
   });
 
   test("-y is --yes", async () => {

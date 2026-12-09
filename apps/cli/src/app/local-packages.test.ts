@@ -83,11 +83,9 @@ describe("packageOf", () => {
     return file;
   }
 
-  test("reads the name and version from the tarball's package.json, not from its file name", async () => {
-    expect(await packageOf(await tarball('{ "name": "@mercury-fw/plugin-jira", "version": "0.4.0" }'))).toEqual({
-      name: "@mercury-fw/plugin-jira",
-      version: "0.4.0",
-    });
+  test("reads the name and version from the tarball's package.json, not from its file name, and the whole manifest for what it declares", async () => {
+    const manifest = { name: "@mercury-fw/plugin-jira", version: "0.4.0", mercury: { needs: ["auth"] } };
+    expect(await packageOf(await tarball(JSON.stringify(manifest)))).toEqual({ name: "@mercury-fw/plugin-jira", version: "0.4.0", manifest });
   });
 
   test("a package.json without a version is an error naming the tarball", async () => {
@@ -130,8 +128,8 @@ describe("readPacks", () => {
     await pack("a.tgz", "@mercury-fw/auth-static", "0.0.0");
     writeFileSync(join(dir, "packs", "notes.txt"), "not a tarball");
     expect(await readPacks(join(dir, "packs"), join(dir, "app"))).toEqual([
-      { source: "a.tgz", file: `a-${hashOf("a.tgz")}.tgz`, name: "@mercury-fw/auth-static", version: "0.0.0" },
-      { source: "b.tgz", file: `b-${hashOf("b.tgz")}.tgz`, name: "@mercury-fw/core", version: "0.35.0" },
+      expect.objectContaining({ source: "a.tgz", file: `a-${hashOf("a.tgz")}.tgz`, name: "@mercury-fw/auth-static", version: "0.0.0" }),
+      expect.objectContaining({ source: "b.tgz", file: `b-${hashOf("b.tgz")}.tgz`, name: "@mercury-fw/core", version: "0.35.0" }),
     ]);
   });
 
