@@ -132,7 +132,7 @@ Examples:
     .command("start")
     .summary("builds and starts the app")
     .description(
-      "Builds the app's image and starts the app and Qdrant in the background. Only what changed is rebuilt, and only what changed (image, .env, compose file) is recreated.",
+      "Builds the app's image and starts the app, with the services its packages bring (Qdrant, SearXNG), in the background. Only what changed is rebuilt, and only what changed (image, .env, compose file) is recreated.",
     )
     .addOption(new Option("--no-cache", "rebuild everything from scratch"))
     .addHelpText("after", INSIDE_AN_APP)
@@ -141,7 +141,7 @@ Examples:
   program
     .command("stop")
     .summary("stops the app")
-    .description("Stops the app and Qdrant and removes their containers. The volumes (memory, wiki, Mercury's own state, CLI credentials) stay.")
+    .description("Stops the app and the services its packages bring, and removes their containers. The volumes (Mercury's own state, and the memory, the wiki and the CLI credentials when the app has them) stay.")
     .addHelpText("after", INSIDE_AN_APP)
     .action(inApp((app) => app.stop()));
 
@@ -157,7 +157,7 @@ Examples:
     .command("logs")
     .summary("follows the logs")
     .description("Follows the logs of every service, or only of [service].")
-    .argument("[service]", "mercury or qdrant")
+    .argument("[service]", "mercury, or a service the app's packages bring (qdrant, searxng)")
     .addHelpText("after", INSIDE_AN_APP)
     .action(async (service: string | undefined) => inApp((app) => app.logs(service))());
 
@@ -208,7 +208,7 @@ Examples:
     .command("reset")
     .summary("deletes memory, the wiki or Mercury's state, after confirmation")
     .description(
-      "Deletes for good what the assistant remembers: memory is every Qdrant collection, wiki the whole vault, data Mercury's own state (account links, profiles, confirmation notes, plugins' data, traces). It asks you to type the app's name first (anything else deletes nothing), then brings the service back up empty.",
+      "Deletes for good what the assistant remembers: memory is every Qdrant collection, wiki the whole vault (each on an app that has it), data Mercury's own state (account links, profiles, confirmation notes, plugins' data, traces). It asks you to type the app's name first (anything else deletes nothing), then brings the service back up empty.",
     )
     .addArgument(new Argument("<target>", "what to delete").choices(Object.keys(RESET_TARGETS)))
     .addHelpText("after", INSIDE_AN_APP)

@@ -6,7 +6,7 @@ What a coding agent needs to work on this app. People read `README.md`; this fil
 
 An agent built on Mercury, a framework published on npm as `@mercury-fw/*`. The app declares what it's made of in `mercury.config.ts`, and `@mercury-fw/core` runs the rest: the turns, the tools, the memory. The framework's version is the one of `@mercury-fw/core` in `package.json`, and every `@mercury-fw/*` framework package moves with it. The documentation is at https://lucabro81.github.io/mercury-fw/.
 
-The app runs in Docker, with Qdrant next to it: the image installs its own packages, and the model is reached at `OLLAMA_HOST`.
+The app runs in Docker, with the services its packages need next to it (`docker-compose.yml`): the image installs its own packages, and the model is reached at `OLLAMA_HOST`.
 
 ## Where things are
 

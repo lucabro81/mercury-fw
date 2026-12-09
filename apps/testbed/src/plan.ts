@@ -8,7 +8,18 @@
 import { parseArgs } from "node:util";
 import { join } from "node:path";
 
-export type CreateArgs = { name: string; plugins?: string[]; channels?: string[]; auth?: string; from?: string; fresh: boolean };
+export type CreateArgs = { name: string; template?: string; packages?: string[]; from?: string; fresh: boolean };
+
+/** What an e2e test says the app needs: its plugins and channels, as they load. */
+export type TestNeeds = { plugins?: string[]; channels?: string[]; cases?: Array<{ channel?: string }> };
+
+/** The catalog packages for `test`'s plugins and channels (`jira` is
+ * `plugin-jira`, `google-chat` is `channel-google-chat`). The HTTP channel
+ * isn't one: every template has it. */
+export function packagesOfTest(test: TestNeeds): string[] {
+  const channels = (test.channels ?? []).filter((c) => c !== "http");
+  return [...(test.plugins ?? []).map((p) => `plugin-${p}`), ...channels.map((c) => `channel-${c}`)];
+}
 
 export type Step =
   | { step: "warn"; message: string }
@@ -33,64 +44,50 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     args: argv,
     allowPositionals: true,
     options: {
-      plugins: { type: "string" },
-      channels: { type: "string" },
-      auth: { type: "string" },
+      template: { type: "string" },
+      packages: { type: "string" },
       from: { type: "string" },
       fresh: { type: "boolean", default: false },
     },
   });
   const name = positionals[0];
   if (name === undefined || positionals.length > 1) {
-    throw new Error("usage: bun run create <name> [--plugins a,b] [--channels c] [--auth static|oidc] [--from <test>] [--fresh]");
+    throw new Error("usage: bun run create <name> [--template <id>] [--packages a,b] [--from <test>] [--fresh]");
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error(`"${name}" isn't a folder name: lowercase letters, digits and dashes`);
-  if (values.from !== undefined && (values.plugins !== undefined || values.channels !== undefined)) {
-    throw new Error("--from takes the plugins and channels from the test: leave out --plugins and --channels");
+  if (values.from !== undefined && values.packages !== undefined) {
+    throw new Error("--from takes the packages from the test: leave out --packages");
   }
   return {
     name,
-    ...(values.plugins !== undefined ? { plugins: list(values.plugins) } : {}),
-    ...(values.channels !== undefined ? { channels: list(values.channels) } : {}),
-    ...(values.auth !== undefined ? { auth: values.auth } : {}),
+    ...(values.template !== undefined ? { template: values.template } : {}),
+    ...(values.packages !== undefined ? { packages: list(values.packages) } : {}),
     ...(values.from !== undefined ? { from: values.from } : {}),
     fresh: values.fresh ?? false,
   };
 }
 
-/** The steps for `args`, with the plugins and channels already settled (a
- * `--from` test read by the caller), for the test bed at `root`. */
+/** The steps for `args`, with the packages already settled (a `--from` test
+ * read by the caller), for the test bed at `root`. */
 export function planCreate(args: CreateArgs, { root, exists }: { root: string; exists: boolean }): Step[] {
   const app = join(root, "apps", args.name);
   const steps: Step[] = [];
   const create = !exists || args.fresh;
-  // An app that exists keeps its config: plugins, channels or a test given
-  // for it change nothing, which is worth saying.
-  const given = args.plugins !== undefined || args.channels !== undefined || args.from !== undefined;
+  // An app that exists keeps its config: a template, packages or a test
+  // given for it change nothing, which is worth saying.
+  const given = args.template !== undefined || args.packages !== undefined || args.from !== undefined;
   if (exists && !args.fresh && given) {
-    steps.push({ step: "warn", message: `${app} exists: its plugins and channels stay as they are (--fresh makes it anew with the ones given)` });
+    steps.push({ step: "warn", message: `${app} exists: its packages stay as they are (--fresh makes it anew with the ones given)` });
   }
   if (exists && args.fresh) steps.push({ step: "remove", dir: app });
   steps.push({ step: "pack" });
   if (create) {
-    // The HTTP channel doesn't start without an auth provider: here the static
-    // one, whose test tokens make two users, unless another is given.
-    const auth = (args.channels ?? []).includes("http") ? ["--auth", args.auth ?? "static"] : [];
+    // minimal by default: the HTTP channel with the static auth provider,
+    // whose test tokens make two users.
+    const packages = args.packages !== undefined && args.packages.length > 0 ? ["--packages", args.packages.join(",")] : [];
     steps.push({
       step: "run",
-      argv: [
-        "mfw",
-        "create",
-        `apps/${args.name}`,
-        "--plugins",
-        (args.plugins ?? []).join(","),
-        "--channels",
-        (args.channels ?? []).join(","),
-        ...auth,
-        "--local-packages",
-        PACKS,
-        "--yes",
-      ],
+      argv: ["mfw", "create", `apps/${args.name}`, "--template", args.template ?? "minimal", ...packages, "--local-packages", PACKS, "--yes"],
       cwd: root,
     });
   } else {
