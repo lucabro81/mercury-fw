@@ -1,5 +1,11 @@
 # @mercury-fw/directory-static
 
+## 0.1.6
+
+### Patch Changes
+
+- aa78a98: - README: `mfw create --packages` and the templates that have it, in place of the removed flags
+
 ## 0.1.5
 
 ### Patch Changes

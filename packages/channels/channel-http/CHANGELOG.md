@@ -1,5 +1,11 @@
 # @mercury-fw/channel-http
 
+## 0.20.4
+
+### Patch Changes
+
+- aa78a98: - README: `mfw create --packages` and the templates that have it, in place of the removed flags
+
 ## 0.20.3
 
 ### Patch Changes

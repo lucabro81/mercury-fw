@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/directory-static",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Lists the people by hand, with the identities the channels know them by and their roles.",
   "license": "MIT",
   "repository": {

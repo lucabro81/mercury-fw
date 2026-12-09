@@ -1,5 +1,11 @@
 # @mercury-fw/channel-google-chat
 
+## 0.14.2
+
+### Patch Changes
+
+- aa78a98: - README: `mfw create --packages` and the templates that have it, in place of the removed flags
+
 ## 0.14.1
 
 ### Patch Changes

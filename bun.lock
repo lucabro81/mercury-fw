@@ -12,7 +12,7 @@
     },
     "apps/cli": {
       "name": "@mercury-fw/cli",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "bin": {
         "mfw": "./src/bin.ts",
       },
@@ -55,7 +55,7 @@
     },
     "apps/create-mercury-agent": {
       "name": "create-mercury-agent",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "bin": {
         "create-mercury-agent": "./index.ts",
       },
@@ -104,7 +104,7 @@
     },
     "apps/model-bench": {
       "name": "model-bench",
-      "version": "0.0.42",
+      "version": "0.0.43",
       "dependencies": {
         "@mercury-fw/cli": "workspace:*",
         "@mercury-fw/cli-engine": "workspace:*",
@@ -132,7 +132,7 @@
     },
     "packages/auth/auth-oidc": {
       "name": "@mercury-fw/auth-oidc",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "dependencies": {
         "jose": "^6.2.12",
       },
@@ -148,7 +148,7 @@
     },
     "packages/auth/auth-static": {
       "name": "@mercury-fw/auth-static",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "commander": "^15.0.0",
       },
@@ -164,7 +164,7 @@
     },
     "packages/channels/channel-google-chat": {
       "name": "@mercury-fw/channel-google-chat",
-      "version": "0.14.1",
+      "version": "0.14.2",
       "dependencies": {
         "@google-cloud/pubsub": "^5.3.1",
         "commander": "^15.0.0",
@@ -181,7 +181,7 @@
     },
     "packages/channels/channel-http": {
       "name": "@mercury-fw/channel-http",
-      "version": "0.20.3",
+      "version": "0.20.4",
       "devDependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -199,7 +199,7 @@
     },
     "packages/directories/directory-static": {
       "name": "@mercury-fw/directory-static",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "devDependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/typescript-config": "*",
@@ -212,7 +212,7 @@
     },
     "packages/formatters/formatter": {
       "name": "@mercury-fw/formatter",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
       },
@@ -224,7 +224,7 @@
     },
     "packages/libs/cli-engine": {
       "name": "@mercury-fw/cli-engine",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "@mercury-fw/utils": "workspace:*",
@@ -240,7 +240,7 @@
     },
     "packages/libs/confirm-engine": {
       "name": "@mercury-fw/confirm-engine",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -253,7 +253,7 @@
     },
     "packages/libs/core": {
       "name": "@mercury-fw/core",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/cli-engine": "workspace:*",
@@ -273,7 +273,7 @@
     },
     "packages/libs/kit": {
       "name": "@mercury-fw/kit",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -286,7 +286,7 @@
     },
     "packages/libs/utils": {
       "name": "@mercury-fw/utils",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "devDependencies": {
         "@mercury-fw/typescript-config": "*",
         "@types/bun": "^1.4.2",
@@ -295,7 +295,7 @@
     },
     "packages/memory/archive": {
       "name": "@mercury-fw/archive",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
       },
@@ -307,7 +307,7 @@
     },
     "packages/memory/context-files": {
       "name": "@mercury-fw/context-files",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/conversation-window": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -322,7 +322,7 @@
     },
     "packages/memory/conversation-window": {
       "name": "@mercury-fw/conversation-window",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "ai": "^7.0.126",
@@ -336,7 +336,7 @@
     },
     "packages/memory/corrections": {
       "name": "@mercury-fw/corrections",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "@mercury-fw/wiki": "workspace:*",
@@ -351,7 +351,7 @@
     },
     "packages/memory/memory": {
       "name": "@mercury-fw/memory",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "@mercury-fw/wiki": "workspace:*",
@@ -366,7 +366,7 @@
     },
     "packages/memory/profile": {
       "name": "@mercury-fw/profile",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "ai": "^7.0.126",
@@ -380,7 +380,7 @@
     },
     "packages/memory/titles": {
       "name": "@mercury-fw/titles",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "ai": "^7.0.126",
@@ -393,7 +393,7 @@
     },
     "packages/memory/wiki": {
       "name": "@mercury-fw/wiki",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
         "ai": "^7.0.126",
@@ -410,7 +410,7 @@
     },
     "packages/stores/store-qdrant": {
       "name": "@mercury-fw/store-qdrant",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@qdrant/js-client-rest": "^1.19.0",
@@ -424,7 +424,7 @@
     },
     "packages/tools/plugin-atlassian-admin": {
       "name": "@mercury-fw/plugin-atlassian-admin",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "devDependencies": {
         "@mercury-fw/cli-engine": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -441,7 +441,7 @@
     },
     "packages/tools/plugin-bitbucket": {
       "name": "@mercury-fw/plugin-bitbucket",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "devDependencies": {
         "@mercury-fw/cli-engine": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -458,7 +458,7 @@
     },
     "packages/tools/plugin-confluence": {
       "name": "@mercury-fw/plugin-confluence",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "devDependencies": {
         "@mercury-fw/cli-engine": "workspace:*",
         "@mercury-fw/plugin-types": "workspace:*",
@@ -475,7 +475,7 @@
     },
     "packages/tools/plugin-jira": {
       "name": "@mercury-fw/plugin-jira",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "ai": "^7.0.126",
         "zod": "^4.6.5",
@@ -496,7 +496,7 @@
     },
     "packages/tools/plugin-web-search": {
       "name": "@mercury-fw/plugin-web-search",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "dependencies": {
         "@mozilla/readability": "^0.6.0",
         "ai": "^7.0.126",
@@ -515,7 +515,7 @@
     },
     "packages/tools/plugin-zitadel": {
       "name": "@mercury-fw/plugin-zitadel",
-      "version": "0.6.2",
+      "version": "0.6.3",
       "devDependencies": {
         "@mercury-fw/channel-types": "workspace:*",
         "@mercury-fw/cli-engine": "workspace:*",
@@ -534,7 +534,7 @@
     },
     "packages/tools/web-search-searxng": {
       "name": "@mercury-fw/web-search-searxng",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "devDependencies": {
         "@mercury-fw/plugin-web-search": "workspace:*",
         "@mercury-fw/typescript-config": "*",
@@ -547,7 +547,7 @@
     },
     "packages/traces/trace-jsonl": {
       "name": "@mercury-fw/trace-jsonl",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/channel-types": "workspace:*",
       },
@@ -559,7 +559,7 @@
     },
     "packages/types/channel-types": {
       "name": "@mercury-fw/channel-types",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "@mercury-fw/plugin-types": "workspace:*",
       },
@@ -571,7 +571,7 @@
     },
     "packages/types/plugin-types": {
       "name": "@mercury-fw/plugin-types",
-      "version": "0.82.4",
+      "version": "0.83.0",
       "dependencies": {
         "ai": "^7.0.126",
       },

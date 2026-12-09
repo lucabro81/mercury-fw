@@ -1,5 +1,11 @@
 # @mercury-fw/auth-oidc
 
+## 0.2.4
+
+### Patch Changes
+
+- aa78a98: - README: `mfw create --packages` and the templates that have it, in place of the removed flags
+
 ## 0.2.3
 
 ### Patch Changes

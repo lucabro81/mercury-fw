@@ -1,5 +1,11 @@
 # @mercury-fw/plugin-jira
 
+## 0.9.2
+
+### Patch Changes
+
+- aa78a98: - README: `mfw create --packages` and the templates that have it, in place of the removed flags
+
 ## 0.9.1
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @mercury-fw/conversation-window
 
+## 0.83.0
+
+### Patch Changes
+
+- aa78a98: - README: which `mfw create` templates have it
+  - @mercury-fw/plugin-types@0.83.0
+
 ## 0.82.4
 
 ### Patch Changes

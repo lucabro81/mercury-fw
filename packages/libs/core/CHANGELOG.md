@@ -1,5 +1,16 @@
 # @mercury-fw/core
 
+## 0.83.0
+
+### Patch Changes
+
+- aa78a98: - README: which `mfw create` templates declare the conversation window
+  - @mercury-fw/plugin-types@0.83.0
+  - @mercury-fw/channel-types@0.83.0
+  - @mercury-fw/cli-engine@0.83.0
+  - @mercury-fw/confirm-engine@0.83.0
+  - @mercury-fw/utils@0.83.0
+
 ## 0.82.4
 
 ### Patch Changes

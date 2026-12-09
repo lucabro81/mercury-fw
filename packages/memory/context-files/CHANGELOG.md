@@ -1,5 +1,13 @@
 # @mercury-fw/context-files
 
+## 0.83.0
+
+### Patch Changes
+
+- Updated dependencies [aa78a98]
+  - @mercury-fw/conversation-window@0.83.0
+  - @mercury-fw/plugin-types@0.83.0
+
 ## 0.82.4
 
 ### Patch Changes

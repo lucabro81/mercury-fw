@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/plugin-confluence",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Searches and reads Confluence pages, their children and comments, and spaces, read-only.",
   "license": "MIT",
   "repository": {

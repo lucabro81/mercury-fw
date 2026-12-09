@@ -1,5 +1,11 @@
 # @mercury-fw/plugin-zitadel
 
+## 0.6.3
+
+### Patch Changes
+
+- aa78a98: - README: `mfw create --packages` and the templates that have it, in place of the removed flags
+
 ## 0.6.2
 
 ### Patch Changes

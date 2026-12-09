@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/web-search-searxng",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "SearXNG as the web search plugin's search engine, running next to the app.",
   "license": "MIT",
   "repository": {

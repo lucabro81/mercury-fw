@@ -1,5 +1,14 @@
 # @mercury-fw/corrections
 
+## 0.83.0
+
+### Patch Changes
+
+- aa78a98: - README: which `mfw create` templates have it
+- Updated dependencies [aa78a98]
+  - @mercury-fw/wiki@0.83.0
+  - @mercury-fw/plugin-types@0.83.0
+
 ## 0.82.4
 
 ### Patch Changes

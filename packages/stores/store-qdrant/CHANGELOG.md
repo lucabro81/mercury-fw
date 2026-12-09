@@ -1,5 +1,12 @@
 # @mercury-fw/store-qdrant
 
+## 0.83.0
+
+### Patch Changes
+
+- aa78a98: - README: which `mfw create` templates have it
+  - @mercury-fw/channel-types@0.83.0
+
 ## 0.82.4
 
 ### Patch Changes
