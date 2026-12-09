@@ -1,5 +1,13 @@
 # @mercury-fw/cli
 
+## 0.82.4
+
+### Patch Changes
+
+- @mercury-fw/core@0.82.4
+- @mercury-fw/kit@0.82.4
+- @mercury-fw/utils@0.82.4
+
 ## 0.82.3
 
 ### Patch Changes

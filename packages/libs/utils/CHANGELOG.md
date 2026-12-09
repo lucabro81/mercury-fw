@@ -1,5 +1,7 @@
 # @mercury-fw/utils
 
+## 0.82.4
+
 ## 0.82.3
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/memory",
-  "version": "0.82.3",
+  "version": "0.82.4",
   "description": "The long-term memory: summaries of past conversations, facts promoted to the wiki, and a search through everything said.",
   "license": "MIT",
   "repository": {

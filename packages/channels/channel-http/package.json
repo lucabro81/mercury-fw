@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/channel-http",
-  "version": "0.20.2",
+  "version": "0.20.3",
   "description": "An HTTP interface to build your own chat on, with answers streamed as they're written.",
   "license": "MIT",
   "repository": {

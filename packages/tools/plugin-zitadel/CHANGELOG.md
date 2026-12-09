@@ -1,5 +1,11 @@
 # @mercury-fw/plugin-zitadel
 
+## 0.6.2
+
+### Patch Changes
+
+- a6fac88: - `package.json` declares the capabilities it needs, uses or provides (`mercury.needs`, `mercury.uses`, `mercury.provides`), which its page on the documentation site shows with the packages on the other side
+
 ## 0.6.1
 
 ### Patch Changes

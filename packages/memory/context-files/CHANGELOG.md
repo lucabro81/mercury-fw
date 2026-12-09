@@ -1,5 +1,14 @@
 # @mercury-fw/context-files
 
+## 0.82.4
+
+### Patch Changes
+
+- a6fac88: - `package.json` declares the capabilities it needs, uses or provides (`mercury.needs`, `mercury.uses`, `mercury.provides`), which its page on the documentation site shows with the packages on the other side
+- Updated dependencies [a6fac88]
+  - @mercury-fw/conversation-window@0.82.4
+  - @mercury-fw/plugin-types@0.82.4
+
 ## 0.82.3
 
 ### Patch Changes
