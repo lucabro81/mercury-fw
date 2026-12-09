@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { PLUGIN_API_VERSION, type FinishedTurn, type PluginRuntimeContext } from "@mercury-fw/plugin-types";
 import type { Cluster, ConsolidationDecision } from "@mercury-fw/wiki";
 import { corrections } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 import { fakeVectorIndex } from "./__fixtures__/fake-vector-index.ts";
 
 /** A model that answers `text` and records who called it. */
@@ -127,5 +128,13 @@ describe("corrections", () => {
     await afterTurn(turn([failed, fixed]));
     expect(index.spaces.get("tool_corrections")).toHaveLength(1);
     expect(logs).toEqual(["[corrections] jira/select-flag: kept, not promoted: vault locked"]);
+  });
+});
+
+describe("corrections' package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("declares what the plugin needs, and the wiki it takes as an argument", () => {
+    const plugin = corrections({ wiki: { notes: { promoteCorrection: async () => "written" } } });
+    expect(pkg.mercury.needs).toEqual([...plugin.needs!, "wikiNotes"]);
   });
 });

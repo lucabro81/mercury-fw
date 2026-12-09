@@ -54,6 +54,9 @@
         "description": "JSON from bearer token to user, a line per caller from mfw auth-static new-token: {\"sha256:<hex>\": {\"id\": \"billing\"}}",
         "required": true
       }
+    ],
+    "provides": [
+      "auth"
     ]
   }
 }

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLUGIN_API_VERSION, type ConversationStore, type PluginRuntimeContext, type StoredMessage, type ToolLog } from "@mercury-fw/plugin-types";
 import { contextFiles } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 import { sessionFolder } from "./session-files.ts";
 
 let dataDir: string;
@@ -196,5 +197,14 @@ describe("contextFiles: the turn's tools", () => {
       "context-files.status.search": "Looking through what I saved…",
       "context-files.status.recall": "Checking my memory…",
     });
+  });
+});
+
+describe("context-files' package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("needs nothing, and uses the conversation store the default options reopen conversations from", () => {
+    expect(contextFiles({ reopen: false }).needs).toEqual([]);
+    expect("needs" in pkg.mercury).toBe(false);
+    expect(pkg.mercury.uses).toEqual(contextFiles().needs!);
   });
 });

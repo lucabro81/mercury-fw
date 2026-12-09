@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { PLUGIN_API_VERSION, type ContextRequest, type FinishedTurn, type PluginRuntimeContext, type SessionToolContext, type TurnRecord } from "@mercury-fw/plugin-types";
 import type { WikiFact } from "@mercury-fw/wiki";
 import { memory, MEMORY_PROMPT_FRAGMENT, RECAP_INTRO, type MemoryOptions } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 import { fakeVectorIndex } from "./__fixtures__/fake-vector-index.ts";
 
 /** A model answering facts when asked for JSON and a summary otherwise, recording who called it. */
@@ -303,5 +304,13 @@ describe("memory", () => {
     expect(index.specs.get("semantic_facts")?.dimensions).toBe(3);
     expect(index.specs.get("verbatim_archive")?.dimensions).toBe(3);
     expect(payloads(index, "episodic_memory").map((p) => p.userId)).toContain("google-chat:users/42");
+  });
+});
+
+describe("memory's package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("declares the vector index and embedding model it needs, as the plugin does, and the wiki it uses when given one", () => {
+    expect(pkg.mercury.needs).toEqual(memory().needs!);
+    expect(pkg.mercury.uses).toEqual(["wikiNotes"]);
   });
 });

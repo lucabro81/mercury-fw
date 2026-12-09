@@ -28,6 +28,9 @@ const jira: CatalogPackage = {
     { name: "JIRA_LIMIT", description: "How many issues at most", required: false, example: "50" },
   ],
   commands: [],
+  needs: [],
+  uses: [],
+  provides: [],
   path: "/repo/packages/tools/plugin-jira",
 };
 
@@ -183,6 +186,57 @@ describe("readmePage", () => {
     expect(page).toContain(
       "**Commands** ([below](#commands), and in [the CLI's reference](../../reference/cli/#commands-from-the-apps-packages)): `mfw vault`, maintains the wiki vault.",
     );
+  });
+
+  test("what it needs and uses, with the packages providing each, and what the app's config meets instead of a package", () => {
+    const page = readmePage(
+      README,
+      ctx({
+        ...jira,
+        needs: [
+          { name: "vectorIndex", packages: ["store-other", "store-qdrant"] },
+          { name: "embedding", packages: [] },
+        ],
+        uses: [{ name: "wikiNotes", packages: ["wiki"] }],
+      }),
+    );
+    expect(page).toContain(
+      "**Needs** `vectorIndex` ([store-other](../store-other/), [store-qdrant](../store-qdrant/)); `embedding` (the app's embedding model, `models.embedding` in `mercury.config.ts`).",
+    );
+    expect(page).toContain("**Works with** `wikiNotes` ([wiki](../wiki/)).");
+    expect(page).not.toContain("**Provides**");
+  });
+
+  test("what it provides, with the packages needing or using each; one nobody asks for alone", () => {
+    const page = readmePage(
+      README,
+      ctx({
+        ...jira,
+        provides: [
+          { name: "vectorIndex", packages: ["corrections", "memory"] },
+          { name: "traceSink", packages: [] },
+        ],
+      }),
+    );
+    expect(page).toContain("**Provides** `vectorIndex`, for [corrections](../corrections/), [memory](../memory/); `traceSink`.");
+    expect(page).not.toContain("**Needs**");
+    expect(page).not.toContain("**Works with**");
+  });
+
+  test("the capabilities come after the variables, before the commands, all among the facts", () => {
+    const { body } = split(
+      readmePage(
+        README,
+        ctx({ ...jira, needs: [{ name: "auth", packages: ["auth-oidc"] }], commands: [{ name: "vault", description: "the vault" }] }),
+      ),
+    );
+    const variables = body.indexOf("| `JIRA_SITE_URL`");
+    const needs = body.indexOf("**Needs**");
+    const commands = body.indexOf("**Commands**");
+    expect(variables).toBeGreaterThan(0);
+    expect(needs).toBeGreaterThan(variables);
+    expect(commands).toBeGreaterThan(needs);
+    expect(body.indexOf("## Adding it")).toBeGreaterThan(commands);
   });
 
   test("a README without a title stops the build, naming the package", () => {

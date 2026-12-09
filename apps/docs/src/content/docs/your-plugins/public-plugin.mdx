@@ -32,6 +32,8 @@ hand, since npm can trust the release workflow only with a package that already 
 
 From there it follows the repository's own way of working: the code with its tests, English texts with nothing
 specific to one company, a README written for someone who has never seen the plugin (it's the plugin's page here,
-with the variables its `package.json` declares in `mercury.env` and the `mfw` commands in `mercury.commands`), and a
+with what its `package.json` declares: the variables in `mercury.env`, the `mfw` commands in `mercury.commands`, and the
+capabilities in `mercury.needs` (what it can't work without), `mercury.uses` (what it does more with when the app has it)
+and `mercury.provides` (what it gives the app), each a name such as `vectorIndex` or `auth`, never a package), and a
 review before it's merged. [Writing a plugin](../writing-plugins/)
 has the rules every plugin follows.

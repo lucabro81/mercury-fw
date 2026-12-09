@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLUGIN_API_VERSION, type PluginRuntimeContext, type SessionToolContext } from "@mercury-fw/plugin-types";
 import { DREAMING_PROMPT_LINE, wiki, WIKI_MESSAGES, WIKI_PROMPT_FRAGMENT } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 
 const tempDirs: string[] = [];
 const savedEnv = process.env.WIKI_VAULT_PATH;
@@ -357,5 +358,15 @@ describe("wiki", () => {
       expect(logs).toContain("dreaming is off: the core gave the wiki no data folder to keep what it counts in");
       expect(daily).toHaveLength(1);
     });
+  });
+});
+
+describe("wiki's package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("needs nothing, uses the conversation store its dreaming pass reads, and provides the notes the memory plugins write through", () => {
+    expect(wiki({ vaultPath: "/vault" }).needs).toBeUndefined();
+    expect("needs" in pkg.mercury).toBe(false);
+    expect(pkg.mercury.uses).toEqual(wiki({ vaultPath: "/vault", review: { dreaming: {} } }).needs!);
+    expect(pkg.mercury.provides).toEqual(["wikiNotes"]);
   });
 });

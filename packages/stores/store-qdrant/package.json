@@ -77,6 +77,10 @@
         "name": "QDRANT_TOOL_CORRECTIONS_COLLECTION",
         "description": "Collection the tool corrections are kept in, for an app that renamed it (empty: tool_corrections)"
       }
+    ],
+    "provides": [
+      "vectorIndex",
+      "conversationStore"
     ]
   }
 }

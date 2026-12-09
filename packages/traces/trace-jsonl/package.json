@@ -36,5 +36,10 @@
     "@mercury-fw/typescript-config": "*",
     "@types/bun": "^1.4.2",
     "typescript": "^6.0.3"
+  },
+  "mercury": {
+    "provides": [
+      "traceSink"
+    ]
   }
 }

@@ -8,7 +8,8 @@
  *   workspace in the framework's group) and its tsconfig;
  * - its README shaped as its page on the site (the catalog makes the page
  *   from it), the description and the variables of its template in its
- *   manifest (`mercury.env`);
+ *   manifest (`mercury.env`), and the capability a provider kind gives the
+ *   app (`mercury.provides`);
  * - its changeset;
  * - with `--framework` (the default for memory, context strategies, trace
  *   sinks and the stores, as today), its name in the framework's `fixed`
@@ -42,6 +43,15 @@ const FRAMEWORK_BUCKETS = new Set(["memory", "traces", "stores"]);
 
 /** The kinds `mfw create`'s catalog offers, as the catalog names them. */
 const CATALOG_KINDS: Partial<Record<PluginKind, string>> = { tool: "tool", cli: "tool", channel: "channel", auth: "auth", directory: "directory" };
+
+/** The capability each provider kind's package gives the app, as its package.json declares it (`mercury.provides`). */
+const PROVIDES: Partial<Record<PluginKind, string>> = {
+  auth: "auth",
+  directory: "directory",
+  "trace-sink": "traceSink",
+  "vector-index": "vectorIndex",
+  "conversation-store": "conversationStore",
+};
 
 /** The variables each kind's template reads, as its package.json declares them (`mercury.env`). */
 function templateEnv(kind: PluginKind, constant: string): EnvDeclaration[] {
@@ -171,7 +181,13 @@ export function planNewPlugin(args: NewPluginArgs, repo: RepoView): NewPluginPla
         withDescription[key] = value;
         if (key === "version") withDescription.description = `${spec.summary[0]!.toUpperCase()}${spec.summary.slice(1)}.`;
       }
-      if (env.length > 0) withDescription.mercury = { ...((pkg.mercury as Record<string, unknown> | undefined) ?? {}), env };
+      const provides = PROVIDES[kind];
+      const mercury = {
+        ...((pkg.mercury as Record<string, unknown> | undefined) ?? {}),
+        ...(env.length > 0 ? { env } : {}),
+        ...(provides !== undefined ? { provides: [provides] } : {}),
+      };
+      if (Object.keys(mercury).length > 0) withDescription.mercury = mercury;
       for (const key of Object.keys(pkg)) delete pkg[key];
       Object.assign(pkg, withDescription);
     }),

@@ -43,5 +43,10 @@
     "ai": "^7.0.126",
     "linkedom": "^0.18.13",
     "zod": "^4.6.5"
+  },
+  "mercury": {
+    "needs": [
+      "webSearchBackend"
+    ]
   }
 }

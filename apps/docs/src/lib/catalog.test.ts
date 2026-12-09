@@ -92,10 +92,59 @@ describe("catalogPackages", () => {
     expect(() => catalogPackages([source("tools", "plugin-x", { mercury: { env: {} } })])).toThrow("@mercury-fw/plugin-x: invalid mercury.env");
   });
 
-  test("no mercury fields: no variables and no commands", () => {
+  test("no mercury fields: no variables, no commands, no capabilities", () => {
     const [pkg] = catalogPackages([source("tools", "plugin-x")]);
     expect(pkg?.env).toEqual([]);
     expect(pkg?.commands).toEqual([]);
+    expect([pkg?.needs, pkg?.uses, pkg?.provides]).toEqual([[], [], []]);
+  });
+
+  describe("capabilities", () => {
+    const catalog = () =>
+      catalogPackages([
+        source("memory", "memory", { mercury: { needs: ["vectorIndex", "embedding"], uses: ["wikiNotes"] } }),
+        source("memory", "archive", { mercury: { needs: ["conversationStore"] } }),
+        source("memory", "wiki", { mercury: { uses: ["conversationStore"], provides: ["wikiNotes"] } }),
+        source("stores", "store-qdrant", { mercury: { provides: ["vectorIndex", "conversationStore"] } }),
+        source("stores", "store-other", { mercury: { provides: ["vectorIndex"] } }),
+        source("traces", "trace-jsonl", { mercury: { provides: ["traceSink"] } }),
+      ]);
+    const bySlug = (slug: string) => catalog().find((p) => p.slug === slug)!;
+
+    test("what a package needs or uses comes with the packages providing it, by slug", () => {
+      expect(bySlug("memory").needs).toEqual([
+        { name: "vectorIndex", packages: ["store-other", "store-qdrant"] },
+        { name: "embedding", packages: [] },
+      ]);
+      expect(bySlug("memory").uses).toEqual([{ name: "wikiNotes", packages: ["wiki"] }]);
+    });
+
+    test("what a package provides comes with the packages needing or using it, by slug", () => {
+      expect(bySlug("store-qdrant").provides).toEqual([
+        { name: "vectorIndex", packages: ["memory"] },
+        { name: "conversationStore", packages: ["archive", "wiki"] },
+      ]);
+      expect(bySlug("trace-jsonl").provides).toEqual([{ name: "traceSink", packages: [] }]);
+    });
+
+    // A need nobody provides would be a page pointing nowhere, and an app that can't have the package.
+    test("a capability needed or used that no package provides stops the build, unless the app's config meets it", () => {
+      expect(() => catalogPackages([source("tools", "plugin-x", { mercury: { needs: ["fooStore"] } })])).toThrow(
+        "catalog: @mercury-fw/plugin-x needs fooStore, which no package provides",
+      );
+      expect(() => catalogPackages([source("tools", "plugin-x", { mercury: { uses: ["fooStore"] } })])).toThrow(
+        "catalog: @mercury-fw/plugin-x uses fooStore, which no package provides",
+      );
+      expect(catalogPackages([source("tools", "plugin-x", { mercury: { needs: ["embedding"] } })])[0]?.needs).toEqual([
+        { name: "embedding", packages: [] },
+      ]);
+    });
+
+    test("a malformed declaration stops the build, naming the package", () => {
+      expect(() => catalogPackages([source("tools", "plugin-x", { mercury: { needs: "auth" } })])).toThrow(
+        "@mercury-fw/plugin-x: invalid mercury.needs",
+      );
+    });
   });
 });
 

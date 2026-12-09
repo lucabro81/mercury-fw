@@ -36,5 +36,10 @@
   "dependencies": {
     "@mercury-fw/plugin-types": "workspace:*",
     "ai": "^7.0.126"
+  },
+  "mercury": {
+    "needs": [
+      "conversationStore"
+    ]
   }
 }

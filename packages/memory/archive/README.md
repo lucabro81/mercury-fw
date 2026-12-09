@@ -25,7 +25,7 @@ export default defineMercuryConfig({
 });
 ```
 
-It needs the conversation store (`needs: ["conversationStore"]`, [Qdrant's](../../stores/store-qdrant) in a new app): an app declaring it without one doesn't start, and says why. It takes no options and gives the model nothing: no tool, no text. What it keeps shows up wherever a channel reads conversations back, such as the [HTTP channel](../../channels/channel-http)'s `GET /conversation`, and a conversation the agent had let go of is rebuilt from it when the person writes in it again.
+An app declaring it without a conversation store doesn't start, and says why. It takes no options and gives the model nothing: no tool, no text. What it keeps shows up wherever a channel reads conversations back, such as the [HTTP channel](../../channels/channel-http)'s `GET /conversation`, and a conversation the agent had let go of is rebuilt from it when the person writes in it again.
 
 ## What it keeps
 

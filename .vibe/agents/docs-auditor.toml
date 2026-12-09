@@ -107,7 +107,8 @@ it: the package's README, the root README's tables when a package is added or
 renamed, the root `AGENTS.md` trees and notes when the structure or a
 convention changes, the CLI's `--help` and its README section for a command,
 the docs site page that covers it (a package's README is its catalog page,
-with the `mercury.env` and `mercury.commands` of its `package.json`), the
+with the `mercury.env`, `mercury.needs`, `mercury.uses`, `mercury.provides`
+and `mercury.commands` of its `package.json`), the
 `mfw create` catalog entry for a plugin it offers, a changeset
 for any change users see. Missing or partial documentation is a finding.
 

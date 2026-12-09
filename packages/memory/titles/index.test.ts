@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { PLUGIN_API_VERSION, type ConversationStore, type FinishedTurn, type PluginRuntimeContext, type StoredTitle } from "@mercury-fw/plugin-types";
 import { titles } from "./index.ts";
+import pkg from "./package.json" with { type: "json" };
 
 /** A model answering `text`, recording that it was called. */
 function fakeModel(id: string, text: string, used: string[]) {
@@ -113,5 +114,12 @@ describe("titles", () => {
     } as unknown as PluginRuntimeContext);
     await failing.afterTurn!(turn);
     expect(logs).toEqual(["[titles] no title for http:alice:c1: store down"]);
+  });
+});
+
+describe("titles' package.json", () => {
+  // `mfw create` and the docs site read what a package needs from its package.json, never from its code: the two must agree.
+  it("declares the conversation store it needs, as the plugin does", () => {
+    expect(pkg.mercury.needs).toEqual(titles().needs!);
   });
 });

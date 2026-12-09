@@ -37,5 +37,10 @@
     "@mercury-fw/plugin-types": "workspace:*",
     "ai": "^7.0.126",
     "zod": "^4.6.5"
+  },
+  "mercury": {
+    "uses": [
+      "conversationStore"
+    ]
   }
 }
