@@ -31,22 +31,20 @@ those of Mercury's own packages and says how they work; each package's page expl
 
 ### `mfw create <folder>`
 
-Writes a new app into `<folder>`, which must be missing or empty. Without flags it asks the app's name, what the agent is for (a
-[starter](../../getting-started/starters/), or nothing), the assistant's name and role, which channels, tool plugins, auth provider and directory to include, and a git remote.
+Writes a new app into `<folder>`, which must be missing or empty, from a [template](../../getting-started/templates/).
+Without flags it asks which template; for `minimal` alone, the app's name, the assistant's name and role and a git
+remote, each with its default filled in; then whether to add packages from the catalog, what each needs coming along.
 Then it runs `bun install` and makes a git repository with a first commit (nothing is pushed). The app comes with
 an `AGENTS.md` and the `mercury-plugin` skill, for a coding assistant working on it.
 `bun create mercury-agent <folder>` runs the same command.
 
 | Flag | |
 |---|---|
+| `--template <id>` | The template: `minimal` (the default with `--yes`), `conversational`, `complete`, `knowledge-base`, `jira-assistant`, `web-researcher`. |
+| `--packages <ids>` | Comma-separated packages to add to the template's, by the package's name without `@mercury-fw/` (`plugin-jira`, `directory-static`; the ZITADEL directory is `zitadel-directory`). What they need comes along; given, nothing more is asked. `mfw create --help` lists them. |
 | `--name <name>` | The app's name. |
 | `--assistant-name <name>` | The assistant's name (default `Mercury`). |
-| `--role <text>` | Completes `You are <name>, …` (default `an internal assistant`). |
-| `--channels <ids>` | Comma-separated: `google-chat`, `http`. |
-| `--plugins <ids>` | Comma-separated: `jira`, `bitbucket`, `atlassian-admin`, `zitadel`, `web-search`, `confluence`. |
-| `--auth <id>` | The HTTP channel's auth provider, `oidc` or `static`. Required with `http`. |
-| `--directory <id>` | The user directory, `static` or `zitadel`. |
-| `--starter <id>` | An agent set up for a task: `knowledge-base`, `jira-assistant`, `web-researcher` (see [Starters](../../getting-started/starters/)). `--plugins` and `--role` win over it; a `--plugins` list without the starter's plugins is refused. |
+| `--role <text>` | Completes `You are <name>, …` (default the template's, or `an internal assistant`). |
 | `--local-packages <folder>` | Installs packages packed in `<folder>` instead of the registry's, to try unreleased ones. |
 | `--git-remote <url>` | The repository's `origin`. |
 | `--no-install` | Skip `bun install`. |
@@ -54,10 +52,12 @@ an `AGENTS.md` and the `mercury-plugin` skill, for a coding assistant working on
 | `-y`, `--yes` | No questions: the flags, and the defaults for the rest. |
 
 ```bash
-mfw create my-agent --assistant-name Hermes --channels http --auth static --plugins web-search --yes
+mfw create my-agent --assistant-name Hermes --packages plugin-web-search --yes
 ```
 
-The framework packages get the CLI's own version; each plugin, channel or auth provider gets its latest version.
+The framework packages get the CLI's own version; any other package gets its latest version. What each package
+declares (the variables it reads, what it needs and provides) is read from the registry too, so `mfw create` needs
+it; a package the registry doesn't have yet is left out of what it offers, with a warning.
 
 The app's `package.json` declares `plugins/*` as workspaces, the place for the app's own plugins (each a package in
 `plugins/<name>`, which the image copies before installing), and a `test` script (`bun test`, the plugins' tests
@@ -72,14 +72,14 @@ app's framework, its own `mfw` included, moves with its `package.json` ([Upgradi
 
 ### `mfw start [--no-cache]`
 
-Builds the image and starts the app and Qdrant in the background (`docker compose up -d --build`). Only what changed
+Builds the image and starts the app, with the services its packages bring (Qdrant, SearXNG), in the background (`docker compose up -d --build`). Only what changed
 is rebuilt, and a container is recreated only if its image or settings changed, so it's also the command to run
 after changing a dependency, the Dockerfile or `.env`. `--no-cache` rebuilds everything, which is what fetches a new
 release of a plugin's command-line tool.
 
 ### `mfw stop`
 
-Stops the app and Qdrant and removes their containers (`docker compose down`). The volumes stay: memory, wiki, the
+Stops the app and the services its packages bring, and removes their containers (`docker compose down`). The volumes stay: memory, wiki, the
 agent's own state and logins are there at the next start.
 
 ### `mfw restart [--no-cache]`
@@ -89,7 +89,7 @@ stuck.
 
 ### `mfw logs [service]`
 
-Follows the logs of every service, or of one (`mercury` or `qdrant`) (`docker compose logs -f`). `Ctrl+C` stops
+Follows the logs of every service, or of one (`mercury`, or a service the packages bring: `qdrant`, `searxng`) (`docker compose logs -f`). `Ctrl+C` stops
 following; the app keeps running.
 
 ### `mfw repl`

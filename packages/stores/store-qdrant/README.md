@@ -13,7 +13,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app, with a `qdrant` service and its volume in `docker-compose.yml`. By hand, `bun add @mercury-fw/store-qdrant` and declare the two:
+The `complete` template has it, and so do the templates built on it, with a `qdrant` service and its volume in `docker-compose.yml`. By hand, `bun add @mercury-fw/store-qdrant` and declare the two:
 
 ```ts title="mercury.config.ts"
 import { qdrantConversations, qdrantIndex } from "@mercury-fw/store-qdrant";

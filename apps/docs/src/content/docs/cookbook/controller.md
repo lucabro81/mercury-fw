@@ -61,5 +61,5 @@ and "How do I change my password?" as `request` instead of `question`; one summa
 looked up. The shape is always right, the judgement is the model's: write the cases that matter to you as an e2e test
 ([`mfw e2e`](../../in-production/testing/), with `expect.output(...)`) and run it several times before trusting a version.
 
-An app that only triages doesn't need the wiki or the long-term memory every new app gets: leave them out of
+An app that only triages doesn't need the wiki or the long-term memory the `complete` template gives: leave them out of
 `plugins` and of the profile, and the model has nothing to look up.

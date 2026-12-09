@@ -28,6 +28,7 @@ export default defineConfig({
     "/getting-started/public-plugin/": "/mercury-fw/your-plugins/public-plugin/",
     "/concepts/writing-plugins/": "/mercury-fw/your-plugins/writing-plugins/",
     "/concepts/primitives/": "/mercury-fw/your-plugins/primitives/",
+    "/getting-started/starters/": "/mercury-fw/getting-started/templates/",
   },
   integrations: [
     starlight({

@@ -13,7 +13,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --directory static` sets it up. By hand:
+`mfw create --packages directory-static` sets it up. By hand:
 
 ```bash
 bun add @mercury-fw/directory-static

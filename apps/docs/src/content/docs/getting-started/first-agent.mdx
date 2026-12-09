@@ -18,13 +18,14 @@ You need three things installed:
 - **Docker**, where the agent runs (on a Mac, Docker Desktop). `docker --version` should answer, and Docker Desktop
   must be running.
 - **Ollama**, the program that serves the language model. Install it from [ollama.com](https://ollama.com) and pull
-  two models: one that talks and can call tools, and one that turns text into numbers for the memory (an
-  *embedding* model).
+  a model that talks and can call tools:
 
 ```bash
 ollama pull <chat-model>
-ollama pull nomic-embed-text
 ```
+
+An app that keeps a long-term memory (the `complete` [template](../templates/)) also needs a model that turns text
+into numbers for it, an *embedding* model: `ollama pull nomic-embed-text`. This one doesn't.
 
 `<chat-model>` is yours to choose: any model in [Ollama's library](https://ollama.com/search?c=tools) that supports
 tool calling works, and a bigger one answers better if your machine can take it. The agent runs inside Docker and
@@ -40,9 +41,9 @@ An *app* is a folder with your agent in it: its configuration, its personality, 
 bun create mercury-agent my-agent --yes
 ```
 
-`--yes` takes the defaults for everything. Without it, the command asks you the app's name, what the agent is for
-(a [starter](../starters/), or nothing yet), the assistant's name and role, which channels and plugins to include,
-and a git remote; you can leave every answer at its default for now. It ends like this:
+`--yes` takes the defaults for everything: the `minimal` [template](../templates/), the smallest app that answers.
+Without it, the command asks which template, then, for `minimal`, the app's name, the assistant's name and role and a
+git remote, and whether to add packages; you can leave every answer at its default for now. It ends like this:
 
 ```text
 Created my-agent in /…/my-agent
@@ -77,7 +78,7 @@ OLLAMA_MODEL=<chat-model>
 ```
 
 The other lines already point at Ollama on your machine (`OLLAMA_HOST`; set it to `http://<host>:11434` when
-Ollama runs elsewhere), at the embedding model, and at the two places Mercury keeps its memory. The six after
+Ollama runs elsewhere) and at the place Mercury keeps its own state. The six after
 `OLLAMA_MODEL` (`OLLAMA_THINK`, `OLLAMA_TEMPERATURE`, `OLLAMA_TOP_P`, `OLLAMA_TOP_K`, `OLLAMA_CAPACITY`,
 `OLLAMA_BACKGROUND_SLOTS`) tune how the model answers and how many requests it takes at once: leave them empty and the
 model's own settings apply, one request at a time. The [environment reference](../../reference/environment/) explains each one.
@@ -90,16 +91,14 @@ model's own settings apply, one request at a time. The [environment reference](.
 bunx mfw start
 ```
 
-The first start builds the Docker image, which takes a while. It starts two containers, the agent and
-[Qdrant](https://qdrant.tech), the database behind the long-term memory:
+The first start builds the Docker image, which takes a while, then starts the agent's container:
 
 ```text
- Container my-agent-qdrant-1  Started
  Container my-agent-mercury-1  Started
 ```
 
-The agent is now a service waiting for messages from its channels. It has none yet, so the way to talk to it is the
-terminal.
+The agent is now a service waiting for messages from its channels. Its one channel, HTTP, waits for a token it
+doesn't have yet (`bunx mfw logs` says so), so the way to talk to it is the terminal.
 
 ## 4. Talk to it
 
@@ -115,14 +114,14 @@ words its answer its own way):
 [~?k tokens] > Hi! Who are you?
 [turn] start
 Thinking…
-I'm Mercury, an internal assistant for your team. I can search and read the shared wiki, keep personal notes for you, and help with questions about team conventions, project status, and workflows.
+I'm Mercury, an internal assistant for your team. Ask me anything and I'll do my best to help.
 [turn] done in 7.1s: 1 step, 0 tool calls, reasoning 232 chars, answer 196 chars, finish stop
 [~2k/~262k tokens] >
 ```
 
 The `[turn]` lines are for you, not for the person chatting: how long the answer took, and how many tools the model
-called. It called none: the wiki it mentions is the one every new app declares (the `wiki` plugin), and no tool of yours is there
-yet. The prompt shows how much of the model's context the conversation fills. Press `Ctrl+D` to leave the REPL. The agent keeps running until
+called. It called none: no tool is there yet. This app remembers nothing, either: each message is read on its own,
+which is what `minimal` is for (the `conversational` template keeps the conversation). The prompt shows how much of the model's context the conversation fills. Press `Ctrl+D` to leave the REPL. The agent keeps running until
 `bunx mfw stop`.
 
 ## 5. Give it a tool
@@ -179,4 +178,4 @@ The password never appeared in your code, only in `.env`.
 
 - [Concepts](../../concepts/what-mercury-is/) explains the pieces you just used: the app, the core, channels, plugins.
 - [Plugins](../../plugins/) lists the ready-made ones, and how to add each.
-- To let people reach the agent from somewhere other than your terminal, add a channel: [Google Chat](../../plugins/channel-google-chat/) or [HTTP](../../plugins/channel-http/).
+- To let a system reach the agent over [HTTP](../../plugins/channel-http/), give it a token: `bunx mfw auth-static new-token`. For people, the `complete` [template](../templates/) logs them in and remembers them.

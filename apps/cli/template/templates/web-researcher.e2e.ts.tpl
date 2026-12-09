@@ -1,5 +1,5 @@
 /**
- * The web-researcher starter's check: asked about something current, the
+ * The web-researcher template's check: asked about something current, the
  * agent searches the web and answers with a link to where it read it, or
  * asks the person's go to open the page it would read it in.
  */

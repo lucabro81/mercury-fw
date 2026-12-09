@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app. By hand, `bun add @mercury-fw/titles` and declare it, with a conversation store, where the titles are kept next to the conversations:
+The `complete` template has it, and so do the templates built on it. By hand, `bun add @mercury-fw/titles` and declare it, with a conversation store, where the titles are kept next to the conversations:
 
 ```ts title="mercury.config.ts"
 import { titles } from "@mercury-fw/titles";

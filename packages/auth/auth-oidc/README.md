@@ -13,7 +13,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --channels http --auth oidc` sets it up. By hand:
+The `complete` template has it, and so do the templates built on it; `mfw create --packages auth-oidc` adds it to another. By hand:
 
 ```bash
 bun add @mercury-fw/auth-oidc

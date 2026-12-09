@@ -27,16 +27,16 @@ Every command below runs from `apps/testbed`, unless it says it runs from the ap
 ## Creating an app
 
 ```bash
-bun run create prova --plugins jira --channels http
+bun run create prova --packages plugin-jira
 bun run create prova --from tests/example.e2e.ts
 ```
 
-The app lands in `apps/prova`, which git ignores and which isn't a workspace of the repo: it installs from tarballs like any app would, not through links to the sources (a link would point outside the folder Docker builds from). `--plugins` and `--channels` take catalog ids, as `mfw create` does; `--from` takes them from what a test declares it needs (the HTTP channel too, when one of its cases talks to it). With the HTTP channel the app gets the `static` auth provider, whose test tokens make two users; `--auth oidc` picks the other one.
+The app lands in `apps/prova`, which git ignores and which isn't a workspace of the repo: it installs from tarballs like any app would, not through links to the sources (a link would point outside the folder Docker builds from). The app starts from the `minimal` template, the HTTP channel with the `static` auth provider, whose test tokens make two users; `--template` picks another (`complete` for the memory, with OpenID Connect). `--packages` adds catalog packages, as `mfw create` does (what they need comes along); `--from` takes them from what a test declares it needs, its plugins and channels (`jira` is `plugin-jira`).
 
 What it runs, in order, so you can also run the steps yourself:
 
 1. `bun run pack`: the type declarations of every package, then `bun pm pack` of each public workspace into `apps/testbed/.packs/`, the same way publishing packs them (`bun run pack --no-types` skips the declarations when only the runtime matters: an app's typecheck is what needs them);
-2. this repo's `mfw create apps/prova … --local-packages .packs --yes`: the versions come from the tarballs (so a package that was never published works too), the tarballs are copied into the app's `.packs/`, its `package.json` gets an `overrides` per package (transitive dependencies included), and `bun install` runs; the git repository is skipped on its own, since the folder is inside this one;
+2. this repo's `mfw create apps/prova --template … --local-packages .packs --yes`: the versions and what each package declares come from the tarballs (so a package that was never published works too), the tarballs are copied into the app's `.packs/`, its `package.json` gets an `overrides` per package (transitive dependencies included), and `bun install` runs; the git repository is skipped on its own, since the folder is inside this one;
 3. on an app that already exists, `mfw local-packages ../../.packs` from its folder instead: the same copy, overrides and install, keeping everything else.
 
 ## Its env file and credentials
@@ -89,7 +89,7 @@ A case on the HTTP surface talks to the running service, so `bunx mfw start` com
 ## The loop: change, repack, check
 
 1. Change the sources in the repo.
-2. From `apps/testbed`: `bun run create prova`. On an app that exists it only packs and installs again: its config and `.env` stay, and `--plugins`, `--channels` or `--from` given for it change nothing (it says so; `--fresh` makes the app anew with them).
+2. From `apps/testbed`: `bun run create prova`. On an app that exists it only packs and installs again: its config and `.env` stay, and `--template`, `--packages` or `--from` given for it change nothing (it says so; `--fresh` makes the app anew with them).
 3. From the app's folder: `bunx mfw start`, which rebuilds the image with the new packages.
 4. `bunx mfw e2e ../../tests/<test>.e2e.ts`, or `bunx mfw repl` to look around by hand.
 

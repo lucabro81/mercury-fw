@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --plugins confluence` sets it up. By hand:
+`mfw create --packages plugin-confluence` sets it up, and so does the `knowledge-base` template. By hand:
 
 1. `bun add @mercury-fw/plugin-confluence`, and list it in `trustedDependencies` in the app's `package.json`: Bun runs a package's install script only when it's trusted, and that script downloads the tool.
 2. Declare it, wrapped in the [formatter](../../formatters/formatter) so its two lists read the way you want. The plugin hands them over typed (`ConfluenceDisplays`): a search's pages (`"page-list"`: id, title, space, excerpt, url) and a page's children (`"child-pages"`: id, title, type, url):

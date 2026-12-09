@@ -45,32 +45,31 @@ which one it is.
 
 ## Compose on the server
 
-The `docker-compose.yml` `mfw create` writes builds the image (`build: .`). On the server the app's service takes
-the image from the registry instead, and everything else stays the same: the services, the volumes, the restart
-policy.
+The `docker-compose.yml` `mfw create` writes serves both places. Its app service has `build: .`, which builds the
+image on your machine, and `image: ${MERCURY_IMAGE:-my-agent}`, which names it:
 
-```yaml title="docker-compose.yml on the server"
+```yaml title="docker-compose.yml"
 services:
   mercury:
-    image: registry.example.com/team/my-agent:0.3.0-a1b2c3d
+    build: .
+    image: ${MERCURY_IMAGE:-my-agent}
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
-    volumes:
-      - wiki-vault:/app/wiki-vault
-      - mercury-data:/app/data
-      - cli-credentials:/home/mercury/.config
-    # …the rest as in the app's own file
+    # …the volumes, the ports, the services the packages need
 ```
+
+On the server the same file takes the image from the registry: set `MERCURY_IMAGE` in the server's `.env` to the tag
+you pushed (`MERCURY_IMAGE=registry.example.com/team/my-agent:0.3.0-a1b2c3d`). Nothing else changes: the services,
+the volumes, the restart policy are the ones you run at home, and a package that brings a service brings it to both.
 
 The server's folder holds this file, the app's `.env`, and any file its services mount (SearXNG's
 `searxng/settings.yml`). Log in to the registry once (`docker login registry.example.com`), then:
 
 ```bash
 docker compose pull
-docker compose up -d
+docker compose up -d --no-build
 ```
+
+`--no-build` keeps compose from building what it should pull: the server has no sources to build from.
 
 `mfw` works only inside an app's own folder (it looks for `mercury.config.ts`), so on a server holding just these
 files the commands are Docker's own; `docker compose logs -f mercury` is `mfw logs`.

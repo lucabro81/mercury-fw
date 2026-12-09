@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app. By hand, `bun add @mercury-fw/trace-jsonl` and give it to `traces`:
+The `complete` template has it, and so do the templates built on it. By hand, `bun add @mercury-fw/trace-jsonl` and give it to `traces`:
 
 ```ts title="mercury.config.ts"
 import { jsonlTraces } from "@mercury-fw/trace-jsonl";

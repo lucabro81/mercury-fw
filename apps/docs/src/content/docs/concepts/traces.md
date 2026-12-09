@@ -15,7 +15,7 @@ memory decided to keep. The people talking to the agent never see them.
 
 ## Turning them on
 
-An app made with `mfw create` already records them. In `mercury.config.ts`:
+An app from the `complete` template already records them. In `mercury.config.ts`:
 
 ```ts title="mercury.config.ts"
 import { jsonlTraces } from "@mercury-fw/trace-jsonl";
