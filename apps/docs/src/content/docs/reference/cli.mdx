@@ -109,8 +109,8 @@ Opens a shell in the app's container, the running one if the app is up. The plug
 Deletes for good the long-term memory (every collection on Qdrant), the whole wiki, or the agent's own state (`data`:
 the linked accounts, the profiles, the confirmation notes, the plugins' data, the traces). Each lives on a volume of its own, and the others
 stay. It asks you to type the app's name first; anything else deletes nothing. Then it removes the volume and starts
-the service again on an empty one. An app whose compose file has no `mercury-data` volume yet gets an error for
-`data`, before any question.
+the service again on an empty one. An app whose compose file has no volume for the target (no `mercury-data` yet for `data`,
+no `qdrant-data` without Qdrant for `memory`, no `wiki-vault` without the wiki for `wiki`) gets an error, before any question.
 
 ## People and logins
 

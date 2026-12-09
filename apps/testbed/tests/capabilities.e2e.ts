@@ -3,7 +3,7 @@
  * offered to the person, each with its description, in the person's
  * language, saying what each one lets it do rather than naming tools.
  *
- * Needs an app with the web search plugin (`--plugins web-search`); a question
+ * Needs an app with the web search plugin (`--packages plugin-web-search`); a question
  * about what it can do needs no tool, so the case runs with no credentials.
  */
 import { e2e } from "@mercury-fw/cli/e2e";

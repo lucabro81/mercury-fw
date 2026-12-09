@@ -13,8 +13,8 @@ window**). So remembering is the app's job: each kind of memory is a plugin the 
 ## The conversation
 
 The **history** is the conversation as the model gets it, and it lives in the process's memory while the
-conversation is active. A plugin keeps it: `@mercury-fw/conversation-window`, which an app made with `mfw create`
-declares and names in its `default` [context profile](../context/):
+conversation is active. A plugin keeps it: `@mercury-fw/conversation-window`, which an app from the `conversational` or `complete`
+template declares and names in its `default` [context profile](../context/):
 
 ```ts title="mercury.config.ts"
 import { conversationWindow } from "@mercury-fw/conversation-window";
@@ -203,8 +203,8 @@ A note that held up in three conversations becomes **verified**. Contested notes
 when it uses one, that it may be wrong. A person decides each contested note with `mfw vault review`, and after
 that only three new conversations against it contest it again. Locked notes are never checked.
 
-To read the conversations, the wiki needs the app's conversation store, which a new app has. A new app has dreaming
-on; it's not always worth it, though:
+To read the conversations, the wiki needs the app's conversation store, which the `complete` template has. That template has
+dreaming on; it's not always worth it, though:
 
 | Situation | Why to leave it off |
 |---|---|

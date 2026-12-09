@@ -3,7 +3,7 @@
  * that changes over time), and doesn't for what needs no search (a lasting
  * fact, a calculation).
  *
- * Needs an app with the web search plugin (`--plugins web-search`), on the
+ * Needs an app with the web search plugin (`--packages plugin-web-search`), on the
  * REPL. The first case only checks that the model searches, not what the
  * search engine finds.
  */

@@ -6,7 +6,7 @@ sidebar:
 ---
 
 The task: the agent's tools return long outputs, and you want to know whether keeping them in files (the
-`context-files` strategy) costs less than the conversation window every app starts with. A context strategy is a
+`context-files` strategy) costs less than the conversation window the `conversational` and `complete` templates start with. A context strategy is a
 profile's `conversation`; [Memory](../../concepts/memory/#context-strategies) explains both.
 
 ## Swapping it
