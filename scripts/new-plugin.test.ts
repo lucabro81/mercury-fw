@@ -81,6 +81,20 @@ describe("planNewPlugin", () => {
     expect(manifest("cli", "acme", { binary: "acme", repo: "acme/acme-cli", version: "1.2.3" }).mercury?.["env"]).toBeUndefined();
   });
 
+  test("a provider's package.json declares the capability it provides; the other kinds declare none", () => {
+    const mercury = (kind: string, name: string) => {
+      const { writes } = plan({ kind, name });
+      const path = [...writes.keys()].find((p) => p.startsWith("packages/") && p.endsWith("/package.json"))!;
+      return (JSON.parse(writes.get(path)!) as { mercury?: Record<string, unknown> }).mercury;
+    };
+    expect(mercury("auth", "acme")?.["provides"]).toEqual(["auth"]);
+    expect(mercury("directory", "acme")?.["provides"]).toEqual(["directory"]);
+    expect(mercury("trace-sink", "acme")).toEqual({ provides: ["traceSink"] });
+    expect(mercury("vector-index", "acme")).toEqual({ provides: ["vectorIndex"] });
+    expect(mercury("conversation-store", "acme")).toEqual({ provides: ["conversationStore"] });
+    for (const kind of ["tool", "channel", "memory", "context-strategy"]) expect(mercury(kind, "acme")?.["provides"]).toBeUndefined();
+  });
+
   test("a memory plugin moves with the framework: its version, the fixed group", () => {
     const { writes } = plan({ kind: "memory", name: "topics" });
     expect(JSON.parse(writes.get("packages/memory/topics/package.json")!)).toMatchObject({
