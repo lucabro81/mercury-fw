@@ -17,6 +17,7 @@
         "mfw": "./src/bin.ts",
       },
       "dependencies": {
+        "@clack/core": "^1.5.1",
         "@clack/prompts": "^1.8.1",
         "@mercury-fw/core": "workspace:*",
         "@mercury-fw/kit": "workspace:*",

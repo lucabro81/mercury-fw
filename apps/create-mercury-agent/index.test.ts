@@ -10,10 +10,16 @@ import { join, relative } from "node:path";
 const CREATE = new URL("./index.ts", import.meta.url).pathname;
 const MFW = new URL("../cli/src/bin.ts", import.meta.url).pathname;
 
-/** A fake registry: `latest` of any package is 0.2.0. */
+/** A fake registry: any package, at any tag, is 0.2.0 and declares nothing. */
 let registry: ReturnType<typeof Bun.serve>;
 beforeAll(() => {
-  registry = Bun.serve({ port: 0, fetch: () => Response.json({ version: "0.2.0" }) });
+  registry = Bun.serve({
+    port: 0,
+    fetch: (req) => {
+      const path = decodeURIComponent(new URL(req.url).pathname.slice(1));
+      return Response.json({ name: path.slice(0, path.lastIndexOf("/")), version: "0.2.0" });
+    },
+  });
 });
 afterAll(() => {
   registry.stop(true);
@@ -62,7 +68,7 @@ describe("create-mercury-agent", () => {
   test("writes the same app as `mfw create` for the same arguments", async () => {
     // The written files only: install and git are tested in apps/cli, and here
     // they would differ between the two folders (#125).
-    const flags = ["--name", "demo", "--channels", "http", "--auth", "static", "--plugins", "jira", "--no-install", "--no-git", "--yes"];
+    const flags = ["--name", "demo", "--packages", "plugin-jira", "--no-install", "--no-git", "--yes"];
     const viaCreate = await run(["bun", CREATE, join(base, "a"), ...flags]);
     const viaMfw = await run(["bun", MFW, "create", join(base, "b"), ...flags]);
     expect(viaCreate.code).toBe(0);

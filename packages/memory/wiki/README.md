@@ -17,7 +17,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app, with the dreaming pass on and a volume for the vault. By hand, `bun add @mercury-fw/wiki` and declare it:
+The `complete` template has it, and so do the templates built on it, with the dreaming pass on and a volume for the vault. By hand, `bun add @mercury-fw/wiki` and declare it:
 
 ```ts title="mercury.config.ts"
 import { wiki } from "@mercury-fw/wiki";

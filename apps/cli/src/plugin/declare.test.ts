@@ -9,8 +9,11 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { addToManifest, declareInConfig, type DeclareInput } from "./declare.ts";
 
-/** The config a new app with nothing chosen gets. */
-const NEW_APP = readFileSync(new URL("../__fixtures__/render/empty.mercury.config.ts.golden", import.meta.url), "utf-8");
+/** The config an app made before the templates has: the whole memory, every store, the traces, in one line of plugins. */
+const NEW_APP = readFileSync(new URL("../__fixtures__/plugin/app-before-templates.mercury.config.ts.golden", import.meta.url), "utf-8");
+
+/** The config a new app from the minimal template has: no plugin, the HTTP channel and a static token. */
+const MINIMAL_APP = readFileSync(new URL("../__fixtures__/render/minimal.mercury.config.ts.golden", import.meta.url), "utf-8");
 
 /** A plugin named guest-wifi of `kind`, from the app's workspace. */
 function plugin(kind: DeclareInput["kind"], exportName = "guestWifiPlugin"): DeclareInput {
@@ -44,6 +47,13 @@ describe("addToManifest", () => {
 });
 
 describe("declareInConfig", () => {
+  test("adds a tool plugin to a minimal app's empty plugins, with its import after the others", () => {
+    const { text, written } = declareInConfig(MINIMAL_APP, plugin("tool"));
+    expect(written).toBe(true);
+    expect(text).toContain('import { staticAuth } from "@mercury-fw/auth-static";\nimport { guestWifiPlugin } from "@my-agent/plugin-guest-wifi";\n');
+    expect(text).toContain("  plugins: [guestWifiPlugin()],\n");
+  });
+
   test("adds a tool plugin at the end of a new app's plugins, with its import after the others", () => {
     const { text, written } = declareInConfig(NEW_APP, plugin("tool"));
     expect(written).toBe(true);

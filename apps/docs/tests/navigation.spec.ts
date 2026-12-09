@@ -26,8 +26,9 @@ test("the header marks only the section a page belongs to", async ({ page }) => 
   await expect(page.locator(".mfw-sections a[aria-current=page]")).toHaveCount(0);
 });
 
-test("a page that moved to Your plugins is still found at its old address", async ({ page }) => {
+test("a page that moved or was renamed is still found at its old address", async ({ page }) => {
   for (const [from, to] of [
+    ["getting-started/starters/", "getting-started/templates/"],
     ["getting-started/local-plugin/", "your-plugins/local-plugin/"],
     ["getting-started/public-plugin/", "your-plugins/public-plugin/"],
     ["concepts/writing-plugins/", "your-plugins/writing-plugins/"],

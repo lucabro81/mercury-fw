@@ -7,14 +7,14 @@ sidebar:
 
 A language model remembers nothing between one answer and the next. Every time it answers, it gets the whole
 conversation again as text and reads it from scratch, and that text has a size limit (the model's **context
-window**). So remembering is the app's job: each kind of memory is a plugin the app declares, and an app made with
-`mfw create` declares all of them. Leave one out and the agent does without what it does.
+window**). So remembering is the app's job: each kind of memory is a plugin the app declares, and an app made from the
+`complete` [template](../../getting-started/templates/) declares all of them. Leave one out and the agent does without what it does.
 
 ## The conversation
 
 The **history** is the conversation as the model gets it, and it lives in the process's memory while the
-conversation is active. A plugin keeps it: `@mercury-fw/conversation-window`, which an app made with `mfw create`
-declares and names in its `default` [context profile](../context/):
+conversation is active. A plugin keeps it: `@mercury-fw/conversation-window`, which an app from the `conversational` or `complete`
+template declares and names in its `default` [context profile](../context/):
 
 ```ts title="mercury.config.ts"
 import { conversationWindow } from "@mercury-fw/conversation-window";
@@ -76,7 +76,7 @@ log of the recent tool calls, so it quotes them instead of guessing.
 The plugin keeping the conversation decides what the model reads of it: how much of the conversation, what's left
 of a long tool output, what the model sees of a call made several messages ago. That choice is the **context
 strategy**, and a profile has exactly one, the plugin it names as its `conversation`. The window above is the
-default, and the one an app made with `mfw create` declares. Mercury ships a second one,
+default, and the one the `conversational` and `complete` templates declare. Mercury ships a second one,
 `@mercury-fw/context-files`, which keeps part of the conversation in **files** instead of in front of the model, and
 gives the model two tools to read them in pieces when it needs them.
 
@@ -145,7 +145,7 @@ It has a common area (`curated/`) everyone reads, where only people put things, 
 the agent writes the notes it takes for them. A note moves from a person's area to the common one only when they
 confirm it, with a token like any [irreversible action](../confirmations/).
 
-A plugin keeps it too: `@mercury-fw/wiki`, which an app made with `mfw create` declares, in `plugins` for its tools
+A plugin keeps it too: `@mercury-fw/wiki`, which an app from the `complete` [template](../../getting-started/templates/) declares, in `plugins` for its tools
 and in the `default` profile's `layers` for its index, which the model reads at the start of each conversation (the
 example above). The vault is where `WIKI_VAULT_PATH` says, unless `wiki({ vaultPath })` says otherwise.
 
@@ -203,8 +203,8 @@ A note that held up in three conversations becomes **verified**. Contested notes
 when it uses one, that it may be wrong. A person decides each contested note with `mfw vault review`, and after
 that only three new conversations against it contest it again. Locked notes are never checked.
 
-To read the conversations, the wiki needs the app's conversation store, which a new app has. A new app has dreaming
-on; it's not always worth it, though:
+To read the conversations, the wiki needs the app's conversation store, which the `complete` template has. That template has
+dreaming on; it's not always worth it, though:
 
 | Situation | Why to leave it off |
 |---|---|
@@ -225,7 +225,7 @@ conversation, counting the answers too (`captureEvery`, 6 by default: three exch
 closes, the model writes a short summary of what was said,
 asked and decided (never the data a tool returned, which goes stale), and finds the facts about the person that are
 likely to stay true (their team, their role, the tools they use). Both go to the app's **vector index**, `vectorIndex`
-in its config: Qdrant, in an app made with `mfw create`. Finding things there by meaning is what the **embedding
+in its config: Qdrant, in an app from the `complete` [template](../../getting-started/templates/). Finding things there by meaning is what the **embedding
 model** is for: it turns text into numbers that are close when the meaning is close. Nothing typed in the terminal is
 remembered.
 
@@ -273,7 +273,7 @@ Two kinds of storage hold the memory, each declared in the app's config:
 
 The store is the record: what's in it is what was said. The index holds what the memory found in it, made to find
 things, and its answers are the closest matches, not exact ones: `memory()` indexes every message a turn leaves, the
-same ones `archive()` writes. An app made with `mfw create` declares Qdrant for both.
+same ones `archive()` writes. An app from the `complete` template declares Qdrant for both.
 
 ## When something is missing
 

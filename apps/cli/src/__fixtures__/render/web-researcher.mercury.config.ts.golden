@@ -12,19 +12,19 @@
 import { defineMercuryConfig, envBoolean, envNumber, ollamaEmbedding, ollamaModel } from "@mercury-fw/core";
 import en from "./locales/en.json";
 import pkg from "./package.json";
+import { httpChannel } from "@mercury-fw/channel-http";
+import { oidcAuth } from "@mercury-fw/auth-oidc";
 import { webSearchPlugin } from "@mercury-fw/plugin-web-search";
 import { searxngBackend } from "@mercury-fw/web-search-searxng";
-import { httpChannel } from "@mercury-fw/channel-http";
-import { staticAuth } from "@mercury-fw/auth-static";
-import { jsonlTraces } from "@mercury-fw/trace-jsonl";
-import { qdrantConversations, qdrantIndex } from "@mercury-fw/store-qdrant";
 import { conversationWindow } from "@mercury-fw/conversation-window";
 import { wiki } from "@mercury-fw/wiki";
+import { memory } from "@mercury-fw/memory";
 import { archive } from "@mercury-fw/archive";
 import { titles } from "@mercury-fw/titles";
 import { profile } from "@mercury-fw/profile";
-import { memory } from "@mercury-fw/memory";
 import { corrections } from "@mercury-fw/corrections";
+import { qdrantConversations, qdrantIndex } from "@mercury-fw/store-qdrant";
+import { jsonlTraces } from "@mercury-fw/trace-jsonl";
 
 /** The assistant's name: what the persona calls it, and every text the model reads. */
 const name = "Mercury";
@@ -75,14 +75,14 @@ const conversation = conversationWindow({ earlier: longTermMemory });
  * `titles()` names each one after its first turn; `profile()` lets the
  * assistant save how each person wants to be called, their time zone and
  * their language; `corrections()` learns from a command that failed and the
- * one that worked, and writes the rule in the wiki. Remove one to do
- * without what it does.
+ * one that worked, and writes the rule in the wiki. Remove one to do without
+ * what it does.
  */
 
 export default defineMercuryConfig({
   persona: {
     name,
-    identity: `You are ${name}, an internal assistant.`,
+    identity: `You are ${name}, a research assistant: you search the web and answer with links to the sources you read.`,
     tone: [
       "DO:",
       "- Answer directly, in plain text only.",
@@ -97,6 +97,11 @@ export default defineMercuryConfig({
     ].join("\n"),
   },
   plugins: [
+    webSearchPlugin({
+      backend: searxngBackend({ url: process.env.SEARXNG_URL || "http://searxng:8080" }),
+      // Hosts whose pages anyone may read without being asked; each covers its subdomains.
+      allowedHosts: [],
+    }),
     conversation,
     teamWiki,
     longTermMemory,
@@ -104,22 +109,20 @@ export default defineMercuryConfig({
     titles(),
     profile(),
     corrections({ wiki: teamWiki }),
-    webSearchPlugin({
-      backend: searxngBackend({ url: process.env.SEARXNG_URL || "http://searxng:8080" }),
-      // Hosts whose pages anyone may read without being asked; each covers its subdomains.
-      allowedHosts: [],
-    }),
   ],
   channels: [httpChannel],
-  auth: staticAuth,
+  auth: oidcAuth,
   // Where the memory is found by meaning (what past conversations were about,
   // what the agent learned about each person, the corrections to how a tool
   // is used, and searching past messages): Qdrant, the compose service.
-  // Remove to keep no memory.
   vectorIndex: qdrantIndex(),
   // Where what was said is kept: every conversation, to reopen and list it,
-  // and its title. Qdrant, the compose service. Remove to archive nothing.
+  // and its title. Qdrant, the compose service.
   conversationStore: qdrantConversations(),
+  // What the agent does, as events in traces/ in Mercury's data folder:
+  // a file per day, the last 7 days with activity kept. "meta" records names,
+  // outcomes and times; "args" also what the tools were given. Remove to record nothing.
+  traces: { sink: jsonlTraces(), level: "meta" },
   // The models it runs on, by role: the turns on `main`, and the work no one
   // waits on too unless a `background` model is added here; the memory
   // found by meaning is embedded with `embedding`.
@@ -127,15 +130,11 @@ export default defineMercuryConfig({
     turn: main,
     embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
   },
-  // What the model reads besides each message: the conversation `conversation`
+  // What the model reads besides each message: the conversation the profile
   // keeps (remove it here and from plugins to keep none, and each message is
   // read alone), and the context layers of the plugins listed in `layers`.
   context: { profiles: { default: { conversation, layers: [teamWiki, longTermMemory], budget: { maxChars: 8000 } } } },
   i18n: { locales: { en } },
-  // What the agent does, as events in traces/ in Mercury's data folder:
-  // a file per day, the last 7 days with activity kept. "meta" records names,
-  // outcomes and times; "args" also what the tools were given. Remove to record nothing.
-  traces: { sink: jsonlTraces(), level: "meta" },
   // The app's version, from package.json: GET /version shows it next to the
   // framework's, to anyone (no token). Mercury never changes it, and a new
   // one shows once the app is rebuilt. Remove this line to show none.

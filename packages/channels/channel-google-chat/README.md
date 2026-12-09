@@ -23,7 +23,7 @@ Each message reaches the agent as `google-chat:users/<id>`, the sender's Chat ac
 
 ## Adding it
 
-`mfw create --channels google-chat` sets it up. By hand:
+`mfw create --packages channel-google-chat` sets it up. By hand:
 
 ```bash
 bun add @mercury-fw/channel-google-chat

@@ -13,7 +13,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --plugins zitadel` sets up the tool, `--directory zitadel` the directory. By hand, `bun add @mercury-fw/plugin-zitadel` and list it in `trustedDependencies` in the app's `package.json` (Bun runs a package's install script only when it's trusted, and that script downloads the `zitadel` command-line tool, at an exact version).
+`mfw create --packages plugin-zitadel` sets up the tool, `--packages zitadel-directory` the directory. By hand, `bun add @mercury-fw/plugin-zitadel` and list it in `trustedDependencies` in the app's `package.json` (Bun runs a package's install script only when it's trusted, and that script downloads the `zitadel` command-line tool, at an exact version).
 
 As a tool, the agent reads users (searched by email or username, or read by id), their project roles and the accounts they sign in with, organizations and projects. Nothing it runs changes ZITADEL.
 

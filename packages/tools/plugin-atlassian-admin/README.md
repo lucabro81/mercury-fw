@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --plugins atlassian-admin` sets it up. By hand, `bun add @mercury-fw/plugin-atlassian-admin`, list it in `trustedDependencies` in the app's `package.json` (Bun runs a package's install script only when it's trusted, and that script downloads the tool), and declare it:
+`mfw create --packages plugin-atlassian-admin` sets it up. By hand, `bun add @mercury-fw/plugin-atlassian-admin`, list it in `trustedDependencies` in the app's `package.json` (Bun runs a package's install script only when it's trusted, and that script downloads the tool), and declare it:
 
 ```ts title="mercury.config.ts"
 import { atlassianAdminPlugin } from "@mercury-fw/plugin-atlassian-admin";

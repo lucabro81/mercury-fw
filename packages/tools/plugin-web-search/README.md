@@ -15,7 +15,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-The plugin doesn't search by itself: it takes a **backend**, a package of its own that turns a query into results. The one Mercury ships is [SearXNG's](../web-search-searxng), a search engine you run yourself next to the app, which asks the big ones and merges what they answer, with no API key. `mfw create --plugins web-search` sets up both. By hand, `bun add @mercury-fw/plugin-web-search @mercury-fw/web-search-searxng`, the SearXNG service as its README says, and:
+The plugin doesn't search by itself: it takes a **backend**, a package of its own that turns a query into results. The one Mercury ships is [SearXNG's](../web-search-searxng), a search engine you run yourself next to the app, which asks the big ones and merges what they answer, with no API key. `mfw create --packages plugin-web-search` sets up both (the backend comes along), and so does the `web-researcher` template. By hand, `bun add @mercury-fw/plugin-web-search @mercury-fw/web-search-searxng`, the SearXNG service as its README says, and:
 
 ```ts title="mercury.config.ts"
 import { webSearchPlugin } from "@mercury-fw/plugin-web-search";

@@ -45,28 +45,35 @@ Without a global install: `bun create mercury-agent my-agent` creates an app, an
 
 ### `mfw create <folder>`
 
-Writes a new Mercury app into `<folder>`, which has to be missing or empty; the folder's own name is turned into kebab case (`My Agent` becomes `my-agent`, the path above it stays as typed). Without flags it asks:
+Writes a new Mercury app into `<folder>`, which has to be missing or empty; the folder's own name is turned into kebab case (`My Agent` becomes `my-agent`, the path above it stays as typed). It starts from a template, a selection over the catalog decided for you:
 
-- the app name (the `name` in `package.json`, defaulting to the folder's);
-- what the agent is for: a starter (`knowledge-base`, `jira-assistant`, `web-researcher`), which pre-selects its plugins and pre-fills the role, or nothing to start empty;
-- the assistant's name and role: the whole persona goes in the config, the name written once as a `const` and referred to by the identity (`` `You are ${name}, the platform team's release assistant.` ``) and by the tone, written out in full to edit;
-- which channels and which tool plugins to include (none is fine: the REPL always works);
-- the git remote for `origin`, which you can leave empty (most of the time it doesn't exist yet when you scaffold).
+| Template | Packages |
+|---|---|
+| `minimal` | `channel-http`, `auth-static`: a system in front calls it, it remembers nothing |
+| `conversational` | `minimal`'s and `conversation-window` (with `reopen: false`, no store) |
+| `complete` | `channel-http`, `auth-oidc`, the memory packages (`conversation-window`, `wiki`, `memory`, `archive`, `titles`, `profile`, `corrections`), `store-qdrant`, `trace-jsonl` |
+| `knowledge-base`, `jira-assistant`, `web-researcher` | `complete`'s and their plugin, each with a role, an e2e test in `e2e/<id>.e2e.ts` and a section of the app's README |
 
-It writes the `mercury.config.ts` for that selection, the persona, the conversation each session keeps (`const conversation = conversationWindow({ earlier: longTermMemory })` from `@mercury-fw/conversation-window`, in `plugins` and named in the `default` context profile), the wiki (`const teamWiki = wiki({ review: { dreaming: {} } })` from `@mercury-fw/wiki`, with the dreaming pass on, in `plugins` and among the `default` profile's `layers`), the long-term memory (`const longTermMemory = memory({ wiki: teamWiki })` from `@mercury-fw/memory`, in `plugins` and among the `default` profile's `layers`), the archive, the titles, the profiles and the corrections (`archive()`, `titles()`, `profile()`, `corrections({ wiki: teamWiki })` from `@mercury-fw/archive`, `@mercury-fw/titles`, `@mercury-fw/profile`, `@mercury-fw/corrections`, in `plugins`), the traces (`@mercury-fw/trace-jsonl`, at level `meta`, in `traces/` in the data folder), a `locales/` folder with an `en.json` for the texts people see (empty, or the starting formatter rules' own texts: `app.jira.no-issues` with Jira), the service and REPL entrypoints, a Dockerfile, a compose file with Qdrant (the app's vector index and conversation store, `vectorIndex: qdrantIndex()` and `conversationStore: qdrantConversations()`) and a volume for the wiki and one for Mercury's own state, and an env example listing every variable the chosen pieces read. Its `package.json` declares `plugins/*` as workspaces, the place for the app's own plugins (each a package in `plugins/<name>`, which the image copies before installing), and a `test` script (`bun test`, the plugins' tests included); the workspaces make Bun install with its isolated linker, and the Dockerfile's PATH step follows the links it makes. A plugin that hands over lists comes wrapped in the formatter with a starting rule, yours to change. For a coding assistant working on the app it writes `AGENTS.md` (what the app is, where things are, the `mfw` command, what to do and not to do) and the `mercury-plugin` skill, for writing its plugins, in `.claude/skills/` and `.agents/skills/`.
+Without flags it asks, as `npm create nuxt` does:
+
+- which template (`minimal` first);
+- for `minimal` alone: the app name (the `name` in `package.json`, defaulting to the folder's), the assistant's name and role, and the git remote for `origin`, each with its default filled in (Enter takes it). The other templates write their own: the folder's name, `Mercury`, the template's role, no remote;
+- "Add packages?", No by default; on yes, the catalog grouped as on the documentation site, without the template's packages. Space ticks a package (`package-prompt.ts`, on `@clack/core`), and the list keeps the app in one piece as it happens (`selection.ts`): what a package needs (`mercury.needs`) comes along when one package provides it, and goes again once nothing needs it unless you ticked it; a need several packages provide shows on top and Enter waits until one is picked; a package another one needs can't be unticked; a capability one package holds keeps the other providers out, except `auth`;
+- a summary to confirm.
+
+The assistant's whole persona goes in the config, the name written once as a `const` and referred to by the identity (`` `You are ${name}, the platform team's release assistant.` ``) and by the tone, written out in full to edit.
+
+It writes `mercury.config.ts` for the chosen packages, each where the config takes it and nothing for what isn't chosen; the memory packages are wired to what else is there (`memory({ wiki: teamWiki })` only with the wiki, `conversationWindow({ earlier: longTermMemory })` only with the memory, `{ reopen: false }` without a conversation store, the wiki's dreaming pass only with one), and the embedding model only when a package needs it. Also a `locales/` folder with an `en.json` for the texts people see (empty, or the starting formatter rules' own texts: `app.jira.no-issues` with Jira), the service and REPL entrypoints, a Dockerfile (git and the vault's folder only with the wiki), a compose file with the services and volumes the packages bring (the image built with `build: .` and named `image: ${MERCURY_IMAGE:-<app>}`, so the same file pulls it on a server), and an env example with the core's variables and each package's, as its `package.json` declares them (`mercury.env`). Its `package.json` declares `plugins/*` as workspaces, the place for the app's own plugins (each a package in `plugins/<name>`, which the image copies before installing), and a `test` script (`bun test`, the plugins' tests included); the workspaces make Bun install with its isolated linker, and the Dockerfile's PATH step follows the links it makes. A plugin that hands over lists comes wrapped in the formatter with a starting rule, yours to change. For a coding assistant working on the app it writes `AGENTS.md` (what the app is, where things are, the `mfw` command, what to do and not to do) and the `mercury-plugin` skill, for writing its plugins, in `.claude/skills/` and `.agents/skills/`.
 
 Then it runs `bun install` in the app and creates a git repository on `main` with a first commit (`bun.lock` included), adding `origin` when you gave one; nothing is pushed. Each step is best effort and never undoes the ones before it: an install that fails still leaves the app committed, without the lockfile, and the closing message says what to run. The repository is skipped when the folder is already inside one (an app created in a monorepo belongs to it). Whether git can commit is git's call: when it refuses (no identity, a hook) or isn't installed, the message reports why and lists the commands to finish by hand. `bun install` prints its own output as it runs.
 
 | Flag | |
 |---|---|
+| `--template <id>` | The template: `minimal` (the default with `--yes`), `conversational`, `complete`, `knowledge-base`, `jira-assistant`, `web-researcher`. |
+| `--packages <ids>` | Comma-separated catalog packages added to the template's, by their name without `@mercury-fw/` (`plugin-jira`, `directory-static`, `zitadel-directory` for the ZITADEL directory); what they need comes along, as in the list, and given, the list isn't shown. A clash or a need with several providers is refused, naming them. |
 | `--name <name>` | The app name. |
 | `--assistant-name <name>` | The assistant's name (default `Mercury`). |
-| `--role <text>` | Completes "You are <name>, …" (default `an internal assistant`). |
-| `--channels <ids>` | Comma-separated: `google-chat`, `http`. |
-| `--plugins <ids>` | Comma-separated: `jira`, `bitbucket`, `atlassian-admin`, `zitadel`, `web-search` (with a SearXNG service next to the app: set `SEARXNG_SECRET` in the env file), `confluence`. |
-| `--auth <id>` | The HTTP channel's auth provider, `oidc` or `static`: required with `http`, refused without it, since the channel doesn't start without one. The wizard asks for it once `http` is chosen. |
-| `--directory <id>` | The user directory, `static` or `zitadel`: who the people are and their roles. Without one, the person is whoever the channel says, with no roles. |
-| `--starter <id>` | An agent set up for a task: `knowledge-base`, `jira-assistant` or `web-researcher`. Its plugins and role, unless `--plugins` or `--role` say otherwise (its plugins must stay among them), its e2e test in `e2e/<id>.e2e.ts` and a section of the README. |
+| `--role <text>` | Completes "You are <name>, …" (default the template's, or `an internal assistant`). |
 | `--local-packages <folder>` | Installs the packages packed in `<folder>` (`bun pm pack`) instead of the registry's, as [`mfw local-packages`](#mfw-local-packages-folder--mfw-local-packages---off) does on an existing app: their versions come from the tarballs, so a package that isn't published yet works too, and no newer `mfw` is looked up on the registry. For trying unreleased packages in a new app; the test bed makes its apps this way. |
 | `--git-remote <url>` | The repository's `origin`, taken as typed. |
 | `--no-install` | Don't run `bun install`. |
@@ -75,16 +82,17 @@ Then it runs `bun install` in the app and creates a git repository on `main` wit
 
 ```bash
 mfw create my-agent
-mfw create my-agent --assistant-name Hermes --channels http --auth oidc --plugins jira --yes
+mfw create my-agent --template jira-assistant
+mfw create my-agent --assistant-name Hermes --packages plugin-jira,directory-static --yes
 ```
 
-The framework packages get the CLI's own version (they're released together); each chosen plugin, channel or auth provider gets its latest version on the registry, `https://registry.npmjs.org` unless `MFW_REGISTRY` names another.
+The framework packages get the CLI's own version (they're released together); any other package gets its latest version on the registry, `https://registry.npmjs.org` unless `MFW_REGISTRY` names another. What every package of the catalog declares (`mercury.env`, `mercury.needs`, `mercury.uses`, `mercury.provides`, `mercury.cliCredentials`) is read there too (`manifests.ts`), at the same version, or from the tarballs with `--local-packages`: a registry that can't be reached stops `create`, and a package it doesn't have yet (one published by hand the first time) is left out of what it offers, with a warning.
 
 Before anything else it asks the registry for the latest `@mercury-fw/cli`: a newer one than itself means it's a stale copy (Bun keeps the `create-mercury-agent` that `bun create` ran last in its cache, a release behind), so it says so and runs the same command through the newer version (`bunx @mercury-fw/cli@<newer> create …`), which writes the app instead. A registry that doesn't answer within a few seconds, or a newer version that can't be installed yet, is only a warning, and the CLI carries on with itself. Only CLIs from 0.28.4 on do this: a copy older than that, still in Bun's cache, needs one last `bun pm cache rm`, run from any folder with a `package.json` (Bun refuses it elsewhere).
 
 ### `mfw start [--no-cache]`
 
-Builds the app's image and starts the app and Qdrant in the background (`docker compose up -d --build`). Docker's cache means only what changed gets rebuilt, and a running container is recreated only if its image or configuration changed, so it's also the command to run after changing a dependency, the Dockerfile or `.env`. `--no-cache` rebuilds everything from scratch (`docker compose build --no-cache`, then `up -d`), which is what refetches a tool plugin's CLI binary when a new release is out: a normal build keeps the cached one.
+Builds the app's image and starts the app, with the services its packages bring (Qdrant, SearXNG), in the background (`docker compose up -d --build`). Docker's cache means only what changed gets rebuilt, and a running container is recreated only if its image or configuration changed, so it's also the command to run after changing a dependency, the Dockerfile or `.env`. `--no-cache` rebuilds everything from scratch (`docker compose build --no-cache`, then `up -d`), which is what refetches a tool plugin's CLI binary when a new release is out: a normal build keeps the cached one.
 
 ```bash
 mfw start
@@ -93,7 +101,7 @@ mfw start --no-cache
 
 ### `mfw stop`
 
-Stops the app and Qdrant and removes their containers (`docker compose down`). The volumes stay, so memory, the wiki, Mercury's own state (the data folder) and the CLI credentials are all there on the next start.
+Stops the app and the services its packages bring, and removes their containers (`docker compose down`). The volumes stay, so memory, the wiki, Mercury's own state (the data folder) and the CLI credentials are all there on the next start.
 
 ```bash
 mfw stop
@@ -110,7 +118,7 @@ mfw restart --no-cache
 
 ### `mfw logs [service]`
 
-Follows the logs of every service, interleaved, or only of the one you name, `mercury` or `qdrant` (`docker compose logs -f`). One service at most. `Ctrl+C` stops following, the app keeps running.
+Follows the logs of every service, interleaved, or only of the one you name, `mercury` or a service the packages bring (`qdrant`, `searxng`) (`docker compose logs -f`). One service at most. `Ctrl+C` stops following, the app keeps running.
 
 ```bash
 mfw logs
@@ -145,7 +153,7 @@ mfw identity unlink google-chat:users/123
 
 ### `mfw reset <memory|wiki|data>`
 
-Deletes for good what the assistant remembers: `memory` is every collection on Qdrant, `wiki` the whole vault, `data` Mercury's own state (the linked accounts, the profiles, the confirmation notes, the plugins' data, the traces), each on a volume of its own. An app whose compose file has no `mercury-data` volume yet has nothing for `data` to delete: the command says so before asking anything. It reads the volume's real name from the compose file, tells you which one is about to go, and asks you to type the app's name (the `name` in `package.json`); anything else, an empty answer, a `y` or closing the input included, deletes nothing and exits 1. Once confirmed it stops the service using the volume, removes its container and the volume, and starts the service again on an empty one (`docker compose stop`, `rm -f`, `docker volume rm`, `up -d`). After `memory`, a running app is restarted too (`docker compose restart mercury`), since it sets up its collections only when it starts.
+Deletes for good what the assistant remembers: `memory` is every collection on Qdrant, `wiki` the whole vault, `data` Mercury's own state (the linked accounts, the profiles, the confirmation notes, the plugins' data, the traces), each on a volume of its own. An app whose compose file has no volume for the target (no `mercury-data` yet for `data`, no `qdrant-data` without Qdrant for `memory`, no `wiki-vault` without the wiki for `wiki`) has nothing to delete: the command says so before asking anything. It reads the volume's real name from the compose file, tells you which one is about to go, and asks you to type the app's name (the `name` in `package.json`); anything else, an empty answer, a `y` or closing the input included, deletes nothing and exits 1. Once confirmed it stops the service using the volume, removes its container and the volume, and starts the service again on an empty one (`docker compose stop`, `rm -f`, `docker volume rm`, `up -d`). After `memory`, a running app is restarted too (`docker compose restart mercury`), since it sets up its collections only when it starts.
 
 If a step fails once the service is stopped (the volume still in use by a one-off container, say), it stops there and says the service is down: `mfw start` brings it back.
 

@@ -14,7 +14,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --channels http --auth static` sets it up. By hand:
+The `minimal` and `conversational` templates have it; `mfw create --packages auth-static` adds it to another. By hand:
 
 ```bash
 bun add @mercury-fw/auth-static

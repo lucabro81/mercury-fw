@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --plugins web-search` sets it up with the web search plugin. By hand, `bun add @mercury-fw/web-search-searxng` and give it to the plugin:
+`mfw create --packages plugin-web-search` sets it up with the web search plugin, which needs it. By hand, `bun add @mercury-fw/web-search-searxng` and give it to the plugin:
 
 ```ts title="mercury.config.ts"
 import { webSearchPlugin } from "@mercury-fw/plugin-web-search";
@@ -29,7 +29,7 @@ openssl rand -hex 32
 
 ## The instance
 
-`mfw create --plugins web-search` writes a `searxng` service in `docker-compose.yml`, reachable only on the compose network, its settings in `searxng/settings.yml`, and the two variables in the env example. An app that didn't get it from `mfw create` adds it by hand. The service goes under `services:` in `docker-compose.yml`, with `searxng` in the `mercury` service's `depends_on`:
+`mfw create` writes, with it, a `searxng` service in `docker-compose.yml`, reachable only on the compose network, its settings in `searxng/settings.yml`, and the two variables in the env example. An app that didn't get it from `mfw create` adds it by hand. The service goes under `services:` in `docker-compose.yml`, with `searxng` in the `mercury` service's `depends_on`:
 
 ```yaml
   searxng:

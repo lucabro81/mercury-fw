@@ -1,8 +1,9 @@
 /**
  * `mfw create` end to end, run as the real command without the wizard
- * (`--yes`): the files on disk are exactly what `renderApp` produces for the
- * same answers, and a command line that can't work exits non-zero with a
- * message saying why, writing nothing.
+ * (`--yes`) against a fake registry serving the repo's packages: the files on
+ * disk are exactly what `renderApp` produces for the same answers, and a
+ * command line that can't work exits non-zero with a message saying why,
+ * writing nothing.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -10,34 +11,64 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppDeps } from "./app/commands.ts";
-import { CATALOG, type CatalogEntry } from "./catalog.ts";
+import { CATALOG } from "./catalog.ts";
 import { main } from "./main.ts";
+import { readManifest, type PackageManifest } from "./manifests.ts";
 import { renderApp } from "./render.ts";
-import { findStarter } from "./starters.ts";
-import { cliVersion } from "./versions.ts";
-
-/** The catalog's ids of `kind`, as an error lists them: a plugin `bun run new-plugin --catalog` adds is one too. */
-const validIds = (kind: CatalogEntry["kind"]) => CATALOG.filter((e) => e.kind === kind).map((e) => e.id).join(", ");
+import { findTemplate } from "./templates.ts";
+import { cliVersion, FRAMEWORK_PACKAGES } from "./versions.ts";
 
 const CLI = new URL("./bin.ts", import.meta.url).pathname;
 
 /** The version the fake registry reports as `latest` for every plugin and channel. */
 const PLUGIN_VERSION = "0.7.3";
 
-/** A fake registry for the whole file: `latest` of any package is PLUGIN_VERSION. */
+/** Every package.json in the repo, by name. */
+const REPO: Map<string, Record<string, unknown>> = (() => {
+  const root = join(import.meta.dir, "../../../packages");
+  const found = new Map<string, Record<string, unknown>>();
+  for (const bucket of readdirSync(root)) {
+    for (const dir of readdirSync(join(root, bucket))) {
+      const file = join(root, bucket, dir, "package.json");
+      if (!existsSync(file)) continue;
+      const pkg = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+      found.set(String(pkg.name), pkg);
+    }
+  }
+  return found;
+})();
+
+/** A fake registry for the whole file: a package's package.json from the repo,
+ * at PLUGIN_VERSION for `latest` and at the version asked otherwise; it records
+ * what was asked. */
 let registry: ReturnType<typeof Bun.serve>;
+const asked: string[] = [];
 beforeAll(() => {
   registry = Bun.serve({
     port: 0,
     fetch: (req) => {
-      const name = decodeURIComponent(new URL(req.url).pathname.slice(1).replace(/\/latest$/, ""));
-      return Response.json({ name, version: PLUGIN_VERSION });
+      const path = decodeURIComponent(new URL(req.url).pathname.slice(1));
+      asked.push(path);
+      const at = path.lastIndexOf("/");
+      const [name, tag] = [path.slice(0, at), path.slice(at + 1)];
+      return Response.json({ ...(REPO.get(name) ?? { name }), version: tag === "latest" ? PLUGIN_VERSION : tag });
     },
   });
 });
 afterAll(() => {
   registry.stop(true);
 });
+
+/** What `create` reads of the catalog's packages from the fake registry. */
+const manifests = new Map<string, PackageManifest>(
+  [...new Set(CATALOG.map((e) => e.package))].map((name) => [
+    name,
+    readManifest({ ...REPO.get(name)!, version: FRAMEWORK_PACKAGES.includes(name) ? cliVersion() : PLUGIN_VERSION }),
+  ]),
+);
+
+/** The versions the command writes besides the packages': the framework's, at the CLI's version. */
+const versions: Record<string, string> = Object.fromEntries(FRAMEWORK_PACKAGES.map((p) => [p, cliVersion()]));
 
 /** A git config with an identity, for the tests' git: never the user's own. */
 let gitConfig: string;
@@ -49,6 +80,7 @@ beforeAll(() => {
 let base: string;
 beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), "mercury-cli-create-"));
+  asked.length = 0;
 });
 afterEach(() => {
   rmSync(base, { recursive: true, force: true });
@@ -90,48 +122,45 @@ async function runIn(registryUrl: string, gitConfigFile: string, ...args: string
   return { code, stdout, stderr };
 }
 
-/** The versions the command writes: the framework at the CLI's version, the
- * chosen plugins and channels at what the registry reports. */
-const versions: Record<string, string> = {
-  "@mercury-fw/cli": cliVersion(),
-  "@mercury-fw/core": cliVersion(),
-  "@mercury-fw/formatter": cliVersion(),
-  "@mercury-fw/trace-jsonl": cliVersion(),
-  "@mercury-fw/store-qdrant": cliVersion(),
-  "@mercury-fw/conversation-window": cliVersion(),
-  "@mercury-fw/wiki": cliVersion(),
-  "@mercury-fw/archive": cliVersion(),
-  "@mercury-fw/titles": cliVersion(),
-  "@mercury-fw/profile": cliVersion(),
-  "@mercury-fw/memory": cliVersion(),
-  "@mercury-fw/corrections": cliVersion(),
-  "@mercury-fw/channel-http": PLUGIN_VERSION,
-  "@mercury-fw/auth-static": PLUGIN_VERSION,
-  "@mercury-fw/plugin-jira": PLUGIN_VERSION,
-};
+/** What `renderApp` writes for `template` with `extra` packages, as the command does. */
+const rendered = (template: string, extra: string[] = [], over: { role?: string } = {}) =>
+  renderApp({
+    name: "demo",
+    assistantName: "Mercury",
+    role: over.role ?? findTemplate(template)!.role ?? "an internal assistant",
+    template,
+    packages: [...findTemplate(template)!.packages, ...extra],
+    manifests,
+    versions,
+  });
 
 describe("mfw create --yes", () => {
-  test("writes exactly the rendered app, named after the folder by default", async () => {
+  test("minimal by default: writes exactly the rendered app, named after the folder", async () => {
     const dir = join(base, "demo");
-    const result = await run("create", dir, "--channels", "http", "--auth", "static", "--plugins", "jira", "--yes");
+    const result = await run("create", dir, "--yes");
     expect(result.code).toBe(0);
-    const expected = renderApp({
-      name: "demo",
-      assistantName: "Mercury",
-      role: "an internal assistant",
-      channels: ["http"],
-      plugins: ["jira"],
-      auth: "static",
-      versions,
-    });
-    for (const [path, content] of expected) {
+    for (const [path, content] of rendered("minimal")) {
       expect(readFileSync(join(dir, path), "utf-8"), path).toBe(content);
     }
     expect(result.stdout).toContain(dir);
   });
 
-  // #115: an app created with `bun create mercury-agent` has no global mfw,
-  // and the message told it to run `mfw start` anyway: command not found.
+  test("--template and --packages: the template's packages, those added and what they need", async () => {
+    const dir = join(base, "demo");
+    expect((await run("create", dir, "--template", "conversational", "--packages", "plugin-jira,memory", "--yes")).code).toBe(0);
+    // memory needs a vector index: store-qdrant comes along, as in the list.
+    for (const [path, content] of rendered("conversational", ["plugin-jira", "memory", "store-qdrant"])) {
+      expect(readFileSync(join(dir, path), "utf-8"), path).toBe(content);
+    }
+  });
+
+  test("each package read from the registry: a framework one at the CLI's version, any other at latest", async () => {
+    expect((await run("create", join(base, "demo"), "--yes")).code).toBe(0);
+    expect(asked).toContain(`@mercury-fw/memory/${cliVersion()}`);
+    expect(asked).toContain("@mercury-fw/plugin-jira/latest");
+  });
+
+  // #115: an app created with `bun create mercury-agent` has no global mfw.
   test("prints the next steps, with bunx for an app without a global mfw and the global install as optional", async () => {
     const dir = join(base, "demo");
     const result = await run("create", dir, "--yes");
@@ -153,42 +182,51 @@ Optional, to have mfw everywhere:
 
   test("an unreachable registry exits 1 saying so, writing nothing", async () => {
     const dir = join(base, "demo");
-    const result = await runWith("http://127.0.0.1:9", "create", dir, "--plugins", "jira", "--yes");
+    const result = await runWith("http://127.0.0.1:9", "create", dir, "--yes");
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("Can't reach http://127.0.0.1:9");
     expect(existsSync(dir)).toBe(false);
   });
 
-  test("--starter: its plugins, its role, its e2e test", async () => {
+  test("a template set up for a task: its packages, its role, its e2e test", async () => {
     const dir = join(base, "demo");
-    expect((await run("create", dir, "--starter", "jira-assistant", "--yes")).code).toBe(0);
-    expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")).dependencies["@mercury-fw/plugin-jira"]).toBeDefined();
+    expect((await run("create", dir, "--template", "jira-assistant", "--yes")).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")).dependencies["@mercury-fw/plugin-jira"]).toBe(`^${PLUGIN_VERSION}`);
     expect(readFileSync(join(dir, "mercury.config.ts"), "utf-8")).toContain(
       "    identity: `You are ${name}, the team's project assistant: you find, read and update Jira issues for the people you talk to.`,\n",
     );
-    expect(readFileSync(join(dir, "e2e/jira-assistant.e2e.ts"), "utf-8")).toBe(findStarter("jira-assistant")!.e2e);
+    expect(readFileSync(join(dir, "e2e/jira-assistant.e2e.ts"), "utf-8")).toBe(findTemplate("jira-assistant")!.e2e!);
   });
 
-  test("--starter: the flags win over it", async () => {
+  test("--role wins over the template's", async () => {
     const dir = join(base, "demo");
-    expect((await run("create", dir, "--starter", "jira-assistant", "--role", "a helper", "--yes")).code).toBe(0);
+    expect((await run("create", dir, "--template", "jira-assistant", "--role", "a helper", "--yes")).code).toBe(0);
     expect(readFileSync(join(dir, "mercury.config.ts"), "utf-8")).toContain("    identity: `You are ${name}, a helper.`,\n");
   });
 
-  test("an unknown starter exits 1, lists the valid ones, writes nothing", async () => {
+  test("an unknown template exits 1, lists the valid ones, writes nothing", async () => {
     const dir = join(base, "demo");
-    const result = await run("create", dir, "--starter", "slack-bot", "--yes");
+    const result = await run("create", dir, "--template", "slack-bot", "--yes");
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain('Unknown starter "slack-bot" (valid: knowledge-base, jira-assistant, web-researcher)');
+    expect(result.stderr).toContain('Unknown template "slack-bot" (valid: minimal, conversational, complete, knowledge-base, jira-assistant, web-researcher)');
     expect(existsSync(dir)).toBe(false);
   });
 
-  test("a starter without its plugins exits 1 before anything is written", async () => {
+  test("packages that clash exit 1, naming who holds the capability, writing nothing", async () => {
     const dir = join(base, "demo");
-    const result = await run("create", dir, "--starter", "jira-assistant", "--plugins", "bitbucket", "--yes");
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("The jira-assistant starter needs the jira plugin");
+    const clash = await run("create", dir, "--packages", "directory-static,zitadel-directory", "--yes");
+    expect(clash.code).toBe(1);
+    expect(clash.stderr).toContain("zitadel-directory: directory-static already provides directory");
     expect(existsSync(dir)).toBe(false);
+  });
+
+  // Every template has the HTTP channel and an auth provider, so the one need
+  // with several providers (auth) is always met from the command line; the
+  // unmet case is the selection's and render's to test.
+  test("a package added that needs nothing more is written as it is", async () => {
+    const dir = join(base, "demo");
+    expect((await run("create", dir, "--packages", "channel-google-chat", "--yes")).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")).dependencies["@mercury-fw/channel-google-chat"]).toBe(`^${PLUGIN_VERSION}`);
   });
 
   test("takes the name, assistant name and role from the flags", async () => {
@@ -198,14 +236,13 @@ Optional, to have mfw everywhere:
     const config = readFileSync(join(dir, "mercury.config.ts"), "utf-8");
     expect(config).toContain('const name = "Hermes";\n');
     expect(config).toContain("    identity: `You are ${name}, a helper.`,\n");
-    expect(existsSync(join(dir, "persona"))).toBe(false);
   });
 
-  test("an unknown plugin exits 1, lists the valid ones, writes nothing", async () => {
+  test("an unknown package exits 1, lists the valid ones, writes nothing", async () => {
     const dir = join(base, "demo");
-    const result = await run("create", dir, "--plugins", "slack", "--yes");
+    const result = await run("create", dir, "--packages", "slack", "--yes");
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`Unknown plugin "slack" (valid: ${validIds("tool")})`);
+    expect(result.stderr).toContain(`Unknown package "slack" (valid: ${CATALOG.map((e) => e.id).join(", ")})`);
     expect(existsSync(dir)).toBe(false);
   });
 
@@ -233,77 +270,72 @@ Optional, to have mfw everywhere:
   });
 });
 
+// A catalog package is published by hand the first time, maybe after a CLI that offers it.
+describe("mfw create, a package the registry doesn't have yet", () => {
+  test("is left out with a warning, and the rest of create works", async () => {
+    const partial = Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        const path = decodeURIComponent(new URL(req.url).pathname.slice(1));
+        const at = path.lastIndexOf("/");
+        const [name, tag] = [path.slice(0, at), path.slice(at + 1)];
+        if (name === "@mercury-fw/plugin-bitbucket") return new Response("not found", { status: 404 });
+        return Response.json({ ...(REPO.get(name) ?? { name }), version: tag === "latest" ? PLUGIN_VERSION : tag });
+      },
+    });
+    try {
+      const ok = await runWith(partial.url.origin, "create", join(base, "a"), "--yes", "--no-install");
+      expect(ok.code).toBe(0);
+      expect(ok.stderr).toContain("@mercury-fw/plugin-bitbucket isn't on the registry yet: left out of what create offers.");
+      const chosen = await runWith(partial.url.origin, "create", join(base, "b"), "--packages", "plugin-bitbucket", "--yes", "--no-install");
+      expect(chosen.code).toBe(1);
+      expect(chosen.stderr).toContain("No manifest known for @mercury-fw/plugin-bitbucket");
+    } finally {
+      partial.stop(true);
+    }
+  });
+});
+
 // #37: a test bed app is made on this repo's packed packages, a brand-new
 // one included, which the registry doesn't have yet.
 describe("mfw create --local-packages", () => {
-  /** A tarball named `file` in `dir`, holding `name` at `version`, as `bun pm pack` makes it. */
+  /** A tarball named `file` in `dir`, holding `name` at `version` with the repo's declarations, as `bun pm pack` makes it. */
   async function pack(dir: string, file: string, name: string, version: string): Promise<void> {
     const work = mkdtempSync(join(base, "pack-"));
     mkdirSync(join(work, "package"));
-    writeFileSync(join(work, "package", "package.json"), JSON.stringify({ name, version }));
+    writeFileSync(join(work, "package", "package.json"), JSON.stringify({ ...(REPO.get(name) ?? {}), name, version }));
     mkdirSync(dir, { recursive: true });
     expect(await Bun.spawn(["tar", "czf", join(dir, file), "-C", work, "package"]).exited).toBe(0);
   }
 
-  /** A registry that has nothing, recording every request. */
-  function emptyRegistry() {
-    const asked: string[] = [];
-    const server = Bun.serve({
-      port: 0,
-      fetch: (req) => {
-        asked.push(new URL(req.url).pathname);
-        return new Response("not found", { status: 404 });
-      },
-    });
-    return { asked, server };
-  }
-
-  test("versions from the tarballs, overrides to them, .packs/ filled, the registry never asked", async () => {
+  test("versions and declarations from the tarballs, overrides to them, .packs/ filled, the registry not asked for them", async () => {
     const packs = join(base, "packs");
     await pack(packs, "core.tgz", "@mercury-fw/core", "0.35.0");
     await pack(packs, "http.tgz", "@mercury-fw/channel-http", "0.3.0");
     await pack(packs, "static.tgz", "@mercury-fw/auth-static", "0.0.0");
     await pack(packs, "kit.tgz", "@mercury-fw/kit", "0.35.0");
-    await pack(packs, "traces.tgz", "@mercury-fw/trace-jsonl", "0.35.0");
-    await pack(packs, "qdrant.tgz", "@mercury-fw/store-qdrant", "0.35.0");
-    const { asked, server } = emptyRegistry();
-    try {
-      const dir = join(base, "demo");
-      const result = await runWith(server.url.origin, "create", dir, "--channels", "http", "--auth", "static", "--local-packages", packs, "--yes", "--no-install");
-      expect(result.stderr).toBe("");
-      expect(result.code).toBe(0);
-      expect(asked).toEqual([]);
-      const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8"));
-      expect(manifest.dependencies).toEqual({
-        "@mercury-fw/archive": `^${cliVersion()}`,
-        "@mercury-fw/auth-static": "^0.0.0",
-        "@mercury-fw/channel-http": "^0.3.0",
-        // No tarball of it: the CLI's version, as any framework package.
-        "@mercury-fw/conversation-window": `^${cliVersion()}`,
-        "@mercury-fw/core": "^0.35.0",
-        "@mercury-fw/corrections": `^${cliVersion()}`,
-        "@mercury-fw/memory": `^${cliVersion()}`,
-        "@mercury-fw/profile": `^${cliVersion()}`,
-        "@mercury-fw/store-qdrant": "^0.35.0",
-        "@mercury-fw/titles": `^${cliVersion()}`,
-        "@mercury-fw/trace-jsonl": "^0.35.0",
-        "@mercury-fw/wiki": `^${cliVersion()}`,
-      });
-      // Named after their content in the app (#169).
-      const named = (file: string) =>
-        file.replace(/\.tgz$/, `-${createHash("sha256").update(readFileSync(join(packs, file))).digest("hex").slice(0, 8)}.tgz`);
-      expect(manifest.overrides).toEqual({
-        "@mercury-fw/auth-static": `file:./.packs/${named("static.tgz")}`,
-        "@mercury-fw/channel-http": `file:./.packs/${named("http.tgz")}`,
-        "@mercury-fw/core": `file:./.packs/${named("core.tgz")}`,
-        "@mercury-fw/kit": `file:./.packs/${named("kit.tgz")}`,
-        "@mercury-fw/store-qdrant": `file:./.packs/${named("qdrant.tgz")}`,
-        "@mercury-fw/trace-jsonl": `file:./.packs/${named("traces.tgz")}`,
-      });
-      expect(readdirSync(join(dir, ".packs")).sort()).toEqual(["core.tgz", "http.tgz", "kit.tgz", "qdrant.tgz", "static.tgz", "traces.tgz"].map(named));
-    } finally {
-      server.stop(true);
+    const dir = join(base, "demo");
+    const result = await run("create", dir, "--local-packages", packs, "--yes");
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(0);
+    for (const name of ["@mercury-fw/core", "@mercury-fw/channel-http", "@mercury-fw/auth-static"]) {
+      expect(asked.some((a) => a.startsWith(`${name}/`))).toBe(false);
     }
+    const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8"));
+    expect(manifest.dependencies).toEqual({
+      "@mercury-fw/auth-static": "^0.0.0",
+      "@mercury-fw/channel-http": "^0.3.0",
+      "@mercury-fw/core": "^0.35.0",
+    });
+    // Named after their content in the app (#169).
+    const named = (file: string) => file.replace(/\.tgz$/, `-${createHash("sha256").update(readFileSync(join(packs, file))).digest("hex").slice(0, 8)}.tgz`);
+    expect(manifest.overrides).toEqual({
+      "@mercury-fw/auth-static": `file:./.packs/${named("static.tgz")}`,
+      "@mercury-fw/channel-http": `file:./.packs/${named("http.tgz")}`,
+      "@mercury-fw/core": `file:./.packs/${named("core.tgz")}`,
+      "@mercury-fw/kit": `file:./.packs/${named("kit.tgz")}`,
+    });
+    expect(readdirSync(join(dir, ".packs")).sort()).toEqual(["core.tgz", "http.tgz", "kit.tgz", "static.tgz"].map(named));
   });
 
   test("a folder with no tarball exits 1 before anything is written", async () => {
@@ -319,41 +351,16 @@ describe("mfw create --local-packages", () => {
 // Regression: these were only discovered after the whole wizard had been
 // answered; they must fail before any question is asked.
 describe("mfw create, checks before the wizard", () => {
-  test("an unknown channel given as a flag, without --yes, exits 1 naming the valid ones", async () => {
-    const result = await run("create", join(base, "demo"), "--channels", "slack");
+  test("an unknown package given as a flag, without --yes, exits 1 naming the valid ones", async () => {
+    const result = await run("create", join(base, "demo"), "--packages", "slack");
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`Unknown channel "slack" (valid: ${validIds("channel")})`);
+    expect(result.stderr).toContain(`Unknown package "slack" (valid: ${CATALOG.map((e) => e.id).join(", ")})`);
   });
 
-  test("an unknown auth provider given as a flag, without --yes, exits 1 naming the valid ones", async () => {
-    const result = await run("create", join(base, "demo"), "--channels", "http", "--auth", "saml");
+  test("an unknown template, without --yes, exits 1 naming the valid ones", async () => {
+    const result = await run("create", join(base, "demo"), "--template", "nope");
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`Unknown auth provider "saml" (valid: ${validIds("auth")})`);
-  });
-
-  // #37: with --yes nothing asks for the provider, so the pairing is settled up front.
-  test("--yes with the http channel and no auth provider exits 1 and writes nothing", async () => {
-    const dir = join(base, "demo");
-    const result = await run("create", dir, "--channels", "http", "--yes");
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`The http channel needs an auth provider (valid: ${validIds("auth")})`);
-    expect(readdirSync(base)).toEqual([]);
-  });
-
-  test("--yes with an auth provider and no http channel exits 1 and writes nothing", async () => {
-    const result = await run("create", join(base, "demo"), "--auth", "static", "--yes");
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain('The auth provider "static" goes with the http channel');
-    expect(readdirSync(base)).toEqual([]);
-  });
-
-  // Cold review of #37: without --yes the wizard dropped a --auth that the
-  // channels given as flags have no use for, silently.
-  test("--auth with channels given as flags that don't include http, without --yes, exits 1 before the wizard", async () => {
-    const result = await run("create", join(base, "demo"), "--channels", "google-chat", "--auth", "static");
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain('The auth provider "static" goes with the http channel, which isn\'t chosen');
-    expect(readdirSync(base)).toEqual([]);
+    expect(result.stderr).toContain('Unknown template "nope"');
   });
 
   test("a folder that isn't empty, without --yes, exits 1 and is left alone", async () => {
@@ -377,13 +384,13 @@ async function git(dir: string, ...args: string[]): Promise<string> {
 describe("mfw create, the repository", () => {
   test("a repository on main with one commit holding every written file, and the origin as typed", async () => {
     const dir = join(base, "demo");
-    const result = await run("create", dir, "--channels", "http", "--auth", "static", "--plugins", "jira", "--git-remote", "git@example.com:acme/demo.git", "--yes");
+    const result = await run("create", dir, "--packages", "plugin-jira", "--git-remote", "git@example.com:acme/demo.git", "--yes");
     expect(result.code).toBe(0);
     expect(await git(dir, "branch", "--show-current")).toBe("main");
-    expect(await git(dir, "log", "--format=%B")).toBe(`Scaffold with mfw create ${cliVersion()}\n\nChannels: http\nPlugins: jira\nAuth: static`);
+    expect(await git(dir, "log", "--format=%B")).toBe(`Scaffold with mfw create ${cliVersion()}\n\nTemplate: minimal\nAdded: plugin-jira`);
     expect(await git(dir, "rev-list", "--count", "HEAD")).toBe("1");
     expect(await git(dir, "status", "--porcelain")).toBe("");
-    const written = renderApp({ name: "demo", assistantName: "Mercury", role: "an internal assistant", channels: ["http"], plugins: ["jira"], auth: "static", versions });
+    const written = rendered("minimal", ["plugin-jira"]);
     expect((await git(dir, "ls-files")).split("\n").sort()).toEqual([...written.keys()].sort());
     expect(await git(dir, "remote", "get-url", "origin")).toBe("git@example.com:acme/demo.git");
     expect(result.stdout).toContain("  origin: git@example.com:acme/demo.git\n");
@@ -583,7 +590,7 @@ describe("mfw create with a newer CLI on the registry", () => {
     const { calls, relaunch } = scriptedRelaunch({ create: 7 });
     const errors = spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(await main(["create", dir, "--plugins", "jira", "--yes"], { relaunch, globalInstall: true })).toBe(7);
+      expect(await main(["create", dir, "--packages", "plugin-jira", "--yes"], { relaunch, globalInstall: true })).toBe(7);
       // #104: a stale global CLI also says how to stop being stale.
       expect(errors.mock.calls.map((c) => c[0])).toEqual([
         `mfw ${cliVersion()} is behind the registry's ${NEWER}: running ${NEWER} instead.`,
@@ -595,7 +602,7 @@ describe("mfw create with a newer CLI on the registry", () => {
     const env = { MFW_SELF_UPDATED: NEWER, NPM_CONFIG_REGISTRY: newerRegistry.url.origin };
     expect(calls).toEqual([
       { argv: ["bunx", `@mercury-fw/cli@${NEWER}`, "--version"], env },
-      { argv: ["bunx", `@mercury-fw/cli@${NEWER}`, "create", dir, "--plugins", "jira", "--yes"], env },
+      { argv: ["bunx", `@mercury-fw/cli@${NEWER}`, "create", dir, "--packages", "plugin-jira", "--yes"], env },
     ]);
     expect(existsSync(dir)).toBe(false);
   });
@@ -709,12 +716,15 @@ describe("mfw create with a newer CLI on the registry", () => {
     expect(existsSync(join(dir, "package.json"))).toBe(true);
   });
 
-  test("an unreachable registry is only a warning: an app with no plugins is still created", async () => {
+  // The check for a newer CLI only warns; what the packages declare is read
+  // from the registry, so create itself then stops, writing nothing.
+  test("an unreachable registry: a warning for the newer-CLI check, then create stops saying why", async () => {
     const dir = join(base, "demo");
     const result = await runWith("http://127.0.0.1:9", "create", dir, "--no-install", "--no-git", "--yes");
-    expect(result.code).toBe(0);
+    expect(result.code).toBe(1);
     expect(result.stderr).toContain("couldn't check for a newer mfw: Can't reach http://127.0.0.1:9");
-    expect(existsSync(join(dir, "package.json"))).toBe(true);
+    expect(result.stderr).toContain("Can't reach http://127.0.0.1:9 to look up @mercury-fw/");
+    expect(existsSync(dir)).toBe(false);
   });
 });
 

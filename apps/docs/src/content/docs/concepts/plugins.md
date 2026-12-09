@@ -132,7 +132,7 @@ and the person's next message doesn't wait either. Code that fails is written in
 as it was.
 
 What Mercury remembers works this way: the conversation, the archive, the titles, the long-term memory and the
-corrections are plugins of this kind, which an app made with `mfw create` declares (see [Memory](../memory/)), and a
+corrections are plugins of this kind, which an app from the `complete` [template](../../getting-started/templates/) declares (see [Memory](../memory/)), and a
 plugin of yours can learn from conversations the same way they do.
 
 When that work needs the model (a summary, say), the plugin hands it to Mercury as a **job**: Mercury runs it only

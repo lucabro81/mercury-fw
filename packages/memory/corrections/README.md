@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app. By hand, `bun add @mercury-fw/corrections` and declare it with the [wiki](../wiki) the rules are written to, declared in `plugins` too:
+The `complete` template has it, and so do the templates built on it. By hand, `bun add @mercury-fw/corrections` and declare it with the [wiki](../wiki) the rules are written to, declared in `plugins` too:
 
 ```ts title="mercury.config.ts"
 import { corrections } from "@mercury-fw/corrections";

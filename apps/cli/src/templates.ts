@@ -1,36 +1,79 @@
 /**
- * The starters `mfw create` offers: an agent set up for a task, built from
- * the catalog's plugins, a role for the persona, an e2e test checking the
- * agent does the task with the app's real model, and a section of the app's
- * README saying what it does and how to set it up. Written by hand, like the
- * catalog; `starters.test.ts` keeps them in step with it.
+ * The templates `mfw create` starts an app from: a selection over the catalog,
+ * from the smallest app that answers (`minimal`, the HTTP channel and a static
+ * token) to one with the whole memory (`complete`), and agents set up for a
+ * task on top of it, each with a role for the persona, an e2e test checking
+ * the agent does the task with the app's real model, and a section of the
+ * app's README saying what it does and how to set it up. Only `minimal`
+ * asks the app's and the assistant's names, the role and the remote; the
+ * others write their own. Written by hand, like the catalog;
+ * `templates.test.ts` keeps them in step with it.
  */
-import jiraAssistantE2e from "../template/starters/jira-assistant.e2e.ts.tpl" with { type: "text" };
-import knowledgeBaseE2e from "../template/starters/knowledge-base.e2e.ts.tpl" with { type: "text" };
-import webResearcherE2e from "../template/starters/web-researcher.e2e.ts.tpl" with { type: "text" };
+import jiraAssistantE2e from "../template/templates/jira-assistant.e2e.ts.tpl" with { type: "text" };
+import knowledgeBaseE2e from "../template/templates/knowledge-base.e2e.ts.tpl" with { type: "text" };
+import webResearcherE2e from "../template/templates/web-researcher.e2e.ts.tpl" with { type: "text" };
 
-export type Starter = {
+export type Template = {
   id: string;
   title: string;
   /** One line, for the wizard and `mfw create --help`. */
   summary: string;
-  /** Completes "You are <name>, …" in the persona. */
-  role: string;
-  /** Catalog tool plugin ids. */
-  plugins: string[];
+  /** Catalog ids: the packages the app is made of. */
+  packages: string[];
+  /** Whether the wizard asks the names, the role and the remote (with their defaults). */
+  asks?: true;
+  /** Completes "You are <name>, …" in the persona; the default role without one. */
+  role?: string;
   /** `e2e/<id>.e2e.ts` in the app. */
-  e2e: string;
+  e2e?: string;
   /** A section of the app's README, starting with its title. */
-  readme: string;
+  readme?: string;
 };
 
-export const STARTERS: Starter[] = [
+/** The packages of the smallest app a host system can call: the HTTP channel and a static token. */
+const MINIMAL = ["channel-http", "auth-static"];
+
+/** The packages of an app with the whole memory, for people logging in. */
+const COMPLETE = [
+  "channel-http",
+  "auth-oidc",
+  "conversation-window",
+  "wiki",
+  "memory",
+  "archive",
+  "titles",
+  "profile",
+  "corrections",
+  "store-qdrant",
+  "trace-jsonl",
+];
+
+export const TEMPLATES: Template[] = [
+  {
+    id: "minimal",
+    title: "Minimal",
+    summary: "the HTTP channel and a static token: a system in front calls it, it remembers nothing",
+    packages: MINIMAL,
+    asks: true,
+  },
+  {
+    id: "conversational",
+    title: "Conversational",
+    summary: "minimal, keeping the conversation going (no database)",
+    packages: [...MINIMAL, "conversation-window"],
+  },
+  {
+    id: "complete",
+    title: "Complete",
+    summary: "people log in; it remembers them, keeps a wiki and learns from its mistakes (Qdrant)",
+    packages: COMPLETE,
+  },
   {
     id: "knowledge-base",
     title: "Team knowledge base",
     summary: "answers from the team's Confluence and wiki, naming the pages it used",
     role: "the team's knowledge assistant: you answer from the team's Confluence and wiki, and name the pages you used",
-    plugins: ["confluence"],
+    packages: [...COMPLETE, "plugin-confluence"],
     e2e: knowledgeBaseE2e,
     readme: `## Team knowledge base
 
@@ -45,7 +88,7 @@ The app started as a knowledge assistant: it reads the team's Confluence (read-o
     title: "Jira assistant",
     summary: "finds, reads and updates the team's Jira issues",
     role: "the team's project assistant: you find, read and update Jira issues for the people you talk to",
-    plugins: ["jira"],
+    packages: [...COMPLETE, "plugin-jira"],
     e2e: jiraAssistantE2e,
     readme: `## Jira assistant
 
@@ -61,7 +104,7 @@ The app started as a Jira assistant: it searches and reads issues, creates them,
     title: "Web researcher",
     summary: "searches the web and answers citing its sources",
     role: "a research assistant: you search the web and answer with links to the sources you read",
-    plugins: ["web-search"],
+    packages: [...COMPLETE, "plugin-web-search", "web-search-searxng"],
     e2e: webResearcherE2e,
     readme: `## Web researcher
 
@@ -73,15 +116,7 @@ The app started as a research assistant: it searches the web through SearXNG, wh
   },
 ];
 
-/** Whether `starter` survives the plugins picked: its e2e test calls its
- * plugins, so without one of them it's left out, with what to tell the user. */
-export function keepStarter(starter: Starter | undefined, plugins: string[]): { starter?: Starter; warning?: string } {
-  if (starter === undefined) return {};
-  const missing = starter.plugins.filter((p) => !plugins.includes(p));
-  return missing.length === 0 ? { starter } : { warning: `The ${starter.id} starter is left out: it needs the ${missing.join(", ")} plugin` };
-}
-
-/** The starter with `id`, or undefined when there's none. */
-export function findStarter(id: string): Starter | undefined {
-  return STARTERS.find((s) => s.id === id);
+/** The template with `id`, or undefined when there's none. */
+export function findTemplate(id: string): Template | undefined {
+  return TEMPLATES.find((t) => t.id === id);
 }

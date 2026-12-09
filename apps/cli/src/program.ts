@@ -14,8 +14,8 @@ import { appCommands, RESET_TARGETS, type ResetTarget } from "./app/commands.ts"
 import type { AppPackageCommands } from "./app/package-commands.ts";
 import { pluginKindsHelp } from "./app/plugin-create.ts";
 import { PLUGIN_KINDS } from "./plugin/kinds.ts";
-import { CATALOG } from "./catalog.ts";
-import { STARTERS } from "./starters.ts";
+import { CATALOG, CATALOG_GROUPS } from "./catalog.ts";
+import { TEMPLATES } from "./templates.ts";
 import { cliVersion } from "./versions.ts";
 import { DEFAULT_ASSISTANT_NAME, DEFAULT_ROLE } from "./wizard.ts";
 
@@ -47,10 +47,16 @@ function positiveInt(flag: string): (value: string) => string {
   };
 }
 
-/** The starters with what each is, for `mfw create --help`. */
-function starterList(): string {
-  const width = Math.max(...STARTERS.map((s) => s.id.length));
-  return STARTERS.map((s) => `  ${s.id.padEnd(width)}  ${s.summary}`).join("\n");
+/** The templates with what each is, for `mfw create --help`. */
+function templateList(): string {
+  const width = Math.max(...TEMPLATES.map((t) => t.id.length));
+  return TEMPLATES.map((t) => `  ${t.id.padEnd(width)}  ${t.summary}`).join("\n");
+}
+
+/** The catalog's packages by group, for `mfw create --help`. */
+function packageList(): string {
+  const width = Math.max(...CATALOG_GROUPS.map((g) => g.label.length));
+  return CATALOG_GROUPS.map((g) => `  ${`${g.label}:`.padEnd(width + 1)}  ${CATALOG.filter((e) => e.group === g.group).map((e) => e.id).join(", ")}`).join("\n");
 }
 
 /** The help's closing paragraph for the commands that run inside an app. */
@@ -71,26 +77,14 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .command("create")
     .summary("writes a new Mercury app")
     .description(
-      "Writes a new Mercury app into <folder>, which has to be missing or empty (its own name is turned into kebab case). Without options it asks for the app name, the assistant's name and role, and which channels (with the HTTP channel's auth provider) and tool plugins to include; then it writes mercury.config.ts for that selection, with the whole persona in it (the assistant's name, its role as the identity, and the default tone written out to edit), the service and REPL entrypoints, a Dockerfile, a compose file with Qdrant, and an env example listing every variable the app reads. Then it runs bun install, and creates a git repository on main with a first commit, adding the origin when given (nothing is pushed).",
+      "Writes a new Mercury app into <folder>, which has to be missing or empty (its own name is turned into kebab case), from a template: minimal (the HTTP channel and a static token) up to complete (the whole memory, with Qdrant) and agents set up for a task. Without options it asks which template; for minimal, the app name, the assistant's name and role and the git remote, each with its default; then whether to add packages from the catalog, what each needs coming along. It writes mercury.config.ts for those packages, with the whole persona in it (the assistant's name, its role as the identity, and the default tone written out to edit), the service and REPL entrypoints, a Dockerfile, a compose file with the services the packages need (the image built here, or pulled as MERCURY_IMAGE), and an env example listing every variable the app reads, as each package declares them. Then it runs bun install, and creates a git repository on main with a first commit, adding the origin when given (nothing is pushed).",
     )
     .argument("<folder>", "where to write the app")
+    .option("--template <id>", `the template the app begins from (default with --yes: minimal): ${TEMPLATES.map((t) => t.id).join(", ")}`)
+    .option("--packages <ids>", "comma-separated catalog packages to add to the template's, what they need coming along; given, nothing more is asked")
     .option("--name <name>", "app name, as in package.json (default: the folder's name)")
     .option("--assistant-name <name>", `the assistant's name (default: ${DEFAULT_ASSISTANT_NAME})`)
-    .option("--role <text>", `completes "You are <name>, …" (default: ${DEFAULT_ROLE})`)
-    .option(
-      "--channels <ids>",
-      `comma-separated: ${CATALOG.filter((e) => e.kind === "channel").map((e) => e.id).join(", ")}`,
-    )
-    .option("--plugins <ids>", `comma-separated: ${CATALOG.filter((e) => e.kind === "tool").map((e) => e.id).join(", ")}`)
-    .option(
-      "--auth <id>",
-      `the HTTP channel's auth provider, required with it: ${CATALOG.filter((e) => e.kind === "auth").map((e) => e.id).join(", ")}`,
-    )
-    .option(
-      "--directory <id>",
-      `the user directory, who the people are and their roles: ${CATALOG.filter((e) => e.kind === "directory").map((e) => e.id).join(", ")} (default: none)`,
-    )
-    .option("--starter <id>", `an agent set up for a task, its plugins and role (the flags win): ${STARTERS.map((s) => s.id).join(", ")}`)
+    .option("--role <text>", `completes "You are <name>, …" (default: the template's, or ${DEFAULT_ROLE})`)
     .option("--git-remote <url>", "the repository's origin, taken as typed (default: none)")
     .option(
       "--local-packages <folder>",
@@ -102,16 +96,20 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .addHelpText(
       "after",
       `
-Starters:
-${starterList()}
+Templates:
+${templateList()}
 
-The framework packages get this CLI's version; each chosen plugin or channel
-its latest on the registry (https://registry.npmjs.org, or MFW_REGISTRY).
+Packages:
+${packageList()}
+
+The framework packages get this CLI's version; any other package its latest
+on the registry (https://registry.npmjs.org, or MFW_REGISTRY), which is also
+where what each package declares is read.
 
 Examples:
   mfw create my-agent
-  mfw create my-agent --starter web-researcher
-  mfw create my-agent --assistant-name Hermes --channels http --auth oidc --plugins jira --yes`,
+  mfw create my-agent --template web-researcher
+  mfw create my-agent --assistant-name Hermes --packages plugin-jira,directory-static --yes`,
     )
     .action(async (folder: string, opts: CreateOptions) => {
       result.code = await handlers.create(toCreateArgs(folder, opts));
@@ -134,7 +132,7 @@ Examples:
     .command("start")
     .summary("builds and starts the app")
     .description(
-      "Builds the app's image and starts the app and Qdrant in the background. Only what changed is rebuilt, and only what changed (image, .env, compose file) is recreated.",
+      "Builds the app's image and starts the app, with the services its packages bring (Qdrant, SearXNG), in the background. Only what changed is rebuilt, and only what changed (image, .env, compose file) is recreated.",
     )
     .addOption(new Option("--no-cache", "rebuild everything from scratch"))
     .addHelpText("after", INSIDE_AN_APP)
@@ -143,7 +141,7 @@ Examples:
   program
     .command("stop")
     .summary("stops the app")
-    .description("Stops the app and Qdrant and removes their containers. The volumes (memory, wiki, Mercury's own state, CLI credentials) stay.")
+    .description("Stops the app and the services its packages bring, and removes their containers. The volumes (Mercury's own state, and the memory, the wiki and the CLI credentials when the app has them) stay.")
     .addHelpText("after", INSIDE_AN_APP)
     .action(inApp((app) => app.stop()));
 
@@ -159,7 +157,7 @@ Examples:
     .command("logs")
     .summary("follows the logs")
     .description("Follows the logs of every service, or only of [service].")
-    .argument("[service]", "mercury or qdrant")
+    .argument("[service]", "mercury, or a service the app's packages bring (qdrant, searxng)")
     .addHelpText("after", INSIDE_AN_APP)
     .action(async (service: string | undefined) => inApp((app) => app.logs(service))());
 
@@ -210,7 +208,7 @@ Examples:
     .command("reset")
     .summary("deletes memory, the wiki or Mercury's state, after confirmation")
     .description(
-      "Deletes for good what the assistant remembers: memory is every Qdrant collection, wiki the whole vault, data Mercury's own state (account links, profiles, confirmation notes, plugins' data, traces). It asks you to type the app's name first (anything else deletes nothing), then brings the service back up empty.",
+      "Deletes for good what the assistant remembers: memory is every Qdrant collection, wiki the whole vault (each on an app that has it), data Mercury's own state (account links, profiles, confirmation notes, plugins' data, traces). It asks you to type the app's name first (anything else deletes nothing), then brings the service back up empty.",
     )
     .addArgument(new Argument("<target>", "what to delete").choices(Object.keys(RESET_TARGETS)))
     .addHelpText("after", INSIDE_AN_APP)

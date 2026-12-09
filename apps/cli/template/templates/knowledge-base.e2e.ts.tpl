@@ -1,5 +1,5 @@
 /**
- * The knowledge-base starter's check: asked about a topic, the agent loads
+ * The knowledge-base template's check: asked about a topic, the agent loads
  * the Confluence skill and searches Confluence before answering. It names no
  * page or space of yours, so it runs as it is; add cases with what your
  * Confluence actually holds.

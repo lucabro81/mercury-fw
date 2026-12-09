@@ -60,7 +60,8 @@ function missing(test: E2eTest, packages: Record<string, string>): string | unde
     ...[...channels].map((id) => ({ id, kind: "channel" as const, word: "channel" })),
   ];
   const lacking = wanted.flatMap(({ id, kind, word }) => {
-    const pkg = CATALOG.find((e) => e.kind === kind && e.id === id)?.package;
+    // A test names plugins and channels as they load (jira, http), their packages plugin-jira, channel-http.
+    const pkg = CATALOG.find((e) => e.id === `${kind === "tool" ? "plugin" : "channel"}-${id}`)?.package;
     if (pkg === undefined) return [`${word} ${id} (not in the catalog)`];
     return packages[pkg] === undefined ? [`${word} ${id} (${pkg})`] : [];
   });

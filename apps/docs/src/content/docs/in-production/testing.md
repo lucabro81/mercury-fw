@@ -22,8 +22,8 @@ mfw e2e e2e/jira.e2e.ts --repeat 3
 Without arguments it runs every `e2e/*.e2e.ts` in the app; with files, those (they can live anywhere). It prints
 every check of every run, keeps everything (each turn's calls and answer, each check) in `e2e/results/<time>/`, which
 `.gitignore` leaves out, and exits 1 when a case didn't pass. The app must be built and its `.env` filled in, as for
-`mfw repl`. `--repeat N` runs each case N times, overriding its own `repeat`. An app made with a
-[starter](../../getting-started/starters/) comes with a test to start from.
+`mfw repl`. `--repeat N` runs each case N times, overriding its own `repeat`. An app made from a
+[template](../../getting-started/templates/) set up for a task comes with a test to start from.
 
 ## Writing a test
 

@@ -14,10 +14,10 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Trying it on your machine
 
-Create an app with the channel and [static tokens](../../auth/auth-static):
+Create an app from the `minimal` template, which has the channel and [static tokens](../../auth/auth-static):
 
 ```bash
-bun create mercury-agent http-agent --channels http --auth static --yes
+bun create mercury-agent http-agent --yes
 cd http-agent
 cp .env.example .env
 ```
@@ -71,7 +71,7 @@ Send the same `conversationId` again to continue the conversation (once the agen
 
 ## Adding it
 
-An app created with `--channels http` has all of this already. By hand, the channel and an auth provider:
+An app from any template has all of this already. By hand, the channel and an auth provider:
 
 ```bash
 bun add @mercury-fw/channel-http @mercury-fw/auth-oidc
@@ -104,7 +104,7 @@ This version is written for version 7 of the channel contract, the one whose con
 - **Confirmations** arrive as a `pending` event with a token for each choice; send the token back as the next message's `text`, or to `POST /confirm`. See [Confirmations](https://lucabro81.github.io/mercury-fw/concepts/confirmations/).
 - **Logins** to the services plugins act on as the person arrive as a `login` event with a link, one for each service, and the turn ends there: its `final` text tells the person to log in and write again. They need `HTTP_SURFACE_PUBLIC_URL`, the address people's browsers reach the channel at, because the service sends them back to `<HTTP_SURFACE_PUBLIC_URL>/login/callback`.
 - **Past conversations.** `GET /conversation` gives back a conversation's messages in order, so your interface can show it again when the person reopens it. Each answer comes with what the turn showed besides its text, in the order it happened (`trace`): the reasoning, each tool's status line and how it went, the confirmations it asked for, the logins. Each confirmation the person answered has a message of its own saying how it went. So a reopened conversation can look like it did live, not just questions and answers. Only on an agent that declares a conversation store (`conversationStore`) and keeps the conversations in it ([the archive](../../memory/archive)): on one with no store, the conversation routes answer `404`.
-- **Conversation titles.** On an agent that declares [the titles](../../memory/titles) (an app made with `mfw create` does), a few seconds after the first message the person writes in a conversation, the agent names it from that message and its answer (after the next message if it couldn't, for instance when the model can't be reached: until then the conversation has no title). `GET /conversations` and `GET /conversation` carry it as `title`, absent until there is one (show `preview` meanwhile), and `PATCH /conversation?id=…` with `{ "title": "…" }` renames it for the person. The agent never replaces a title the person chose. Read the list again shortly after the first turn's stream closes to pick the new title up.
+- **Conversation titles.** On an agent that declares [the titles](../../memory/titles) (an app from the `complete` template does), a few seconds after the first message the person writes in a conversation, the agent names it from that message and its answer (after the next message if it couldn't, for instance when the model can't be reached: until then the conversation has no title). `GET /conversations` and `GET /conversation` carry it as `title`, absent until there is one (show `preview` meanwhile), and `PATCH /conversation?id=…` with `{ "title": "…" }` renames it for the person. The agent never replaces a title the person chose. Read the list again shortly after the first turn's stream closes to pick the new title up.
 - **The memory.** `GET /memory/scroll` pages through what the agent remembers about the person, only on an agent with a vector index (`404` otherwise). `GET /health` says whether the conversation store and the vector index answer (`conversationStoreReachable`, `vectorIndexReachable`, `null` for one the agent doesn't declare).
 - **Browsers on another origin** can call it: set `HTTP_SURFACE_CORS_ORIGIN` to your interface's origin.
 - **Languages.** The texts the person reads that aren't the model's (a status line, a choice's label, a confirmation's reply) come in their language: the one they asked the agent for, else the one the request's `Accept-Language` header asks for, which browsers send on their own. A plain confirmation has one choice with an empty label, which your interface words itself (a "Confirm" button), and when the model wrote nothing because the turn is waiting for a confirmation, the `final` event says so with `pendingNote`, so your interface can hide that sentence next to its own confirmation. See [Languages](https://lucabro81.github.io/mercury-fw/concepts/languages/).

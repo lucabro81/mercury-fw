@@ -41,8 +41,14 @@ export type NewPluginPlan = { writes: Map<string, string>; notes: string[] };
 /** The buckets whose packages move with the framework, as today's do. */
 const FRAMEWORK_BUCKETS = new Set(["memory", "traces", "stores"]);
 
-/** The kinds `mfw create`'s catalog offers, as the catalog names them. */
-const CATALOG_KINDS: Partial<Record<PluginKind, string>> = { tool: "tool", cli: "tool", channel: "channel", auth: "auth", directory: "directory" };
+/** The kinds `mfw create`'s catalog offers: the catalog's group and where the config takes the plugin. */
+const CATALOG_KINDS: Partial<Record<PluginKind, { group: string; slot: string }>> = {
+  tool: { group: "tools", slot: "plugin" },
+  cli: { group: "tools", slot: "plugin" },
+  channel: { group: "channels", slot: "channel" },
+  auth: { group: "auth", slot: "auth" },
+  directory: { group: "directories", slot: "directory" },
+};
 
 /** The capability each provider kind's package gives the app, as its package.json declares it (`mercury.provides`). */
 const PROVIDES: Partial<Record<PluginKind, string>> = {
@@ -73,12 +79,6 @@ function templateEnv(kind: PluginKind, constant: string): EnvDeclaration[] {
     default:
       return [];
   }
-}
-
-/** The catalog entry's `env`, as source: the same variables, worded as the app's env example writes them. */
-function catalogEnv(env: EnvDeclaration[]): string {
-  const vars = env.map((v) => `{ name: "${v.name}", comment: ${JSON.stringify(v.required ? `Required: ${v.description}` : v.description)} }`);
-  return `[${vars.join(", ")}]`;
 }
 
 /** The README a first-party plugin starts with: its page on the site, to fill in (the site adds the facts its manifest declares). */
@@ -207,18 +207,17 @@ export function planNewPlugin(args: NewPluginArgs, repo: RepoView): NewPluginPla
   if (args.catalog && catalogKind !== undefined) {
     const entry = [
       "  {",
-      `    id: "${args.name}",`,
-      `    kind: "${catalogKind}",`,
+      `    id: "${slug}",`,
+      `    group: "${catalogKind.group}",`,
       `    package: "${packageName}",`,
-      `    exportName: "${names.exportName}",`,
-      "    factory: true,",
-      `    env: ${catalogEnv(env)},`,
+      `    config: () => ({ imports: [{ names: "${names.exportName}", package: "${packageName}" }], ${catalogKind.slot}: "${names.exportName}()" }),`,
+      ...(kind === "cli" ? [`    trusts: ["${packageName}"],`] : []),
       "  },\n",
     ].join("\n");
     const catalogPath = "apps/cli/src/catalog.ts";
-    writes.set(catalogPath, insertBefore(must(catalogPath), catalogPath, "export const CATALOG", "];\n\n/** The catalog entry of", entry));
+    writes.set(catalogPath, insertBefore(must(catalogPath), catalogPath, "export const CATALOG", "];\n\n/** What `entry` needs", entry));
     const testPath = "apps/cli/src/catalog.test.ts";
-    writes.set(testPath, insertBefore(must(testPath), testPath, "expect(CATALOG.map(", "    ]);", `      "${catalogKind}:${args.name}",\n`));
+    writes.set(testPath, insertBefore(must(testPath), testPath, "expect(CATALOG.map(", "    ]);", `      "${catalogKind.group}:${slug}",\n`));
     writes.set(
       "apps/cli/package.json",
       editJson(cliManifest, (pkg) => {

@@ -13,7 +13,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app, with the [wiki](../wiki) and the [conversation window](../conversation-window) wired to it. By hand, `bun add @mercury-fw/memory` and declare it:
+The `complete` template has it, and so do the templates built on it, with the [wiki](../wiki) and the [conversation window](../conversation-window) wired to it. By hand, `bun add @mercury-fw/memory` and declare it:
 
 ```ts title="mercury.config.ts"
 import { memory } from "@mercury-fw/memory";

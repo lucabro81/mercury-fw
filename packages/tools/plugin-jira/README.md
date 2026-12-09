@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create --plugins jira` sets it up. By hand:
+`mfw create --packages plugin-jira` sets it up, and so does the `jira-assistant` template. By hand:
 
 1. `bun add @mercury-fw/plugin-jira`, and list it in `trustedDependencies` in the app's `package.json`: Bun runs a package's install script only when it's trusted, and that script downloads the tool.
 2. Declare it, wrapped in the [formatter](../../formatters/formatter) so search results read the way you want. The plugin hands them over as a typed list (`JiraDisplays["issue-list"]`: key, summary, status, url):

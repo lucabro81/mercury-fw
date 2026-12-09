@@ -13,14 +13,10 @@ export type CreateArgs = {
   name?: string;
   assistantName?: string;
   role?: string;
-  channels?: string[];
-  plugins?: string[];
-  /** The auth provider, which goes with the HTTP channel. */
-  auth?: string;
-  /** The user directory. */
-  directory?: string;
-  /** The starter the app begins from: its plugins and role unless the flags say otherwise. */
-  starter?: string;
+  /** The template the app begins from: its packages, and its role unless `role` says otherwise. */
+  template?: string;
+  /** Catalog ids added to the template's packages; given, the wizard doesn't ask for more. */
+  packages?: string[];
   /** The repository's origin, taken as typed. */
   gitRemote?: string;
   /** A folder of packed tarballs the app installs instead of the registry's packages. */
@@ -37,11 +33,8 @@ export type CreateOptions = {
   name?: string;
   assistantName?: string;
   role?: string;
-  channels?: string;
-  plugins?: string;
-  auth?: string;
-  directory?: string;
-  starter?: string;
+  template?: string;
+  packages?: string;
   gitRemote?: string;
   localPackages?: string;
   yes?: boolean;
@@ -62,11 +55,8 @@ export function toCreateArgs(folder: string, opts: CreateOptions): CreateArgs {
   if (opts.name !== undefined) args.name = opts.name;
   if (opts.assistantName !== undefined) args.assistantName = opts.assistantName;
   if (opts.role !== undefined) args.role = opts.role;
-  if (opts.channels !== undefined) args.channels = list(opts.channels);
-  if (opts.plugins !== undefined) args.plugins = list(opts.plugins);
-  if (opts.auth !== undefined && opts.auth.trim() !== "") args.auth = opts.auth.trim();
-  if (opts.directory !== undefined && opts.directory.trim() !== "") args.directory = opts.directory.trim();
-  if (opts.starter !== undefined && opts.starter.trim() !== "") args.starter = opts.starter.trim();
+  if (opts.template !== undefined && opts.template.trim() !== "") args.template = opts.template.trim();
+  if (opts.packages !== undefined) args.packages = list(opts.packages);
   if (opts.localPackages !== undefined) args.localPackages = opts.localPackages;
   // Blank is none, as in the wizard.
   if (opts.gitRemote !== undefined && opts.gitRemote.trim() !== "") args.gitRemote = opts.gitRemote.trim();

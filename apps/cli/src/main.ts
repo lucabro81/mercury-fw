@@ -9,42 +9,35 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { CreateArgs } from "./args.ts";
 import { CATALOG } from "./catalog.ts";
+import { availableManifests } from "./manifests.ts";
 import { kebabCase } from "./naming.ts";
 import { runProgram } from "./program.ts";
-import { entryPackages, pairingError, renderApp, selectionError } from "./render.ts";
+import { renderApp } from "./render.ts";
 import { appVersions, cliVersion, newerCli, registryFrom } from "./versions.ts";
 import { appCommands, terminalDeps, type AppDeps } from "./app/commands.ts";
 import { copyPacks, readPacks, withLocalOverrides } from "./app/local-packages.ts";
 import { findApp, type App } from "./app/find-app.ts";
 import { appPackageCommands } from "./app/package-commands.ts";
-import { askAnswers, DEFAULT_ASSISTANT_NAME, DEFAULT_ROLE, type Answers } from "./wizard.ts";
+import { answersFromFlags, askAnswers, templateOf } from "./wizard.ts";
 import { finishApp, finishMessage, spawnRun, type Run } from "./finish.ts";
-import { findStarter, STARTERS } from "./starters.ts";
 import { targetError, writeApp } from "./write.ts";
 
-/** The answers taken from the flags alone, the starter's or the defaults for the rest. */
-function answersFromFlags(args: CreateArgs, defaultName: string): Answers {
-  const starter = args.starter === undefined ? undefined : findStarter(args.starter);
-  return {
-    name: args.name ?? defaultName,
-    assistantName: args.assistantName ?? DEFAULT_ASSISTANT_NAME,
-    role: args.role ?? starter?.role ?? DEFAULT_ROLE,
-    channels: args.channels ?? [],
-    plugins: args.plugins ?? starter?.plugins ?? [],
-    ...(starter !== undefined ? { starter: starter.id } : {}),
-    ...(args.auth !== undefined ? { auth: args.auth } : {}),
-    ...(args.directory !== undefined ? { directory: args.directory } : {}),
-    ...(args.gitRemote !== undefined ? { gitRemote: args.gitRemote } : {}),
-  };
+/** What's wrong with `--packages`: an id the catalog doesn't have. What they
+ * need is checked once their manifests are read. */
+function packagesError(args: CreateArgs): string | undefined {
+  const unknown = (args.packages ?? []).find((id) => !CATALOG.some((e) => e.id === id));
+  return unknown === undefined ? undefined : `Unknown package "${unknown}" (valid: ${CATALOG.map((e) => e.id).join(", ")})`;
 }
 
-/** What's wrong with `--starter`: one there's none of, or `--plugins` without its plugins. */
-function starterError(args: CreateArgs): string | undefined {
-  if (args.starter === undefined) return undefined;
-  const starter = findStarter(args.starter);
-  if (starter === undefined) return `Unknown starter "${args.starter}" (valid: ${STARTERS.map((s) => s.id).join(", ")})`;
-  const missing = args.plugins === undefined ? [] : starter.plugins.filter((p) => !args.plugins!.includes(p));
-  return missing.length > 0 ? `The ${starter.id} starter needs the ${missing.join(", ")} plugin` : undefined;
+/** What's wrong with `--template`: one there's none of. */
+function templateError(args: CreateArgs): string | undefined {
+  if (args.template === undefined) return undefined;
+  try {
+    templateOf(args.template);
+    return undefined;
+  } catch (err) {
+    return (err as Error).message;
+  }
 }
 
 /** Runs `argv` with stdio inherited and `env` on top of this process's
@@ -135,40 +128,27 @@ async function create(args: CreateArgs, rawArgs: string[], relaunch: Relaunch, g
   }
   const dir = join(dirname(typed), folder);
   // What the command line already settles is checked before any question, so
-  // the wizard is never answered for nothing. The HTTP channel and its auth
-  // provider are paired here with --yes, or when the flags give both;
-  // otherwise the wizard asks.
-  const pairedByFlags = args.yes || (args.channels !== undefined && args.auth !== undefined);
-  const early =
-    targetError(dir) ??
-    selectionError(args.channels ?? [], args.plugins ?? [], args.auth, args.directory) ??
-    (pairedByFlags ? pairingError(args.channels ?? [], args.auth) : undefined) ??
-    remoteError(args) ??
-    starterError(args);
+  // the wizard is never answered for nothing.
+  const early = targetError(dir) ?? templateError(args) ?? packagesError(args) ?? remoteError(args);
   if (early !== undefined) {
     throw new Error(early);
   }
   const packs = args.localPackages === undefined ? undefined : await readPacks(args.localPackages, dir);
-  const answers = args.yes ? answersFromFlags(args, folder) : await askAnswers(args, dir);
+  const registry = registryFrom(process.env.MFW_REGISTRY);
+  // Every package the app could have: the list shows what each needs and
+  // provides, and a problem names the packages that could solve it.
+  const { manifests, missing } = await availableManifests([...new Set(CATALOG.map((e) => e.package))], {
+    registry,
+    ...(packs !== undefined ? { local: new Map(packs.map((p) => [p.name, p.manifest])) } : {}),
+  });
+  for (const name of missing) console.error(`${name} isn't on the registry yet: left out of what create offers.`);
+  const answers = args.yes ? answersFromFlags(args, folder, manifests) : await askAnswers(args, dir, manifests);
   if (answers === undefined) {
     return 1;
   }
-  const chosen = [
-    ...new Set(
-      CATALOG.filter((e) =>
-        e.kind === "auth"
-          ? e.id === answers.auth
-          : e.kind === "directory"
-            ? e.id === answers.directory
-            : (e.kind === "channel" ? answers.channels : answers.plugins).includes(e.id),
-      ).flatMap(entryPackages),
-    ),
-  ];
-  const versions = await appVersions(chosen, {
-    registry: registryFrom(process.env.MFW_REGISTRY),
-    ...(packs !== undefined ? { local: Object.fromEntries(packs.map((p) => [p.name, p.version])) } : {}),
-  });
-  writeApp(dir, renderApp({ ...answers, versions }));
+  // The core, the CLI and the formatter, which aren't in the catalog.
+  const versions = await appVersions([], { registry, ...(packs !== undefined ? { local: Object.fromEntries(packs.map((p) => [p.name, p.version])) } : {}) });
+  writeApp(dir, renderApp({ ...answers, manifests, versions }));
   if (packs !== undefined && args.localPackages !== undefined) {
     // What `mfw local-packages` does, before the install sees the manifest.
     const manifestPath = join(dir, "package.json");
@@ -176,17 +156,14 @@ async function create(args: CreateArgs, rawArgs: string[], relaunch: Relaunch, g
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     copyPacks(args.localPackages, dir, packs);
   }
-  const none = (ids: string[]) => (ids.length > 0 ? ids.join(", ") : "none");
+  const added = answers.packages.filter((id) => !templateOf(answers.template).packages.includes(id));
   const report = await finishApp(
     dir,
     {
       install: args.install,
       git: args.git,
       ...(answers.gitRemote !== undefined ? { remote: answers.gitRemote } : {}),
-      commitMessage: [
-        `Scaffold with mfw create ${cliVersion()}`,
-        `Channels: ${none(answers.channels)}\nPlugins: ${none(answers.plugins)}${answers.auth !== undefined ? `\nAuth: ${answers.auth}` : ""}${answers.directory !== undefined ? `\nDirectory: ${answers.directory}` : ""}`,
-      ],
+      commitMessage: [`Scaffold with mfw create ${cliVersion()}`, `Template: ${answers.template}\nAdded: ${added.length > 0 ? added.join(", ") : "none"}`],
     },
     run,
   );

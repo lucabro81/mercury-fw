@@ -1,5 +1,5 @@
 /**
- * The jira-assistant starter's check: asked for the person's open issues, the
+ * The jira-assistant template's check: asked for the person's open issues, the
  * agent loads the Jira skill and searches with `--select`, never guessing. It
  * names no project or issue of yours, so it runs as it is; add cases with
  * what your Jira actually holds.

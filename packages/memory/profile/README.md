@@ -12,7 +12,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app. By hand, `bun add @mercury-fw/profile` and declare it:
+The `complete` template has it, and so do the templates built on it. By hand, `bun add @mercury-fw/profile` and declare it:
 
 ```ts title="mercury.config.ts"
 import { profile } from "@mercury-fw/profile";

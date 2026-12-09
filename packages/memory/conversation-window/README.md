@@ -13,7 +13,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` puts it in every new app. By hand, `bun add @mercury-fw/conversation-window` and name it as a context profile's conversation:
+The `conversational` template has it, with `reopen: false` (it has no conversation store), and so does the `complete` one, reading the memory's summaries. By hand, `bun add @mercury-fw/conversation-window` and name it as a context profile's conversation:
 
 ```ts title="mercury.config.ts"
 import { conversationWindow } from "@mercury-fw/conversation-window";
