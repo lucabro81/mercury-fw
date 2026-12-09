@@ -28,6 +28,9 @@ const jira: CatalogPackage = {
     { name: "JIRA_LIMIT", description: "How many issues at most", required: false, example: "50" },
   ],
   commands: [],
+  needs: [],
+  uses: [],
+  provides: [],
   path: "/repo/packages/tools/plugin-jira",
 };
 
