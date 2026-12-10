@@ -207,4 +207,9 @@ describe("context-files' package.json", () => {
     expect("needs" in pkg.mercury).toBe(false);
     expect(pkg.mercury.uses).toEqual(contextFiles().needs!);
   });
+
+  // A profile keeps one conversation: providing it is what keeps the other context strategies out of the same app.
+  it("provides the conversation a context profile keeps", () => {
+    expect(pkg.mercury.provides).toEqual(["conversation"]);
+  });
 });

@@ -57,6 +57,7 @@ const PROVIDES: Partial<Record<PluginKind, string>> = {
   "trace-sink": "traceSink",
   "vector-index": "vectorIndex",
   "conversation-store": "conversationStore",
+  "context-strategy": "conversation",
 };
 
 /** The variables each kind's template reads, as its package.json declares them (`mercury.env`). */

@@ -22,7 +22,8 @@ const CATALOG: SelectionEntry[] = [
   entry("plugin-jira"),
   entry("plugin-web-search", { needs: ["webSearchBackend"] }),
   entry("web-search-searxng", { provides: ["webSearchBackend"] }),
-  entry("conversation-window", { uses: ["conversationStore"] }),
+  entry("conversation-window", { uses: ["conversationStore"], provides: ["conversation"] }),
+  entry("context-files", { uses: ["conversationStore"], provides: ["conversation"] }),
   entry("wiki", { uses: ["conversationStore"], provides: ["wikiNotes"] }),
   entry("memory", { needs: ["vectorIndex", "embedding"], uses: ["wikiNotes"] }),
   entry("corrections", { needs: ["vectorIndex", "embedding", "wikiNotes"] }),
@@ -162,6 +163,11 @@ describe("a template's packages", () => {
   test("hold their capabilities: another provider of one stays out", () => {
     const s = createSelection(CATALOG, { fixed: ["directory-static"] });
     expect(row(s, "zitadel-directory").disabledBy).toEqual({ capability: "directory", by: "directory-static" });
+  });
+
+  test("hold the conversation: the other context strategy stays out", () => {
+    const s = createSelection(CATALOG, { fixed: ["channel-http", "auth-oidc", "conversation-window"] });
+    expect(row(s, "context-files").disabledBy).toEqual({ capability: "conversation", by: "conversation-window" });
   });
 
   test("their own needs count: a template that leaves one unmet says so", () => {

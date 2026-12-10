@@ -42,7 +42,33 @@ const TOOLS: Record<string, { name: string; tools: string[] }> = {
 
 describe("TEMPLATES", () => {
   test("from the smallest to the agents set up for a task, in that order", () => {
-    expect(TEMPLATES.map((t) => t.id)).toEqual(["minimal", "conversational", "complete", "knowledge-base", "jira-assistant", "web-researcher"]);
+    expect(TEMPLATES.map((t) => t.id)).toEqual([
+      "minimal",
+      "conversational",
+      "complete",
+      "complete-context-files",
+      "knowledge-base",
+      "knowledge-base-context-files",
+      "jira-assistant",
+      "jira-assistant-context-files",
+      "web-researcher",
+      "web-researcher-context-files",
+    ]);
+  });
+
+  test("the templates with tools have a variant keeping the conversation in files, right after them", () => {
+    const variants = TEMPLATES.filter((t) => t.variantOf !== undefined);
+    expect(variants.map((t) => t.variantOf)).toEqual(["complete", "knowledge-base", "jira-assistant", "web-researcher"]);
+    for (const variant of variants) {
+      const base = findTemplate(variant.variantOf!)!;
+      expect(TEMPLATES.indexOf(variant)).toBe(TEMPLATES.indexOf(base) + 1);
+      expect(variant.id).toBe(`${base.id}-context-files`);
+      expect(variant.title).toBe(`${base.title}, context in files`);
+      expect(variant.summary.startsWith(`${base.summary}; `)).toBe(true);
+      // Only the conversation changes, in the same place.
+      expect(variant.packages).toEqual(base.packages.map((id) => (id === "conversation-window" ? "context-files" : id)));
+      expect([variant.role, variant.e2e, variant.readme, variant.asks]).toEqual([base.role, base.e2e, base.readme, base.asks]);
+    }
   });
 
   test("only minimal asks the names, the role and the remote", () => {
@@ -90,7 +116,8 @@ describe("TEMPLATES", () => {
     }
   });
 
-  const tasks = TEMPLATES.filter((t) => t.e2e !== undefined);
+  // A variant shares its base's e2e test, checked with the base.
+  const tasks = TEMPLATES.filter((t) => t.e2e !== undefined && t.variantOf === undefined);
 
   test("the agents set up for a task are the ones with an e2e test, a role and a README section", () => {
     expect(tasks.map((t) => t.id)).toEqual(["knowledge-base", "jira-assistant", "web-researcher"]);

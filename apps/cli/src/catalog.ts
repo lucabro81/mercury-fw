@@ -10,6 +10,32 @@
  */
 import type { PackageCapabilities } from "./package-capabilities.ts";
 
+/**
+ * A context strategy as the profile's conversation (`const conversation`):
+ * reopening a conversation from the store only with one, the memory's
+ * summaries of what came before it only with the memory. `what` opens its
+ * doc comment and ends mid-sentence, the rest says how it reopens.
+ */
+function conversationPart(has: (id: string) => boolean, factory: string, pkg: string, what: string[]): ConfigPart {
+  const options = [...(has("memory") ? ["earlier: longTermMemory"] : []), ...(has("store-qdrant") ? [] : ["reopen: false"])];
+  return {
+    imports: [{ names: factory, package: pkg }],
+    declaration: [
+      "/**",
+      ...what.slice(0, -1),
+      what.at(-1)! +
+        (has("store-qdrant")
+          ? ", and the end of a\n * conversation the person reopens, from the conversation store" +
+            (has("memory") ? ", with the\n * memory's summaries of what came before it." : ".")
+          : "."),
+      " */",
+      `const conversation = ${factory}(${options.length > 0 ? `{ ${options.join(", ")} }` : ""});`,
+    ].join("\n"),
+    plugin: "conversation",
+    conversation: "conversation",
+  };
+}
+
 /** The groups of the catalog, in the order the list shows them: the folders of `packages/`. */
 export const CATALOG_GROUPS = [
   { group: "channels", label: "Channels" },
@@ -217,25 +243,21 @@ export const CATALOG: CatalogEntry[] = [
     id: "conversation-window",
     group: "memory",
     package: "@mercury-fw/conversation-window",
-    config: (has) => {
-      const options = [...(has("memory") ? ["earlier: longTermMemory"] : []), ...(has("store-qdrant") ? [] : ["reopen: false"])];
-      return {
-        imports: [{ names: "conversationWindow", package: "@mercury-fw/conversation-window" }],
-        declaration: [
-          "/**",
-          " * The conversation each session keeps for the model: its recent messages,",
-          " * summarized on the model once they pass 60000 characters" +
-            (has("store-qdrant")
-              ? ", and the end of a\n * conversation the person reopens, from the conversation store" +
-                (has("memory") ? ", with the\n * memory's summaries of what came before it." : ".")
-              : "."),
-          " */",
-          `const conversation = conversationWindow(${options.length > 0 ? `{ ${options.join(", ")} }` : ""});`,
-        ].join("\n"),
-        plugin: "conversation",
-        conversation: "conversation",
-      };
-    },
+    config: (has) =>
+      conversationPart(has, "conversationWindow", "@mercury-fw/conversation-window", [
+        " * The conversation each session keeps for the model: its recent messages,",
+        " * summarized on the model once they pass 60000 characters",
+      ]),
+  },
+  {
+    id: "context-files",
+    group: "memory",
+    package: "@mercury-fw/context-files",
+    config: (has) =>
+      conversationPart(has, "contextFiles", "@mercury-fw/context-files", [
+        " * The conversation each session keeps for the model, partly in files: long",
+        " * tool outputs and older messages, read back on demand",
+      ]),
   },
   {
     id: "wiki",

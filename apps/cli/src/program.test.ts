@@ -145,8 +145,10 @@ describe("create", () => {
   test("--help lists the templates and the catalog's packages by group", async () => {
     const h = harness();
     await h.run("create", "--help");
-    expect(h.out()).toContain("  jira-assistant  finds, reads and updates the team's Jira issues");
-    expect(h.out()).toContain("  minimal         the HTTP channel and a static token");
+    expect(h.out()).toContain("  jira-assistant                finds, reads and updates the team's Jira issues\n");
+    expect(h.out()).toContain("  jira-assistant-context-files  finds, reads and updates the team's Jira issues; tool outputs and older messages kept in files\n");
+    expect(h.out()).toContain("  minimal                       the HTTP channel and a static token");
+    expect(h.out()).toContain("  Memory and context:  conversation-window, context-files, wiki,");
     expect(h.out()).toContain("  Stores:              store-qdrant\n");
   });
 

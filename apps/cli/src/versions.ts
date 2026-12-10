@@ -11,6 +11,7 @@ import { registryPackageJson } from "./registry.ts";
 export const FRAMEWORK_PACKAGES = [
   "@mercury-fw/archive",
   "@mercury-fw/cli",
+  "@mercury-fw/context-files",
   "@mercury-fw/conversation-window",
   "@mercury-fw/core",
   "@mercury-fw/corrections",

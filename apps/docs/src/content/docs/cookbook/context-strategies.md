@@ -22,6 +22,8 @@ const conversation = contextFiles({ earlier: longTermMemory });
 ```
 
 in place of `conversationWindow(...)`: the profile and `plugins` already name `conversation`, so nothing else changes.
+A new app starts with it from a `-context-files` [template](../../getting-started/templates/), `web-researcher-context-files`
+for instance.
 With it, a tool output over 4,000 characters goes to a file, and the model gets the file's name and first lines, then
 reads it in pieces with `read_context_file` and `search_context_files`.
 

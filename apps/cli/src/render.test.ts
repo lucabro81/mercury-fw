@@ -57,7 +57,8 @@ const COMPLETE = fromTemplate("complete");
 const WEB = fromTemplate("web-researcher");
 const CUSTOM = fromTemplate("minimal", ["plugin-jira", "directory-static"]);
 const FULL = input({
-  packages: CATALOG.filter((e) => e.id !== "directory-static" && e.id !== "auth-static").map((e) => e.id),
+  // Everything but the second choice of what an app has one of (its directory, its conversation) and of its auth.
+  packages: CATALOG.filter((e) => !["directory-static", "auth-static", "context-files"].includes(e.id)).map((e) => e.id),
 });
 
 /** Every file the app has, whatever it's made of. */
@@ -101,6 +102,7 @@ describe("renderApp: the templates' goldens", () => {
     ["conversational", CONVERSATIONAL],
     ["complete", COMPLETE],
     ["web-researcher", WEB],
+    ["complete-context-files", fromTemplate("complete-context-files")],
     ["custom", CUSTOM],
   ] as const)("%s: config, compose, env example, package.json and Dockerfile", (name, choice) => {
     const app = renderApp(choice);
@@ -254,6 +256,14 @@ describe("renderApp: mercury.config.ts", () => {
     expect(config).toContain("  context: { profiles: { default: { conversation, layers: [], budget: { maxChars: 8000 } } } },\n");
   });
 
+  test("context-files alone: the profile keeps it as its conversation, never reopening one without a store", () => {
+    const config = renderApp(fromTemplate("minimal", ["context-files"])).get("mercury.config.ts") ?? "";
+    expect(config).toContain('import { contextFiles } from "@mercury-fw/context-files";\n');
+    expect(config).toContain("const conversation = contextFiles({ reopen: false });\n");
+    expect(config).toContain("  context: { profiles: { default: { conversation, layers: [], budget: { maxChars: 8000 } } } },\n");
+    expect(config).not.toContain("conversationWindow");
+  });
+
   test("several auth providers are a list", () => {
     const config = renderApp(input({ packages: ["channel-http", "auth-oidc", "auth-static"] })).get("mercury.config.ts") ?? "";
     expect(config).toContain("  auth: [oidcAuth, staticAuth],\n");
@@ -304,6 +314,14 @@ describe("renderApp: a template", () => {
     expect(files.get("README.md")).toContain("A Mercury app, scaffolded by `mfw create` from the `jira-assistant` template.\n");
   });
 
+  test("a variant brings its base's e2e test under the base's name, the one its README section cites", () => {
+    const files = renderApp(fromTemplate("web-researcher-context-files"));
+    expect(files.get("e2e/web-researcher.e2e.ts")).toBe(findTemplate("web-researcher")!.e2e!);
+    expect([...files.keys()].filter((path) => path.startsWith("e2e/"))).toEqual(["e2e/web-researcher.e2e.ts"]);
+    expect(files.get("README.md")).toContain("A Mercury app, scaffolded by `mfw create` from the `web-researcher-context-files` template.\n");
+    expect(files.get("README.md")).toContain("`mfw e2e e2e/web-researcher.e2e.ts`");
+  });
+
   test("the config is what its packages and role render, as without it", () => {
     const { template: _, ...plain } = fromTemplate("jira-assistant");
     expect(renderApp(fromTemplate("jira-assistant")).get("mercury.config.ts")).toBe(renderApp(plain).get("mercury.config.ts"));
@@ -316,7 +334,7 @@ describe("renderApp: a template", () => {
 
   test("refuses a template there's none of, naming the ones there are", () => {
     expect(() => renderApp(input({ template: "slack-bot" }))).toThrow(
-      'Unknown template "slack-bot" (valid: minimal, conversational, complete, knowledge-base, jira-assistant, web-researcher)',
+      'Unknown template "slack-bot" (valid: minimal, conversational, complete, complete-context-files, knowledge-base, knowledge-base-context-files, jira-assistant, jira-assistant-context-files, web-researcher, web-researcher-context-files)',
     );
   });
 
