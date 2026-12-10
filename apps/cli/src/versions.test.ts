@@ -40,6 +40,7 @@ describe("appVersions", () => {
     expect(versions).toEqual({
       "@mercury-fw/archive": pkg.version,
       "@mercury-fw/cli": pkg.version,
+      "@mercury-fw/context-files": pkg.version,
       "@mercury-fw/conversation-window": pkg.version,
       "@mercury-fw/core": pkg.version,
       "@mercury-fw/corrections": pkg.version,
@@ -71,6 +72,7 @@ describe("appVersions", () => {
     expect(versions).toEqual({
       "@mercury-fw/archive": pkg.version,
       "@mercury-fw/cli": pkg.version,
+      "@mercury-fw/context-files": pkg.version,
       "@mercury-fw/conversation-window": pkg.version,
       "@mercury-fw/core": "0.35.0-dev",
       "@mercury-fw/corrections": pkg.version,

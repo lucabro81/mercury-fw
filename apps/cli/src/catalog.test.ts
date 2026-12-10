@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { CATALOG, CATALOG_GROUPS, entryCapabilities, findEntry } from "./catalog.ts";
 import { readPackageEnv } from "./package-env.ts";
 import { CORE_ENV } from "./render.ts";
+import { FRAMEWORK_PACKAGES } from "./versions.ts";
 
 /** The repo's `packages/`. */
 const PACKAGES = join(import.meta.dir, "..", "..", "..", "packages");
@@ -31,8 +32,6 @@ function repoPackages(): Array<{ bucket: string; dir: string; pkg: Record<string
 const NOT_OFFERED: Record<string, string> = {
   // `mfw create` adds it when a chosen tool hands over lists with starting rules.
   "@mercury-fw/formatter": "added with a tool's formatter rules",
-  // A conversation strategy in place of conversation-window: a choice between two packages for one slot (#448).
-  "@mercury-fw/context-files": "an alternative to conversation-window",
 };
 
 describe("CATALOG", () => {
@@ -52,6 +51,7 @@ describe("CATALOG", () => {
       "tools:plugin-web-search",
       "tools:web-search-searxng",
       "memory:conversation-window",
+      "memory:context-files",
       "memory:wiki",
       "memory:memory",
       "memory:archive",
@@ -127,6 +127,16 @@ describe("how the memory packages are wired", () => {
     expect(conversation.config(has("memory")).declaration).toEndWith("const conversation = conversationWindow({ earlier: longTermMemory, reopen: false });");
   });
 
+  test("context-files is the profile's conversation on the same terms as the window it replaces", () => {
+    const files = findEntry("context-files")!;
+    expect(files.config(has()).declaration).toEndWith("const conversation = contextFiles({ reopen: false });");
+    expect(files.config(has("store-qdrant")).declaration).toEndWith("const conversation = contextFiles();");
+    expect(files.config(has("store-qdrant", "memory")).declaration).toEndWith("const conversation = contextFiles({ earlier: longTermMemory });");
+    expect(files.config(has("memory")).declaration).toEndWith("const conversation = contextFiles({ earlier: longTermMemory, reopen: false });");
+    expect(files.config(has()).imports).toEqual([{ names: "contextFiles", package: "@mercury-fw/context-files" }]);
+    expect(files.config(has())).toMatchObject({ plugin: "conversation", conversation: "conversation" });
+  });
+
   test("the wiki dreams only with a conversation store; the memory promotes facts only with the wiki", () => {
     expect(findEntry("wiki")!.config(has()).declaration).toEndWith("const teamWiki = wiki();");
     expect(findEntry("wiki")!.config(has("store-qdrant")).declaration).toEndWith("const teamWiki = wiki({ review: { dreaming: {} } });");
@@ -153,5 +163,15 @@ describe("findEntry", () => {
 
   test("returns undefined for an id there's none of", () => {
     expect(findEntry("slack")).toBeUndefined();
+  });
+});
+
+describe("the framework's packages", () => {
+  // context-files, in the framework's fixed group, was offered without being listed there: its manifest would have been read at `latest`, not at the CLI's version.
+  test("every catalog package in the fixed group is read at the CLI's version", () => {
+    const config = JSON.parse(readFileSync(join(PACKAGES, "..", ".changeset", "config.json"), "utf8")) as { fixed: string[][] };
+    const fixed = new Set(config.fixed.flat());
+    const framework = CATALOG.map((e) => e.package).filter((p) => fixed.has(p));
+    for (const p of framework) expect(FRAMEWORK_PACKAGES, p).toContain(p);
   });
 });

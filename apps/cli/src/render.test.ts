@@ -57,7 +57,8 @@ const COMPLETE = fromTemplate("complete");
 const WEB = fromTemplate("web-researcher");
 const CUSTOM = fromTemplate("minimal", ["plugin-jira", "directory-static"]);
 const FULL = input({
-  packages: CATALOG.filter((e) => e.id !== "directory-static" && e.id !== "auth-static").map((e) => e.id),
+  // Everything but the second choice of what an app has one of (its directory, its conversation) and of its auth.
+  packages: CATALOG.filter((e) => !["directory-static", "auth-static", "context-files"].includes(e.id)).map((e) => e.id),
 });
 
 /** Every file the app has, whatever it's made of. */
