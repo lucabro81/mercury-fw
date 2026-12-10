@@ -1,5 +1,12 @@
 # @mercury-fw/memory
 
+## 0.84.0
+
+### Patch Changes
+
+- @mercury-fw/plugin-types@0.84.0
+- @mercury-fw/wiki@0.84.0
+
 ## 0.83.0
 
 ### Patch Changes

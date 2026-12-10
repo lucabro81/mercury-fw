@@ -1,5 +1,15 @@
 # @mercury-fw/context-files
 
+## 0.84.0
+
+### Patch Changes
+
+- 12d87f9: - `package.json` declares `mercury.provides: ["conversation"]`
+  - README: the `mfw create` templates that declare it
+- Updated dependencies [12d87f9]
+  - @mercury-fw/conversation-window@0.84.0
+  - @mercury-fw/plugin-types@0.84.0
+
 ## 0.83.0
 
 ### Patch Changes

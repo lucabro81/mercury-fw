@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/context-files",
-  "version": "0.83.0",
+  "version": "0.84.0",
   "description": "Keeps long tool outputs and older messages in files the model reads in pieces, in place of the conversation window.",
   "license": "MIT",
   "repository": {

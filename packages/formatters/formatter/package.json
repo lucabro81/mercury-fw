@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/formatter",
-  "version": "0.83.0",
+  "version": "0.84.0",
   "description": "Turns the lists a plugin hands over into text written the way the app wants.",
   "type": "module",
   "license": "MIT",

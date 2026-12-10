@@ -1,5 +1,18 @@
 # @mercury-fw/cli
 
+## 0.84.0
+
+### Minor Changes
+
+- 12d87f9: - `mfw create`: `context-files` in the package list, in place of `conversation-window` (ticking one disables the other)
+  - `mfw create`: templates `complete-context-files`, `knowledge-base-context-files`, `jira-assistant-context-files`, `web-researcher-context-files`: their base with `context-files` in place of `conversation-window`
+
+### Patch Changes
+
+- @mercury-fw/core@0.84.0
+- @mercury-fw/kit@0.84.0
+- @mercury-fw/utils@0.84.0
+
 ## 0.83.0
 
 ### Minor Changes

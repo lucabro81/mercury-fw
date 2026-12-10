@@ -1,5 +1,12 @@
 # create-mercury-agent
 
+## 0.84.0
+
+### Patch Changes
+
+- Updated dependencies [12d87f9]
+  - @mercury-fw/cli@0.84.0
+
 ## 0.83.0
 
 ### Minor Changes
