@@ -256,7 +256,7 @@ export const CATALOG: CatalogEntry[] = [
     config: (has) =>
       conversationPart(has, "contextFiles", "@mercury-fw/context-files", [
         " * The conversation each session keeps for the model, partly in files: long",
-        " * tool outputs and the messages past its size go to files it reads on demand",
+        " * tool outputs and older messages, read back on demand",
       ]),
   },
   {

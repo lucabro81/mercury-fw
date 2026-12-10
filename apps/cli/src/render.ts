@@ -169,7 +169,7 @@ export function renderApp(input: RenderInput): Map<string, string> {
   return new Map([
     ...chosen.flatMap((e) => Object.entries(e.files ?? {})),
     ...agentFiles(input.name),
-    ...(template?.e2e ? [[`e2e/${template.id}.e2e.ts`, template.e2e] as [string, string]] : []),
+    ...(template?.e2e ? [[`e2e/${template.variantOf ?? template.id}.e2e.ts`, template.e2e] as [string, string]] : []),
     [".dockerignore", dockerignore],
     [".env.example", renderEnv(input.name, chosen, input.manifests, embedding)],
     [".gitignore", gitignore],

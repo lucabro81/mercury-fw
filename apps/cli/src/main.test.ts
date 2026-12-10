@@ -208,7 +208,7 @@ Optional, to have mfw everywhere:
     const dir = join(base, "demo");
     const result = await run("create", dir, "--template", "slack-bot", "--yes");
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain('Unknown template "slack-bot" (valid: minimal, conversational, complete, knowledge-base, jira-assistant, web-researcher)');
+    expect(result.stderr).toContain('Unknown template "slack-bot" (valid: minimal, conversational, complete, complete-context-files, knowledge-base, knowledge-base-context-files, jira-assistant, jira-assistant-context-files, web-researcher, web-researcher-context-files)');
     expect(existsSync(dir)).toBe(false);
   });
 
