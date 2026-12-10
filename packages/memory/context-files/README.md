@@ -16,7 +16,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 
 ## Adding it
 
-`mfw create` doesn't add it: it takes the place of the [conversation window](../conversation-window). `bun add @mercury-fw/context-files`, then name it as a context profile's conversation instead:
+It takes the place of the [conversation window](../conversation-window): a context profile keeps one or the other. The `*-context-files` templates of `mfw create` (`complete-context-files`, `web-researcher-context-files` and the others) have it, and its list offers it in place of the window. By hand, `bun add @mercury-fw/context-files`, then name it as a context profile's conversation instead:
 
 ```ts title="mercury.config.ts"
 import { contextFiles } from "@mercury-fw/context-files";

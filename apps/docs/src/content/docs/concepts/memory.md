@@ -78,7 +78,8 @@ of a long tool output, what the model sees of a call made several messages ago. 
 strategy**, and a profile has exactly one, the plugin it names as its `conversation`. The window above is the
 default, and the one the `conversational` and `complete` templates declare. Mercury ships a second one,
 `@mercury-fw/context-files`, which keeps part of the conversation in **files** instead of in front of the model, and
-gives the model two tools to read them in pieces when it needs them.
+gives the model two tools to read them in pieces when it needs them; the `-context-files`
+[templates](../../getting-started/templates/) declare it in the window's place.
 
 What goes to a file:
 

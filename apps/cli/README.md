@@ -53,6 +53,7 @@ Writes a new Mercury app into `<folder>`, which has to be missing or empty; the 
 | `conversational` | `minimal`'s and `conversation-window` (with `reopen: false`, no store) |
 | `complete` | `channel-http`, `auth-oidc`, the memory packages (`conversation-window`, `wiki`, `memory`, `archive`, `titles`, `profile`, `corrections`), `store-qdrant`, `trace-jsonl` |
 | `knowledge-base`, `jira-assistant`, `web-researcher` | `complete`'s and their plugin, each with a role, an e2e test in `e2e/<id>.e2e.ts` and a section of the app's README |
+| `complete-context-files`, `knowledge-base-context-files`, `jira-assistant-context-files`, `web-researcher-context-files` | their base's, with `context-files` in place of `conversation-window`: long tool outputs and older messages kept in files the model reads on demand; the e2e test and README section are the base's |
 
 Without flags it asks, as `npm create nuxt` does:
 
@@ -69,7 +70,7 @@ Then it runs `bun install` in the app and creates a git repository on `main` wit
 
 | Flag | |
 |---|---|
-| `--template <id>` | The template: `minimal` (the default with `--yes`), `conversational`, `complete`, `knowledge-base`, `jira-assistant`, `web-researcher`. |
+| `--template <id>` | The template: `minimal` (the default with `--yes`), `conversational`, `complete`, `knowledge-base`, `jira-assistant`, `web-researcher`, and the `-context-files` variants of the last four (`complete-context-files`, …). |
 | `--packages <ids>` | Comma-separated catalog packages added to the template's, by their name without `@mercury-fw/` (`plugin-jira`, `directory-static`, `zitadel-directory` for the ZITADEL directory); what they need comes along, as in the list, and given, the list isn't shown. A clash or a need with several providers is refused, naming them. |
 | `--name <name>` | The app name. |
 | `--assistant-name <name>` | The assistant's name (default `Mercury`). |

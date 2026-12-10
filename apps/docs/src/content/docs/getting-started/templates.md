@@ -33,6 +33,13 @@ template's role. `mfw create --help` lists the templates.
 | `jira-assistant` | `complete`, finding, reading and updating the team's Jira issues | `complete`'s and [Jira](../../plugins/plugin-jira/) | `JIRA_SITE_URL`, the Jira logins (below) |
 | `web-researcher` | `complete`, searching the web and answering with its sources | `complete`'s and [web search](../../plugins/plugin-web-search/) | `SEARXNG_SECRET` |
 
+`complete`, `knowledge-base`, `jira-assistant` and `web-researcher` also come with the conversation in files:
+`complete-context-files`, `knowledge-base-context-files` and so on, the same app with
+[context-files](../../plugins/context-files/) in place of the conversation window. Long tool outputs (a web page, a
+list of issues) and the messages past the window's size go to files the model reads back when it needs them, instead of
+sitting in front of it every turn, so pick one when the agent reads a lot. Everything else, settings and e2e test
+included, is the base template's.
+
 Every template has the HTTP channel: an agent nobody can reach isn't much use, and the terminal (`mfw repl`) is for
 trying things out. Static tokens where a system sits in front, OpenID Connect from `complete` up, where the agent keeps
 something for each person or acts as them. Until the auth is set up the channel doesn't start, and the log says why;
@@ -58,8 +65,8 @@ what the template already has. Space ticks a package, and the list keeps the app
 - a package another one needs can't be unticked, and the list says which one needs it;
 - when something a package needs comes from several packages (the HTTP channel and its auth providers), none is
   ticked for you: the list shows what's missing on top, and Enter waits until you pick one;
-- a capability one package already holds keeps the others out (one directory, one vector index), except the auth
-  providers, of which an app can have several.
+- a capability one package already holds keeps the others out (one directory, one vector index, one conversation:
+  the conversation window or context-files), except the auth providers, of which an app can have several.
 
 From the command line, `--packages` adds them, what they need coming along, and nothing more is asked:
 
@@ -72,7 +79,8 @@ app is made, a package is added or removed by hand: its page has how.
 
 ## Checking it does the task
 
-The templates set up for a task each write a test in the app's `e2e/`, named after them. Once the app runs
+The templates set up for a task each write a test in the app's `e2e/`, named after them (a `-context-files` variant's
+after its base). Once the app runs
 (`bunx mfw start`) and its settings are in `.env`:
 
 ```bash
