@@ -92,7 +92,8 @@ describe("planNewPlugin", () => {
     expect(mercury("trace-sink", "acme")).toEqual({ provides: ["traceSink"] });
     expect(mercury("vector-index", "acme")).toEqual({ provides: ["vectorIndex"] });
     expect(mercury("conversation-store", "acme")).toEqual({ provides: ["conversationStore"] });
-    for (const kind of ["tool", "channel", "memory", "context-strategy"]) expect(mercury(kind, "acme")?.["provides"]).toBeUndefined();
+    expect(mercury("context-strategy", "acme")?.["provides"]).toEqual(["conversation"]);
+    for (const kind of ["tool", "channel", "memory"]) expect(mercury(kind, "acme")?.["provides"]).toBeUndefined();
   });
 
   test("a memory plugin moves with the framework: its version, the fixed group", () => {

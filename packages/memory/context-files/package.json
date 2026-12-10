@@ -43,6 +43,9 @@
   "mercury": {
     "uses": [
       "conversationStore"
+    ],
+    "provides": [
+      "conversation"
     ]
   }
 }
