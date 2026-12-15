@@ -52,6 +52,7 @@ A plugin that needs a command for whoever runs the app (not for the model) decla
 - `bun run test` runs every plugin's tests; `bun run typecheck` checks the types. Both must pass.
 - `bunx mfw restart`, then `bunx mfw logs`: the plugin loads, or the log says why it doesn't (a missing setting, a wrong `apiVersion`).
 - `bunx mfw repl` to try it; an e2e test in `e2e/` and `bunx mfw e2e` to check what the real model does with it, several runs each.
+- `mfw bench`, when the app has `@mercury-fw/model-bench`, to know whether a skill helps: a suite in `bench/<name>/` with the service faked, run with `--setup <skill>=on --setup <skill>=off`.
 
 ## More
 

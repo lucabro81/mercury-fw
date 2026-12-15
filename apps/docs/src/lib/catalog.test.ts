@@ -158,7 +158,7 @@ describe("catalogGroups", () => {
   });
 
   test("every bucket of the repo's catalog has a group, in the order the site shows them", () => {
-    expect(GROUPS.map((g) => g.bucket)).toEqual(["channels", "auth", "directories", "tools", "memory", "stores", "traces", "formatters"]);
+    expect(GROUPS.map((g) => g.bucket)).toEqual(["channels", "auth", "directories", "tools", "memory", "stores", "traces", "formatters", "dev"]);
   });
 });
 
