@@ -3,7 +3,7 @@
  * one turn each. Values follow from world.ts: change a seed there and the
  * counts here move.
  */
-import type { Task } from "../../src/contract.ts";
+import type { Task } from "@mercury-fw/model-bench";
 import { assignTask, calls, checks, cmd, countTask, dateTask, issueTask, jiraCalls, jqlOf, listTask, task, transitionTask, wordingTask } from "./checks.ts";
 import { ACCOUNTS } from "./world.ts";
 

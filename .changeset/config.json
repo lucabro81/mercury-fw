@@ -22,8 +22,13 @@
       "@mercury-fw/profile",
       "@mercury-fw/memory",
       "@mercury-fw/corrections",
+      "@mercury-fw/model-bench",
       "@mercury-fw/cli",
       "create-mercury-agent"
+    ],
+    [
+      "@mercury-fw/plugin-jira",
+      "@mercury-fw/bench-jira"
     ]
   ],
   "linked": [],

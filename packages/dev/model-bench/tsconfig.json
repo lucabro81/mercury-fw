@@ -1,4 +1,3 @@
 {
-  "extends": "@mercury-fw/typescript-config/base.json",
-  "include": ["src", "suites"]
+  "extends": "@mercury-fw/typescript-config/base.json"
 }

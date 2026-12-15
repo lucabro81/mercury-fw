@@ -1,0 +1,63 @@
+{
+  "name": "@mercury-fw/bench-jira",
+  "version": "0.9.2",
+  "description": "The bench's suite for the Jira plugin: 133 tasks on a made-up Jira.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucabro81/mercury-fw.git",
+    "directory": "packages/dev/bench-jira"
+  },
+  "files": [
+    "*.ts",
+    "dist",
+    "CHANGELOG.md",
+    "!**/*.test.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "mercury-fw-source": "./index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "mercury": {
+    "bench": {
+      "suite": "jira",
+      "entry": "./index.ts"
+    },
+    "needs": [
+      "bench"
+    ]
+  },
+  "dependencies": {
+    "@mercury-fw/plugin-jira": "workspace:*"
+  },
+  "peerDependencies": {
+    "@mercury-fw/cli-engine": ">=0.84.0 <1.0.0",
+    "@mercury-fw/conversation-window": ">=0.84.0 <1.0.0",
+    "@mercury-fw/formatter": ">=0.84.0 <1.0.0",
+    "@mercury-fw/model-bench": ">=0.84.0 <1.0.0",
+    "@mercury-fw/plugin-types": ">=0.84.0 <1.0.0",
+    "@mercury-fw/wiki": ">=0.84.0 <1.0.0"
+  },
+  "devDependencies": {
+    "@mercury-fw/cli": "workspace:*",
+    "@mercury-fw/cli-engine": "workspace:*",
+    "@mercury-fw/conversation-window": "workspace:*",
+    "@mercury-fw/formatter": "workspace:*",
+    "@mercury-fw/model-bench": "workspace:*",
+    "@mercury-fw/plugin-types": "workspace:*",
+    "@mercury-fw/typescript-config": "*",
+    "@mercury-fw/wiki": "workspace:*",
+    "@types/bun": "^1.4.2",
+    "typescript": "^6.0.3"
+  }
+}

@@ -8,8 +8,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createExpect } from "@mercury-fw/cli/e2e";
-import { createFakeCli } from "../../src/fixtures.ts";
-import type { Call, SuiteRun } from "../../src/contract.ts";
+import { createFakeCli } from "@mercury-fw/model-bench";
+import type { Call, SuiteRun } from "@mercury-fw/model-bench";
 import suite from "./index.ts";
 import { ACCOUNTS, jiraFixtures, makeWorld } from "./world.ts";
 

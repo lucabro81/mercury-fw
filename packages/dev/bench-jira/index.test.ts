@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createExpect } from "@mercury-fw/cli/e2e";
-import type { Call, SuiteRun } from "../../src/contract.ts";
-import { selectTasks } from "../../src/harness.ts";
+import type { Call, SuiteRun } from "@mercury-fw/model-bench";
+import { selectTasks } from "@mercury-fw/model-bench";
+import pkg from "./package.json";
 import suite from "./index.ts";
 import { ACCOUNTS } from "./world.ts";
 
@@ -374,6 +375,10 @@ describe("the Jira suite", () => {
     for (const split of ["train", "val", "test"]) expect(of(split).length).toBeGreaterThan(0);
     const trained = new Set(of("train").map((t) => t.taskType));
     for (const t of suite.tasks) expect(trained.has(t.taskType)).toBe(true);
+  });
+
+  test("is found by the bench as the suite jira, and brings the bench along when mfw create adds it", () => {
+    expect(pkg.mercury).toEqual({ bench: { suite: "jira", entry: "./index.ts" }, needs: ["bench"] });
   });
 
   // Its tasks of several turns ran without the turns before them, and the ones whose

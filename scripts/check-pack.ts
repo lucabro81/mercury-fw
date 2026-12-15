@@ -2,7 +2,7 @@
  * Checks what each workspace would publish, before anything is published.
  *
  * - Every workspace is public except the ones that must never reach a
- *   registry (the test bed, the model bench, the docs site, the shared
+ *   registry (the test bed, the docs site, the shared
  *   tsconfig; the monorepo root isn't a workspace). `bun run test` checks every
  *   workspace against that list too, and CI runs this check on every pull
  *   request (`.github/workflows/ci.yml`), so a mismatch shows up before a publish.
@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 
 /** Workspaces that stay private: never published. A new private workspace goes
  * here too, or the publish stops on it: the list guards both ways. */
-const PRIVATE = new Set(["testbed", "model-bench", "@mercury-fw/typescript-config", "@mercury-fw/docs"]);
+const PRIVATE = new Set(["testbed", "@mercury-fw/typescript-config", "@mercury-fw/docs"]);
 
 /** What's wrong with `pkg`'s `private` flag: a workspace on the list that isn't
  * private would be published, a private one not on it would never be. */
@@ -39,6 +39,9 @@ const REPO_ONLY = [
   /(^|\/)tsconfig\.json$/,
   /^bin\//,
   /^\.turbo\//,
+  // The model bench's: the SkillOpt adapter's tests, run from this repo alone, and what they'd leave behind.
+  /^python\/tests\//,
+  /^\.gitignore$/,
   // The HTTP channel's Redocly config, read by the docs site's build, not needed at run time.
   /^redocly\.yaml$/,
 ];
