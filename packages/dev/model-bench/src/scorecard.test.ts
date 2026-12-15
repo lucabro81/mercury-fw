@@ -12,7 +12,7 @@ const result = (id: string, taskType: string, repeat: number, passed: boolean, o
   soft: passed ? 1 : 0,
   checks: [],
   turns: [],
-  unmatched: [],
+  misses: [],
   seconds: 10,
   repeat,
   ...over,
@@ -78,13 +78,13 @@ describe("scorecard", () => {
     expect(card.neverSolved).toEqual(["y", "w"]);
   });
 
-  test("the commands no fixture answered and the results that couldn't run are counted", () => {
+  test("the requests the stand-ins couldn't answer and the results that couldn't run are counted", () => {
     const card = scorecard([
-      result("a", "t", 1, true, { unmatched: [["issue", "x"], ["sprint", "list"]] }),
+      result("a", "t", 1, true, { misses: ["jira issue x", "jira sprint list"] }),
       result("b", "t", 1, false, { error: "model unreachable" }),
-      result("c", "t", 1, false, { unmatched: [["board"]] }),
+      result("c", "t", 1, false, { misses: ["GET /board"] }),
     ]);
-    expect([card.unmatched, card.errors]).toEqual([3, 1]);
+    expect([card.misses, card.errors]).toEqual([3, 1]);
   });
 });
 
@@ -107,7 +107,7 @@ describe("formatScorecard", () => {
       row("Total", 2, "67% [33–100]", 1, 1, 0, "83%", "15s"),
       "",
       "Unstable (mixed): l1 (1/3)",
-      "Validity: 0 commands without a fixture · 0 tasks that couldn't run",
+      "Validity: 0 requests without an answer · 0 tasks that couldn't run",
       "",
       "Success   tasks solved whole (every check), mean over repeats, [95% interval]",
       "Always ✓  solved in every repeat: strong and reliable",
@@ -132,9 +132,9 @@ describe("formatScorecard", () => {
   });
 
   test("a validity line with holes or failures warns", () => {
-    const results = [result("a", "t", 1, true, { unmatched: [["x"]] }), result("b", "t", 1, false, { error: "e" }), result("c", "t", 1, false, { error: "e" })];
+    const results = [result("a", "t", 1, true, { misses: ["jira x"] }), result("b", "t", 1, false, { error: "e" }), result("c", "t", 1, false, { error: "e" })];
     expect(formatScorecard({ suite: "jira", setup: "jira on", conditions: CONDITIONS, results })).toContain(
-      "Validity: 1 command without a fixture · 2 tasks that couldn't run: the scores say as much about the suite or the endpoint as about the model",
+      "Validity: 1 request without an answer · 2 tasks that couldn't run: the scores say as much about the suite or the endpoint as about the model",
     );
   });
 

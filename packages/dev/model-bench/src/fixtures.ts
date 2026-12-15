@@ -72,9 +72,12 @@ function match(fixture: Fixture, binary: string, args: string[]): FixtureCall | 
   return positionalsOk && flagsOk ? { args: [...args], positionals, flags: Object.fromEntries(flags) } : undefined;
 }
 
+/** A command as typed: its arguments with spaces quoted. */
+const asTyped = (argv: string[]) => argv.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(" ");
+
 /** A fake CLI answering from `fixtures`, first match first, and the commands
- * none of them answered so far. */
-export function createFakeCli(fixtures: Fixture[]): { run: RunCli; unmatched: () => string[][] } {
+ * none of them answered so far, each handed to `miss` as typed. */
+export function createFakeCli(fixtures: Fixture[], miss: (what: string) => void = () => {}): { run: RunCli; unmatched: () => string[][] } {
   const unmatched: string[][] = [];
   const run: RunCli = async (binary, args): Promise<CliResult> => {
     for (const fixture of fixtures) {
@@ -87,6 +90,7 @@ export function createFakeCli(fixtures: Fixture[]): { run: RunCli; unmatched: ()
       return structuredClone(result);
     }
     unmatched.push([...args]);
+    miss(asTyped([basename(binary), ...args]));
     return {
       ok: false,
       error: `${basename(binary)} exited with code ${USAGE_EXIT_CODE}: error: unrecognized command or arguments`,

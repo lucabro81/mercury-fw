@@ -1,10 +1,15 @@
 /**
  * The Jira suite: the Jira plugin built on the bench's fake CLI, answered
- * from a made-up Jira (world.ts) made anew for every task, and the tasks a
+ * from a made-up Jira (world.ts) made anew for every task, next to a wiki in
+ * the task's folder (some tasks find a note there) and the conversation the
+ * tasks of several turns need, and the tasks a
  * model is scored on (tasks-basic.ts, tasks-hard.ts), checked with checks.ts.
  */
+import { join } from "node:path";
+import { conversationWindow } from "@mercury-fw/conversation-window";
 import { formatter, formatterPlugin } from "@mercury-fw/formatter";
 import { createJiraPlugin, type JiraDisplays } from "@mercury-fw/plugin-jira";
+import { wiki } from "@mercury-fw/wiki";
 import type { Suite } from "../../src/contract.ts";
 import { BASIC_TASKS } from "./tasks-basic.ts";
 import { HARD_TASKS } from "./tasks-hard.ts";
@@ -15,7 +20,13 @@ import { jiraFixtures, makeWorld } from "./world.ts";
 const jiraIssueLine = (issue: JiraDisplays["issue-list"]) => `${issue.key} ${issue.status ? `[${issue.status}] ` : ""}${issue.summary}\n${issue.url}`;
 
 export default {
-  plugins: (runCliFn) => [formatterPlugin(createJiraPlugin({ runCliFn }), formatter<JiraDisplays>({ "issue-list": { item: jiraIssueLine, empty: "No matching issues." } }))],
+  compose: ({ runCli, dir }) => ({
+    plugins: [
+      formatterPlugin(createJiraPlugin({ runCliFn: runCli }), formatter<JiraDisplays>({ "issue-list": { item: jiraIssueLine, empty: "No matching issues." } })),
+      wiki({ vaultPath: join(dir, "wiki") }),
+    ],
+    conversation: conversationWindow({ reopen: false }),
+  }),
   fixtures: () => jiraFixtures(makeWorld()),
   tasks: [...BASIC_TASKS, ...HARD_TASKS],
 } satisfies Suite;

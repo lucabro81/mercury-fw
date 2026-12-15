@@ -35,7 +35,7 @@ export function conversationOf(result: TaskResult): Entry[] {
     return entries;
   }
   const lines = result.checks.map((c) => `[${c.ok ? "pass" : "FAIL"}] ${c.label}${!c.ok && c.detail ? ` (${c.detail})` : ""}`);
-  if (result.unmatched.length > 0) lines.push(`commands the fake service didn't know: ${result.unmatched.map((argv) => argv.join(" ")).join("; ")}`);
+  if (result.misses.length > 0) lines.push(`requests the fake service had no answer for: ${result.misses.join("; ")}`);
   entries.push({ role: "system", content: `checks:\n${lines.join("\n")}` });
   return entries;
 }

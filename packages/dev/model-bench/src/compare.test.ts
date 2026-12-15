@@ -18,7 +18,7 @@ const result = (id: string, repeat: number, passed: boolean, over: Partial<RunRe
   soft: passed ? 1 : 0,
   checks: [],
   turns: [],
-  unmatched: [],
+  misses: [],
   seconds: 1,
   repeat,
   ...over,

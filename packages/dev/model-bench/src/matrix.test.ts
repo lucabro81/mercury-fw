@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { RunResult } from "./main.ts";
 import { comboName, formatDuration, formatSummary, missingPairs, setupSlug } from "./matrix.ts";
 
-const result = (id: string, repeat: number, hard: 0 | 1 = 1): RunResult => ({ id, split: "test", taskType: "t", hard, soft: hard, checks: [], turns: [], unmatched: [], seconds: 10, repeat });
+const result = (id: string, repeat: number, hard: 0 | 1 = 1): RunResult => ({ id, split: "test", taskType: "t", hard, soft: hard, checks: [], turns: [], misses: [], seconds: 10, repeat });
 
 describe("setupSlug and comboName", () => {
   test("a setup as a file name: each skill with its state, a candidate by its hash's start", () => {

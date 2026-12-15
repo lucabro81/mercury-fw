@@ -1,15 +1,18 @@
 /**
- * Runs a suite's tasks and scores them: each task in a fresh conversation on
- * its own vault, the suite's plugins built on a fake CLI answering from the
- * task's fixtures and then the suite's, with the candidate skills in them.
+ * Runs a suite's tasks and scores them: each task in a fresh conversation and
+ * a folder of its own, on what the suite composes for it, with a fake CLI
+ * answering from the task's fixtures and then the suite's, and the candidate
+ * skills in the plugins.
  * A task's turns are read and checked the way an e2e case's are
  * (`turnFromDump`, `createExpect`): `hard` is 1 when every check passed,
  * `soft` the fraction that did. What opens a conversation is injected; the
  * real one composes Mercury (`mercury-conversation.ts`).
  */
 import { createExpect, turnFromDump, type Check, type Turn } from "@mercury-fw/cli/e2e";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Plugin } from "@mercury-fw/plugin-types";
-import type { Fixture, Fixtures, RunCli, Split, Suite, SuiteRun, Task } from "./contract.ts";
+import type { Bench, Composition, Fixture, Fixtures, Split, Suite, SuiteRun, Task } from "./contract.ts";
 import { createFakeCli } from "./fixtures.ts";
 import type { ModelEntry } from "./models.ts";
 import { skillNames, withSkillIn, type SkillState } from "./skill-override.ts";
@@ -21,12 +24,13 @@ export type Conversation = {
 };
 
 export type HarnessDeps = {
-  /** Opens a conversation with Mercury running only `plugins` on `model`, on the vault at `vaultPath`. */
-  open: (plugins: Plugin[], vaultPath: string, model: ModelEntry) => Promise<Conversation>;
-  makeVault: () => Promise<string>;
-  /** Writes `files` (vault-relative path to content) into the vault at `vaultPath`. */
-  seedVault: (vaultPath: string, files: Record<string, string>) => Promise<void>;
-  removeVault: (path: string) => Promise<void>;
+  /** Opens a conversation with Mercury made of `composition` alone on `model`, its data under `dir`. */
+  open: (composition: Composition, dir: string, model: ModelEntry) => Promise<Conversation>;
+  /** Makes a task's folder, and returns its path. */
+  makeDir: () => Promise<string>;
+  /** Writes `files` (path in the folder to content) into the folder `dir`. */
+  writeFiles: (dir: string, files: Record<string, string>) => Promise<void>;
+  removeDir: (dir: string) => Promise<void>;
   /** Milliseconds. */
   now: () => number;
 };
@@ -42,8 +46,8 @@ export type TaskResult = {
   soft: number;
   checks: Check[];
   turns: SentTurn[];
-  /** The commands no fixture answered, each as its argv. */
-  unmatched: string[][];
+  /** The requests the suite's stand-ins had no answer for, in words, in order. */
+  misses: string[];
   seconds: number;
   /** Why the task stopped before its checks, when it did. */
   error?: string;
@@ -55,7 +59,7 @@ const SAFE_ID = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 /** The tasks to run: those of `split` when given, those named in `ids` in
  * their order when given, every task otherwise. Throws on a task id that's
  * repeated or unsafe as a file name, on a task that can't run (no turns, a
- * first turn needing one before it, a vault note outside the vault), and on an
+ * first turn needing one before it, a file outside its folder), and on an
  * id that isn't there or is named twice. */
 export function selectTasks(tasks: Task[], { split, ids }: { split?: Split; ids?: string[] }): Task[] {
   const byId = new Map<string, Task>();
@@ -64,8 +68,8 @@ export function selectTasks(tasks: Task[], { split, ids }: { split?: Split; ids?
     if (byId.has(t.id)) throw new Error(`two tasks have the id "${t.id}"`);
     if (t.turns.length === 0) throw new Error(`the task "${t.id}" has no turns`);
     if (typeof t.turns[0] !== "string") throw new Error(`the task "${t.id}" starts with a function turn, which needs a turn before it`);
-    const outside = Object.keys(t.vault ?? {}).find((p) => p.startsWith("/") || p.split("/").includes(".."));
-    if (outside !== undefined) throw new Error(`the task "${t.id}" has a vault note outside the vault: ${outside}`);
+    const outside = Object.keys(t.files ?? {}).find((p) => p.startsWith("/") || p.split("/").includes(".."));
+    if (outside !== undefined) throw new Error(`the task "${t.id}" has a file outside its folder: ${outside}`);
     byId.set(t.id, t);
   }
   const inSplit = split === undefined ? tasks : tasks.filter((t) => t.split === split);
@@ -95,39 +99,46 @@ function score(checks: Check[]): { hard: 0 | 1; soft: number } {
 /** The skills' states in a run, by skill name: the skills not named keep their own. */
 export type SkillStates = Record<string, SkillState>;
 
-/** The plugins `suite` builds on `runCliFn`, their skills in `states`.
- * Throws when it builds none, two with one name, or `states` names a skill
+/** A bench for composing outside a task, to read the plugins' skills: nothing runs on it, and its folder isn't there. */
+const NO_TASK: Bench = {
+  runCli: async () => ({ ok: false, exitCode: 1, error: "no CLI outside a task" }),
+  miss: () => {},
+  dir: join(tmpdir(), "model-bench-no-task"),
+};
+
+/** Every plugin of `composition`, the one keeping the conversation last. */
+export const pluginsOf = ({ plugins, conversation }: Composition): Plugin[] => (conversation === undefined ? plugins : [...plugins, conversation]);
+
+/** What `suite` composes on `bench`, the plugins' skills in `states`.
+ * Throws when it has no plugin, two with one name, or `states` names a skill
  * no plugin has. */
-export function buildPlugins(suite: Suite, runCliFn: RunCli, states: SkillStates): Plugin[] {
-  let plugins = suite.plugins(runCliFn);
-  if (plugins.length === 0) throw new Error("the suite builds no plugin");
+export function composeSuite(suite: Suite, states: SkillStates, bench: Bench = NO_TASK): Composition {
+  const composition = suite.compose(bench);
+  if (composition.plugins.length === 0) throw new Error("the suite composes no plugin");
+  let plugins = pluginsOf(composition);
   const twice = plugins.find((p, i) => plugins.findIndex((q) => q.name === p.name) !== i);
-  if (twice !== undefined) throw new Error(`the suite builds two plugins named "${twice.name}"`);
+  if (twice !== undefined) throw new Error(`the suite composes two plugins named "${twice.name}"`);
   for (const [skill, state] of Object.entries(states)) plugins = withSkillIn(plugins, skill, state);
-  return plugins;
+  const count = composition.plugins.length;
+  return { ...composition, plugins: plugins.slice(0, count), ...(composition.conversation === undefined ? {} : { conversation: plugins[count]! }) };
 }
 
-/** Runs `task` with the plugins `suite` builds, their skills in `states`. */
+/** Runs `task` on what `suite` composes for it, the plugins' skills in `states`. */
 async function runTask(suite: Suite, task: Task, states: SkillStates, model: ModelEntry, deps: HarnessDeps): Promise<TaskResult> {
   const started = deps.now();
-  // The fixture factories are the task's own code: one that throws fails its task, below, not the batch.
-  let fixtures: Fixture[] = [];
-  let fixturesError: unknown;
-  try {
-    fixtures = [...fixturesOf(task.fixtures), ...fixturesOf(suite.fixtures)];
-  } catch (err) {
-    fixturesError = err;
-  }
-  const cli = createFakeCli(fixtures);
-  const plugins = buildPlugins(suite, cli.run, states);
+  const misses: string[] = [];
+  const miss = (what: string) => void misses.push(what);
   const turns: SentTurn[] = [];
   let checks: Check[];
   let error: string | undefined;
-  const vault = await deps.makeVault();
+  const dir = await deps.makeDir();
   try {
-    if (fixturesError !== undefined) throw fixturesError;
-    if (task.vault !== undefined) await deps.seedVault(vault, task.vault);
-    const conversation = await deps.open(plugins, vault, model);
+    // The fixtures and the composition are the suite's own code: one that
+    // throws here fails its task, not the batch.
+    const cli = createFakeCli([...fixturesOf(task.fixtures), ...fixturesOf(suite.fixtures)], miss);
+    const composition = composeSuite(suite, states, { runCli: cli.run, miss, dir });
+    if (task.files !== undefined) await deps.writeFiles(dir, task.files);
+    const conversation = await deps.open(composition, dir, model);
     try {
       for (const text of task.turns) {
         const sent = typeof text === "string" ? text : text(turns.at(-1)!);
@@ -141,7 +152,7 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, model: Mod
       await conversation.close();
     }
     const skills: SuiteRun["skills"] = {};
-    for (const name of skillNames(suite.plugins(cli.run))) {
+    for (const name of skillNames(pluginsOf(composeSuite(suite, {})))) {
       const state = states[name] ?? "on";
       skills[name] = typeof state === "string" ? state : "candidate";
     }
@@ -158,7 +169,7 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, model: Mod
     error = messageOf(err);
     checks = [{ label: `run failed: ${error}`, ok: false }];
   } finally {
-    await deps.removeVault(vault);
+    await deps.removeDir(dir);
   }
   const { hard, soft } = error === undefined ? score(checks) : { hard: 0 as const, soft: 0 };
   return {
@@ -169,7 +180,7 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, model: Mod
     soft,
     checks,
     turns,
-    unmatched: cli.unmatched(),
+    misses,
     seconds: (deps.now() - started) / 1000,
     ...(error === undefined ? {} : { error }),
   };
@@ -177,7 +188,7 @@ async function runTask(suite: Suite, task: Task, states: SkillStates, model: Mod
 
 /** Runs `tasks` one after the other on `model`, with the suite's plugins' skills in
  * `states`, handing the results so far to `onResult` after each. A task that
- * fails is scored 0, never stops the batch; plugins that can't be built as
+ * fails is scored 0, never stops the batch; plugins that can't be composed as
  * asked (none, two with one name, a state for a skill none has) stop it
  * before any turn. */
 export async function runBatch(
@@ -188,7 +199,7 @@ export async function runBatch(
   deps: HarnessDeps,
   onResult: (soFar: TaskResult[]) => Promise<void> = async () => {},
 ): Promise<TaskResult[]> {
-  buildPlugins(suite, createFakeCli([]).run, states);
+  composeSuite(suite, states);
   const results: TaskResult[] = [];
   for (const task of tasks) {
     results.push(await runTask(suite, task, states, model, deps));

@@ -4,7 +4,7 @@
  * and the table gives, per task type and in total, the success rate with its
  * 95% interval (a bootstrap over tasks), the boxes, the soft score and the
  * time a task took; then the unstable and never-solved tasks, whether the run
- * can be trusted at all (commands no fixture answered, tasks that couldn't
+ * can be trusted at all (requests the stand-ins had no answer for, tasks that couldn't
  * run), and a legend, so the card means the same thing wherever it's pasted.
  */
 import type { RunConditions } from "./conditions.ts";
@@ -39,8 +39,8 @@ export type Scorecard = {
   unstable: Array<{ id: string; passes: number; runs: number }>;
   /** The tasks that never passed, in the run's order. */
   neverSolved: string[];
-  /** Commands no fixture answered, over every result. */
-  unmatched: number;
+  /** Requests the suite's stand-ins had no answer for, over every result. */
+  misses: number;
   /** Results of tasks that couldn't run. */
   errors: number;
 };
@@ -85,7 +85,7 @@ export function scorecard(results: RunResult[]): Scorecard {
     repeats: Math.max(...tasks.map((t) => t.runs)),
     unstable: tasks.filter((t) => t.passes > 0 && t.passes < t.runs).map(({ id, passes, runs }) => ({ id, passes, runs })),
     neverSolved: tasks.filter((t) => t.passes === 0).map((t) => t.id),
-    unmatched: results.reduce((sum, r) => sum + r.unmatched.length, 0),
+    misses: results.reduce((sum, r) => sum + r.misses.length, 0),
     errors: results.filter((r) => r.error !== undefined).length,
   };
 }
@@ -139,8 +139,8 @@ export function formatScorecard({ suite, setup, conditions, results }: Scorecard
   ];
   if (card.unstable.length > 0) lines.push(`Unstable (mixed): ${capped(card.unstable.map((u) => `${u.id} (${u.passes}/${u.runs})`))}`);
   if (card.neverSolved.length > 0) lines.push(`Never solved: ${capped(card.neverSolved)}`);
-  const validity = `Validity: ${plural(card.unmatched, "command")} without a fixture · ${plural(card.errors, "task")} that couldn't run`;
-  lines.push(card.unmatched + card.errors > 0 ? `${validity}: the scores say as much about the suite or the endpoint as about the model` : validity);
+  const validity = `Validity: ${plural(card.misses, "request")} without an answer · ${plural(card.errors, "task")} that couldn't run`;
+  lines.push(card.misses + card.errors > 0 ? `${validity}: the scores say as much about the suite or the endpoint as about the model` : validity);
   lines.push(
     "",
     "Success   tasks solved whole (every check), mean over repeats, [95% interval]",

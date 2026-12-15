@@ -30,7 +30,7 @@ const passed: TaskResult = {
       seconds: 3,
     },
   ],
-  unmatched: [],
+  misses: [],
   seconds: 3,
 };
 
@@ -48,7 +48,7 @@ const failed: TaskResult = {
     { sent: "How many open in DSK?", calls: [], answer: "2", seconds: 1 },
     { sent: "And now?", calls: [], answer: "Two are open.", seconds: 1 },
   ],
-  unmatched: [["jira", "issue", "frobnicate"]],
+  misses: ["jira issue frobnicate"],
 };
 
 describe("conversationOf", () => {
@@ -61,10 +61,10 @@ describe("conversationOf", () => {
     ]);
   });
 
-  test("a failed check carries its detail, and the commands no fixture answered are listed", () => {
+  test("a failed check carries its detail, and the requests the stand-ins couldn't answer are listed", () => {
     expect(conversationOf(failed).at(-1)).toEqual({
       role: "system",
-      content: 'checks:\n[pass] searches again\n[FAIL] the answer says 1 (answer: "Two are open.")\ncommands the fake service didn\'t know: jira issue frobnicate',
+      content: 'checks:\n[pass] searches again\n[FAIL] the answer says 1 (answer: "Two are open.")\nrequests the fake service had no answer for: jira issue frobnicate',
     });
   });
 

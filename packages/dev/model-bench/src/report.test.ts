@@ -10,7 +10,7 @@ const result = (over: Partial<TaskResult>): TaskResult => ({
   soft: 1,
   checks: [{ label: "a jiraCommand call", ok: true }],
   turns: [],
-  unmatched: [],
+  misses: [],
   seconds: 3.26,
   ...over,
 });
@@ -41,13 +41,13 @@ describe("formatReport", () => {
     ]);
   });
 
-  test("the commands no fixture answered, quoted as typed", () => {
-    const lines = formatReport([result({ unmatched: [["issue", "search", "--jql", "project = KAN"], ["sprint", "list"]] })]);
+  test("what the suite's stand-ins couldn't answer", () => {
+    const lines = formatReport([result({ misses: ['jira issue search --jql "project = KAN"', "GET /sprints"] })]);
     expect(lines).toEqual([
       "t1 (train, search): passed, 1/1 checks, 3.3s",
       "  ✓ a jiraCommand call",
-      '  no fixture for: issue search --jql "project = KAN"',
-      "  no fixture for: sprint list",
+      '  no answer for: jira issue search --jql "project = KAN"',
+      "  no answer for: GET /sprints",
     ]);
   });
 
@@ -72,7 +72,7 @@ describe("exitCodeFor", () => {
 
 // With --repeat a task appears once a repeat: unlabelled, the lines couldn't be told apart.
 describe("formatReport with repeats", () => {
-  const result = (repeat: number, hard: 0 | 1) => ({ id: "a", split: "train" as const, taskType: "t", hard, soft: hard, checks: [], turns: [], unmatched: [], seconds: 1, repeat });
+  const result = (repeat: number, hard: 0 | 1) => ({ id: "a", split: "train" as const, taskType: "t", hard, soft: hard, checks: [], turns: [], misses: [], seconds: 1, repeat });
 
   test("each task line says its repeat when the run had several", () => {
     const lines = formatReport([result(1, 1), result(2, 0)]);

@@ -34,15 +34,20 @@ describe("suitePath", () => {
 
 describe("loadSuite", () => {
   test("loads the default export", async () => {
-    writeSuite("demo", `export default { plugins: () => [], fixtures: [], tasks: [{ id: "a" }] };`);
+    writeSuite("demo", `export default { compose: () => ({ plugins: [] }), fixtures: [], tasks: [{ id: "a" }] };`);
     const suite = await loadSuite("demo", dir);
-    expect(typeof suite.plugins).toBe("function");
+    expect(typeof suite.compose).toBe("function");
     expect(suite.tasks).toHaveLength(1);
   });
 
   test("loads a suite whose fixtures are made by a function", async () => {
-    writeSuite("fresh", `export default { plugins: () => [], fixtures: () => [], tasks: [] };`);
+    writeSuite("fresh", `export default { compose: () => ({ plugins: [] }), fixtures: () => [], tasks: [] };`);
     expect(typeof (await loadSuite("fresh", dir)).fixtures).toBe("function");
+  });
+
+  test("loads a suite without fixtures: its plugins run no CLI", async () => {
+    writeSuite("api", `export default { compose: () => ({ plugins: [] }), tasks: [] };`);
+    expect((await loadSuite("api", dir)).fixtures).toBeUndefined();
   });
 
   test("a missing suite says where it looked", async () => {
@@ -51,7 +56,7 @@ describe("loadSuite", () => {
 
   test("a default export of the wrong shape is an error saying what's missing", async () => {
     writeSuite("bad", `export default { plugin: () => ({}), fixtures: [], tasks: [] };`);
-    await expect(loadSuite("bad", dir)).rejects.toThrow("the bad suite's index.ts doesn't export a suite: it needs plugins, fixtures and tasks");
+    await expect(loadSuite("bad", dir)).rejects.toThrow("the bad suite's index.ts doesn't export a suite: it needs compose and tasks");
   });
 
   test("a module without a default export is the same error", async () => {

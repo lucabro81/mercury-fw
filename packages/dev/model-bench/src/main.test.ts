@@ -7,7 +7,7 @@ import type { RunConditions, SkillsRan } from "./conditions.ts";
 import type { ModelEntry, RunModel } from "./models.ts";
 import type { Suite, Task } from "./contract.ts";
 import type { HarnessDeps } from "./harness.ts";
-import { compareCommand, runCommand, seedVaultFiles, type CommandDeps, type RunFile } from "./main.ts";
+import { compareCommand, runCommand, writeTaskFiles, type CommandDeps, type RunFile } from "./main.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -24,13 +24,13 @@ const task = (id: string, answerNeeded: string): Task => ({
 });
 
 const suite: Suite = {
-  plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [{ name: "jira", description: "d", body: "b" }] } as unknown as Plugin],
+  compose: () => ({ plugins: [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [{ name: "jira", description: "d", body: "b" }] } as unknown as Plugin] }),
   fixtures: [],
   tasks: [task("a", "done"), task("b", "something else")],
 };
 
 const confluence: Suite = {
-  plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "confluence", skills: [{ name: "confluence", description: "d", body: "c" }] } as unknown as Plugin],
+  compose: () => ({ plugins: [{ apiVersion: PLUGIN_API_VERSION, name: "confluence", skills: [{ name: "confluence", description: "d", body: "c" }] } as unknown as Plugin] }),
   fixtures: [],
   tasks: [task("c1", "done"), task("c2", "done")],
 };
@@ -51,9 +51,9 @@ function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps:
       if (failOpen) throw new Error("model unreachable");
       return { send: async () => ({ steps: [{ content: [{ type: "text", text: "done" }] }], text: "done" }), close: async () => {} };
     },
-    makeVault: async () => join(dir, "vault"),
-    removeVault: async () => {},
-    seedVault: async () => {},
+    makeDir: async () => join(dir, "task"),
+    removeDir: async () => {},
+    writeFiles: async () => {},
     now: () => 0,
   };
   const conditions = async (skills: SkillsRan, name: string, model: RunModel) => {
@@ -73,9 +73,9 @@ type Written = { conditions: RunConditions | null; results: Array<{ id: string; 
 const readFile = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Written;
 const readJson = (path: string) => readFile(path).results;
 
-describe("seedVaultFiles", () => {
-  test("writes each note at its path in the vault, folders made as needed", async () => {
-    await seedVaultFiles(dir, { "curated/jira-projects.md": "the shop: WEB", "curated/deep/note.md": "x" });
+describe("writeTaskFiles", () => {
+  test("writes each file at its path in the task's folder, folders made as needed", async () => {
+    await writeTaskFiles(dir, { "curated/jira-projects.md": "the shop: WEB", "curated/deep/note.md": "x" });
     expect(readFileSync(join(dir, "curated/jira-projects.md"), "utf8")).toBe("the shop: WEB");
     expect(readFileSync(join(dir, "curated/deep/note.md"), "utf8")).toBe("x");
   });
@@ -141,9 +141,9 @@ describe("runCommand", () => {
     let body: string | undefined;
     const { deps: d } = deps();
     const open = d.harness.open;
-    d.harness.open = async (plugins, vault, model) => {
-      body = plugins[0]?.skills?.[0]?.body;
-      return open(plugins, vault, model);
+    d.harness.open = async (composition, dir, model) => {
+      body = composition.plugins[0]?.skills?.[0]?.body;
+      return open(composition, dir, model);
     };
     await runCommand({ suites: ["jira"], models: ["q"], setups: [`jira=${skill}`], ids: ["a"], out: join(dir, "out") }, d);
     expect(body).toBe("candidate body");
@@ -165,9 +165,9 @@ describe("runCommand", () => {
     let skills: string[] | undefined;
     const d = deps();
     const open = d.deps.harness.open;
-    d.deps.harness.open = async (plugins, vault, model) => {
-      skills = plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
-      return open(plugins, vault, model);
+    d.deps.harness.open = async (composition, dir, model) => {
+      skills = composition.plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name));
+      return open(composition, dir, model);
     };
     await runCommand({ suites: ["jira"], models: ["q"], setups: ["jira=off"], ids: ["a"], out: join(dir, "out") }, d.deps);
     expect(skills).toEqual([]);
@@ -192,9 +192,9 @@ describe("runCommand", () => {
     const opened: ModelEntry[] = [];
     const d = deps();
     const open = d.deps.harness.open;
-    d.deps.harness.open = async (plugins, vault, model) => {
+    d.deps.harness.open = async (composition, dir, model) => {
       opened.push(model);
-      return open(plugins, vault, model);
+      return open(composition, dir, model);
     };
     await runCommand({ suites: ["jira"], models: ["q"], ids: ["a"], out: join(dir, "out") }, d.deps);
     expect(opened).toEqual([ENTRY]);
@@ -247,7 +247,7 @@ describe("runCommand", () => {
 });
 
 /** A finished result of `id` in repeat 1, as a combination's file keeps it. */
-const kept = (id: string, over: Record<string, unknown> = {}) => ({ id, split: "train", taskType: "t", hard: 1, soft: 1, checks: [], turns: [], unmatched: [], seconds: 1, repeat: 1, ...over });
+const kept = (id: string, over: Record<string, unknown> = {}) => ({ id, split: "train", taskType: "t", hard: 1, soft: 1, checks: [], turns: [], misses: [], seconds: 1, repeat: 1, ...over });
 
 describe("runCommand, the matrix", () => {
   /** Deps recording each conversation as [suite's plugin, model key, skills]. */
@@ -255,9 +255,9 @@ describe("runCommand, the matrix", () => {
     const d = deps();
     const opened: Array<[string, string, string[]]> = [];
     const open = d.deps.harness.open;
-    d.deps.harness.open = async (plugins, vault, model) => {
-      opened.push([plugins[0]!.name, model.key, plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name))]);
-      return open(plugins, vault, model);
+    d.deps.harness.open = async (composition, dir, model) => {
+      opened.push([composition.plugins[0]!.name, model.key, composition.plugins.flatMap((p) => (p.skills ?? []).map((s) => s.name))]);
+      return open(composition, dir, model);
     };
     return { ...d, opened };
   }
@@ -426,9 +426,9 @@ describe("runCommand, the matrix", () => {
   test("exits 1 when a task of any combination couldn't run", async () => {
     const d = deps();
     const open = d.deps.harness.open;
-    d.deps.harness.open = async (plugins, vault, model) => {
+    d.deps.harness.open = async (composition, dir, model) => {
       if (model.key === "other") throw new Error("model unreachable");
-      return open(plugins, vault, model);
+      return open(composition, dir, model);
     };
     expect(await runCommand({ suites: ["jira"], models: ["q", "other"], out: join(dir, "out") }, d.deps)).toBe(1);
   });
@@ -458,7 +458,7 @@ describe("compareCommand", () => {
   /** A run file of two tasks, `pass` saying which passed. */
   const file = (name: string, skill: string, pass: [boolean, boolean]) => {
     const path = join(dir, name);
-    const results = (["count-1", "count-2"] as const).map((id, i) => ({ id, split: "test" as const, taskType: "count", hard: pass[i] ? (1 as const) : (0 as const), soft: 0, checks: [], turns: [], unmatched: [], seconds: 1, repeat: 1 }));
+    const results = (["count-1", "count-2"] as const).map((id, i) => ({ id, split: "test" as const, taskType: "count", hard: pass[i] ? (1 as const) : (0 as const), soft: 0, checks: [], turns: [], misses: [], seconds: 1, repeat: 1 }));
     writeFileSync(path, JSON.stringify({ conditions: { ...CONDITIONS, skills: { jira: skill } }, results } satisfies RunFile));
     return path;
   };

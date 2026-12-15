@@ -1,7 +1,7 @@
 /**
  * What the commands do. The real pieces (the suites from this app's suites
  * folder, the models from models.yaml, conversations with a composed Mercury,
- * a throwaway vault per task) are the default dependencies; a test hands in
+ * a throwaway folder per task) are the default dependencies; a test hands in
  * its own.
  */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { compareRuns, formatComparison } from "./compare.ts";
 import { collectConditions, conditionsDiffer, type RunConditions, type SkillsRan } from "./conditions.ts";
 import type { Suite, Task } from "./contract.ts";
-import { buildPlugins, runBatch, selectTasks, type HarnessDeps, type SkillStates, type TaskResult } from "./harness.ts";
+import { composeSuite, pluginsOf, runBatch, selectTasks, type HarnessDeps, type SkillStates, type TaskResult } from "./harness.ts";
 import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
 import { comboName, formatDuration, formatSummary, missingPairs, setupSlug, stamp, type SummaryRow } from "./matrix.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
@@ -51,11 +51,11 @@ async function git(args: string[]): Promise<string> {
   return out;
 }
 
-/** Writes `files` (vault-relative path to content) into the vault at `vault`, folders made as needed. */
-export async function seedVaultFiles(vault: string, files: Record<string, string>): Promise<void> {
+/** Writes `files` (path in the folder to content) into a task's folder `dir`, folders made as needed. */
+export async function writeTaskFiles(dir: string, files: Record<string, string>): Promise<void> {
   for (const [path, content] of Object.entries(files)) {
-    await mkdir(dirname(join(vault, path)), { recursive: true });
-    await writeFile(join(vault, path), content);
+    await mkdir(dirname(join(dir, path)), { recursive: true });
+    await writeFile(join(dir, path), content);
   }
 }
 
@@ -66,9 +66,9 @@ const realDeps: CommandDeps = {
   showModel: (entry) => showModel(entry),
   harness: {
     open: openMercuryConversation,
-    makeVault: () => mkdtemp(join(tmpdir(), "model-bench-vault-")),
-    seedVault: (vault, files) => seedVaultFiles(vault, files),
-    removeVault: (path) => rm(path, { recursive: true, force: true }),
+    makeDir: () => mkdtemp(join(tmpdir(), "model-bench-task-")),
+    writeFiles: writeTaskFiles,
+    removeDir: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
   conditions: (skills, name, model) => collectConditions(skills, dirname(suitePath(name)), { git, model, suite: name }),
@@ -80,9 +80,6 @@ const realDeps: CommandDeps = {
 /** Writes `file` to `path` as JSON. */
 const writeRun = (path: string, file: RunFile) => writeFile(path, `${JSON.stringify(file, null, 2)}\n`);
 
-/** A CLI runner for building plugins outside a task: nothing runs on it. */
-const noCli = async () => ({ ok: false as const, exitCode: 1, error: "no CLI" });
-
 /** A file's text, undefined when there's no such file. */
 const readIfThere = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).text() : undefined);
 
@@ -90,7 +87,7 @@ const readIfThere = async (path: string) => ((await Bun.file(path).exists()) ? B
  * `--setup` resolved against the suite's skills. Throws before any task on
  * what can't run. */
 async function statesFor(suite: Suite, opts: RunOptions): Promise<SkillStates[]> {
-  const plugins = buildPlugins(suite, noCli, {});
+  const plugins = pluginsOf(composeSuite(suite, {}));
   const states: SkillStates[] = [];
   for (const setup of parseSetups(opts.setups ?? [])) states.push(await resolveSetup(setup, skillNames(plugins), readIfThere));
   return states;
@@ -98,9 +95,9 @@ async function statesFor(suite: Suite, opts: RunOptions): Promise<SkillStates[]>
 
 /** Each skill of the suite as it runs in `states`: out, or the body it has. */
 function skillsRan(suite: Suite, states: SkillStates): SkillsRan {
-  const skills = buildPlugins(suite, noCli, states).flatMap((p) => p.skills ?? []);
+  const skills = pluginsOf(composeSuite(suite, states)).flatMap((p) => p.skills ?? []);
   const ran: SkillsRan = {};
-  for (const name of skillNames(buildPlugins(suite, noCli, {}))) {
+  for (const name of skillNames(pluginsOf(composeSuite(suite, {})))) {
     const skill = skills.find((s) => s.name === name);
     ran[name] = skill === undefined ? "off" : { body: skill.body };
   }

@@ -1,12 +1,9 @@
 /**
  * A batch's results task by task, as the `run` command prints them before
- * the scorecard: every task with its checks and the commands no fixture
- * answered.
+ * the scorecard: every task with its checks and the requests the suite's
+ * stand-ins had no answer for.
  */
 import type { TaskResult } from "./harness.ts";
-
-/** An argv as typed: arguments with spaces quoted. */
-const asTyped = (args: string[]) => args.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(" ");
 
 /** The exit code of a batch: 1 when no task ran or one couldn't run (its 0
  * says nothing about the skill), 0 otherwise, whatever the tasks scored. */
@@ -23,7 +20,7 @@ export function formatReport(results: Array<TaskResult & { repeat?: number }>): 
     const passed = r.checks.filter((c) => c.ok).length;
     lines.push(`${r.id}${repeated ? ` #${r.repeat ?? 1}` : ""} (${r.split}, ${r.taskType}): ${r.hard === 1 ? "passed" : "FAILED"}, ${passed}/${r.checks.length} checks, ${r.seconds.toFixed(1)}s`);
     for (const c of r.checks) lines.push(`  ${c.ok ? "✓" : "✗"} ${c.label}${c.ok || c.detail === undefined ? "" : `: ${c.detail}`}`);
-    for (const args of r.unmatched) lines.push(`  no fixture for: ${asTyped(args)}`);
+    for (const what of r.misses) lines.push(`  no answer for: ${what}`);
   }
   return lines;
 }

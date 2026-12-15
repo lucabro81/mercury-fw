@@ -24,8 +24,8 @@ export function suitePath(name: string, dir: string = SUITES_DIR): string {
 function isSuite(value: unknown): value is Suite {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Record<string, unknown>;
-  const fixtures = Array.isArray(s.fixtures) || typeof s.fixtures === "function";
-  return typeof s.plugins === "function" && fixtures && Array.isArray(s.tasks);
+  const fixtures = s.fixtures === undefined || Array.isArray(s.fixtures) || typeof s.fixtures === "function";
+  return typeof s.compose === "function" && fixtures && Array.isArray(s.tasks);
 }
 
 /** The suite `name`, the default export of its `index.ts` in `dir`. */
@@ -34,7 +34,7 @@ export async function loadSuite(name: string, dir: string = SUITES_DIR): Promise
   if (!existsSync(path)) throw new Error(`no suite "${name}": no ${path}`);
   const module = (await import(path)) as { default?: unknown };
   if (!isSuite(module.default)) {
-    throw new Error(`the ${name} suite's index.ts doesn't export a suite: it needs plugins, fixtures and tasks`);
+    throw new Error(`the ${name} suite's index.ts doesn't export a suite: it needs compose and tasks`);
   }
   return module.default;
 }

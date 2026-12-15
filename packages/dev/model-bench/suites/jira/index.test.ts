@@ -361,7 +361,7 @@ describe("the Jira suite", () => {
   // The sizes the comparison needs (the bench's README, "Measuring a difference"):
   // fewer test or val tasks can't tell a 10-point gain from noise.
   test("the wiki note goes to exactly the tasks that look a project up in it", () => {
-    expect(suite.tasks.filter((t) => t.vault !== undefined).map((t) => t.id).sort()).toEqual(["h-wiki-hit", "h-wiki-hit-backoffice", "h-wiki-hit-it"]);
+    expect(suite.tasks.filter((t) => t.files !== undefined).map((t) => t.id).sort()).toEqual(["h-wiki-hit", "h-wiki-hit-backoffice", "h-wiki-hit-it"]);
   });
 
   test("at least 50 test tasks and 30 val tasks", () => {
@@ -376,9 +376,12 @@ describe("the Jira suite", () => {
     for (const t of suite.tasks) expect(trained.has(t.taskType)).toBe(true);
   });
 
-  test("the one plugin builds with the jira skill in it, behind the formatter", () => {
-    const plugins = suite.plugins(async () => ({ ok: true, data: {} }));
-    expect(plugins).toHaveLength(1);
+  // Its tasks of several turns ran without the turns before them, and the ones whose
+  // wiki has a note without a wiki, while the suite composed the Jira plugin alone (#304).
+  test("composes the jira plugin with its skill, a wiki in the task's folder and the conversation", () => {
+    const { plugins, conversation } = suite.compose({ runCli: async () => ({ ok: true, data: {} }), miss: () => {}, dir: "/tmp/task" });
+    expect(plugins.map((p) => p.name)).toEqual(["jira", "wiki"]);
+    expect(conversation?.name).toBe("conversation-window");
     const plugin = plugins[0]!;
     expect(plugin.skills?.map((s) => s.name)).toEqual(["jira"]);
     expect(typeof plugin.build).toBe("function");

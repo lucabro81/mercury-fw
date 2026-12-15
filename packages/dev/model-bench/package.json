@@ -11,12 +11,15 @@
   },
   "comment:shape": "The model bench: runs a suite's tasks as real Mercury turns against fixtures standing in for the plugins' CLIs, to score a model, train a skill with SkillOpt and tell a difference from noise. See README.md.",
   "dependencies": {
+    "@mercury-fw/channel-types": "workspace:*",
     "@mercury-fw/cli": "workspace:*",
     "@mercury-fw/cli-engine": "workspace:*",
+    "@mercury-fw/conversation-window": "workspace:*",
     "@mercury-fw/core": "workspace:*",
     "@mercury-fw/formatter": "workspace:*",
     "@mercury-fw/plugin-jira": "workspace:*",
     "@mercury-fw/plugin-types": "workspace:*",
+    "@mercury-fw/wiki": "workspace:*",
     "commander": "^15.0.0"
   },
   "devDependencies": {

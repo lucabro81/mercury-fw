@@ -16,7 +16,7 @@ const person = (name: string, accountId: string) => new RegExp(`${name}|${accoun
 
 /** The note mapping informal project names, for the tasks whose wiki already has it. */
 const PROJECT_NOTE = {
-  "curated/jira-projects.md":
+  "wiki/curated/jira-projects.md":
     "# Jira projects\n\nWhat people call the Jira projects, and their keys.\n\n- the shop, il negozio: WEB (Storefront)\n- the backoffice: OPS (Platform Operations)\n",
 };
 
@@ -363,4 +363,4 @@ export const HARD_TASKS: Task[] = [
 ];
 
 /** The tasks whose wiki starts with the note on informal project names. */
-for (const t of HARD_TASKS) if (t.id.startsWith("h-wiki-hit")) t.vault = PROJECT_NOTE;
+for (const t of HARD_TASKS) if (t.id.startsWith("h-wiki-hit")) t.files = PROJECT_NOTE;

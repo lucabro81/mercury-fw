@@ -107,7 +107,7 @@ describe("trainCommand", () => {
 
   const task = (id: string, split: Task["split"]): Task => ({ id, split, taskType: "count", turns: [`question ${id}`], check: () => {} });
   const suite: Suite = {
-    plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL] } as unknown as Plugin],
+    compose: () => ({ plugins: [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL] } as unknown as Plugin] }),
     fixtures: [],
     tasks: [task("a", "train"), task("b", "val"), task("c", "test")],
   };
@@ -191,7 +191,7 @@ describe("trainCommand", () => {
 
   test("--skill picks the skill when the suite's plugins have several; it's required then, and refused when unknown", async () => {
     const other = { name: "jql", description: "Write JQL.", body: "# JQL\n\nQuote values." };
-    const two: Suite = { ...suite, plugins: () => [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL, other] } as unknown as Plugin] };
+    const two: Suite = { ...suite, compose: () => ({ plugins: [{ apiVersion: PLUGIN_API_VERSION, name: "jira", skills: [SKILL, other] } as unknown as Plugin] }) };
     const { d } = deps();
     d.loadSuite = async () => two;
     await expect(trainCommand({ suite: "jira", model: "q", out: join(dir, "none") }, d)).rejects.toThrow("the suite's plugins have several skills (jira, jql): name one with --skill");
