@@ -39,6 +39,7 @@
     "packages/tools/*",
     "packages/memory/*",
     "packages/formatters/*",
+    "packages/dev/*",
     "packages/libs/*",
     "packages/config/*"
   ]
