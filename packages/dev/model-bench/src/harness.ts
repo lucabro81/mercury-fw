@@ -12,6 +12,7 @@ import { createExpect, turnFromDump, type Check, type Turn } from "@mercury-fw/c
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Plugin } from "@mercury-fw/plugin-types";
+import { applySuiteEnv } from "./clean-env.ts";
 import type { Bench, Composition, Fixture, Fixtures, Split, Suite, SuiteRun, Task } from "./contract.ts";
 import { createFakeCli } from "./fixtures.ts";
 import type { ModelEntry } from "./models.ts";
@@ -109,10 +110,12 @@ const NO_TASK: Bench = {
 /** Every plugin of `composition`, the one keeping the conversation last. */
 export const pluginsOf = ({ plugins, conversation }: Composition): Plugin[] => (conversation === undefined ? plugins : [...plugins, conversation]);
 
-/** What `suite` composes on `bench`, the plugins' skills in `states`.
+/** What `suite` composes on `bench`, the plugins' skills in `states`, the
+ * environment left with the suite's own values for the plugins to build on.
  * Throws when it has no plugin, two with one name, or `states` names a skill
  * no plugin has. */
 export function composeSuite(suite: Suite, states: SkillStates, bench: Bench = NO_TASK): Composition {
+  applySuiteEnv(suite.env);
   const composition = suite.compose(bench);
   if (composition.plugins.length === 0) throw new Error("the suite composes no plugin");
   let plugins = pluginsOf(composition);

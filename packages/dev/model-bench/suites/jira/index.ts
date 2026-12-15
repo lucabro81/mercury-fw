@@ -20,6 +20,8 @@ import { jiraFixtures, makeWorld } from "./world.ts";
 const jiraIssueLine = (issue: JiraDisplays["issue-list"]) => `${issue.key} ${issue.status ? `[${issue.status}] ` : ""}${issue.summary}\n${issue.url}`;
 
 export default {
+  // Where the issue links point: the plugin builds only with one.
+  env: { JIRA_SITE_URL: "https://example.atlassian.net" },
   compose: ({ runCli, dir }) => ({
     plugins: [
       formatterPlugin(createJiraPlugin({ runCliFn: runCli }), formatter<JiraDisplays>({ "issue-list": { item: jiraIssueLine, empty: "No matching issues." } })),

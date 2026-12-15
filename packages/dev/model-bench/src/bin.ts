@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 /**
- * The `model-bench` executable. It runs with a throwaway home: composing
+ * What `mfw bench` runs. It runs with a throwaway home: composing
  * Mercury links the plugins' CLI logins into the home folder, and a training
  * run must never touch the real one. The uv runs (train, update-skillopt) get
  * the real one back, where uv keeps its cache and its Pythons.
  */
+import "./clean-env-first.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
