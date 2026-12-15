@@ -92,6 +92,10 @@ stays in the model's instructions; the body loads only when the model asks for i
 to be. A good one says which tool to call first, never to guess an id, what to do on `ok: false`, and gives a couple
 of examples. The `tool` scaffold has one.
 
+Whether the skill helps your model is something to measure, not to guess: the
+[model bench](../../plugins/model-bench/) runs a list of requests on a model with the skill and without it, the service
+behind your plugin made up, and says how many it got right each time.
+
 ## The `mercury` block of `package.json`
 
 A plugin running a command-line program says two things about it in its `package.json`, under `mercury`:

@@ -48,6 +48,8 @@ describe("repoCatalog, on this repo", () => {
       "store-qdrant",
       "trace-jsonl",
       "formatter",
+      "bench-jira",
+      "model-bench",
     ]);
   });
 

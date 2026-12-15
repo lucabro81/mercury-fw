@@ -144,6 +144,12 @@ describe("readmePage", () => {
     expect(page).toContain("[Atlassian](https://developer.atlassian.com/)");
   });
 
+  // The image installs without devDependencies: a plain bun add would put the bench in it.
+  test("a package for development only is added as a devDependency", () => {
+    const bench = { ...jira, package: "@mercury-fw/model-bench", slug: "model-bench", bucket: "dev", group: "Development" };
+    expect(split(readmePage(README, ctx(bench))).body).toContain("```bash\nbun add -d @mercury-fw/model-bench\n```");
+  });
+
   test("the facts come right after the intro: package, version, bun add, variables", () => {
     const { body } = split(readmePage(README, ctx()));
     const intro = body.indexOf("The agent works on Jira");

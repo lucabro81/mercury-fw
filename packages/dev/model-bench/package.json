@@ -1,0 +1,64 @@
+{
+  "name": "@mercury-fw/model-bench",
+  "version": "0.84.0",
+  "type": "module",
+  "description": "Scores how a model copes with tasks on your plugins, with a skill or without it, and trains the skill.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucabro81/mercury-fw.git",
+    "directory": "packages/dev/model-bench"
+  },
+  "files": [
+    "index.ts",
+    "src",
+    "dist",
+    "python/mercury_skillopt",
+    "skillopt.json",
+    "skillopt-defaults.yaml",
+    "CHANGELOG.md",
+    "!**/*.test.ts",
+    "!**/__pycache__"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "mercury-fw-source": "./index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "mercury": {
+    "commands": {
+      "bench": {
+        "script": "src/bin.ts",
+        "description": "scores models on suites of tasks, compares two runs, trains a skill",
+        "runsIn": "host"
+      }
+    },
+    "provides": [
+      "bench"
+    ]
+  },
+  "dependencies": {
+    "@mercury-fw/channel-types": "workspace:*",
+    "@mercury-fw/cli": "workspace:*",
+    "@mercury-fw/cli-engine": "workspace:*",
+    "@mercury-fw/core": "workspace:*",
+    "@mercury-fw/plugin-types": "workspace:*",
+    "commander": "^15.0.0"
+  },
+  "devDependencies": {
+    "@mercury-fw/conversation-window": "workspace:*",
+    "@mercury-fw/typescript-config": "*",
+    "@mercury-fw/wiki": "workspace:*",
+    "@types/bun": "^1.4.2",
+    "typescript": "^6.0.3"
+  }
+}

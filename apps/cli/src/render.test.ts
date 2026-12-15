@@ -128,7 +128,7 @@ describe("renderApp: Dockerfile", () => {
     expect(packs).toBeGreaterThan(-1);
     expect(packs).toBeLessThan(dockerfile.indexOf("RUN bun install --production"));
     const gitignore = renderApp(MINIMAL).get(".gitignore") ?? "";
-    expect(gitignore.split("\n")).toEqual(expect.arrayContaining([".packs/", "e2e/results/"]));
+    expect(gitignore.split("\n")).toEqual(expect.arrayContaining([".packs/", "e2e/results/", "bench/models.yaml"]));
   });
 
   // #147: a local plugin is a workspace under plugins/, there before bun install.
@@ -357,6 +357,17 @@ describe("renderApp: package.json", () => {
     const pkg = JSON.parse(renderApp(EMPTY).get("package.json") ?? "");
     expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0" });
     expect(pkg.trustedDependencies).toBeUndefined();
+  });
+
+  test("what only the development uses goes in devDependencies, out of the config and the image's install", () => {
+    const files = renderApp(input({ packages: ["model-bench", "bench-jira"] }));
+    const pkg = JSON.parse(files.get("package.json") ?? "");
+    expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0" });
+    expect(pkg.devDependencies).toMatchObject({ "@mercury-fw/bench-jira": "^0.1.0", "@mercury-fw/cli": "^0.1.0", "@mercury-fw/model-bench": "^0.1.0" });
+    expect(Object.keys(pkg.devDependencies)).toEqual([...Object.keys(pkg.devDependencies)].sort());
+    expect(pkg.trustedDependencies).toBeUndefined();
+    expect(files.get("mercury.config.ts")).toBe(renderApp(EMPTY).get("mercury.config.ts")!);
+    expect(files.get("README.md")).toContain("- Development: model-bench, bench-jira");
   });
 
   test("each package at the version its manifest says", () => {

@@ -138,7 +138,7 @@ describe("planNewPlugin", () => {
         "];",
       ].join("\n"),
     );
-    expect(writes.get("apps/cli/src/catalog.test.ts")).toContain('      "traces:trace-jsonl",\n      "channels:channel-guest-wifi",\n    ]);');
+    expect(writes.get("apps/cli/src/catalog.test.ts")).toContain('      "dev:bench-jira",\n      "channels:channel-guest-wifi",\n    ]);');
     expect(JSON.parse(writes.get("apps/cli/package.json")!).devDependencies["@mercury-fw/channel-guest-wifi"]).toBe("workspace:*");
     expect([...writes.keys()].filter((p) => p.startsWith("apps/docs/"))).toEqual([]);
   });

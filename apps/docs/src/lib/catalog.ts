@@ -22,6 +22,7 @@ export const GROUPS = [
   { bucket: "stores", label: "Stores" },
   { bucket: "traces", label: "Traces" },
   { bucket: "formatters", label: "Formatters" },
+  { bucket: "dev", label: "Development" },
 ] as const;
 
 /** The folders of `packages/` whose packages aren't added to an app. */

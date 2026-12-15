@@ -77,7 +77,7 @@ function facts(pkg: CatalogPackage, page: string): string {
     `**Package** [\`${pkg.package}\`](https://www.npmjs.com/package/${pkg.package}), **version** ${pkg.version ?? "not published yet"}`,
     "",
     "```bash",
-    `bun add ${pkg.package}`,
+    `bun add ${pkg.bucket === "dev" ? "-d " : ""}${pkg.package}`,
     "```",
   ];
   if (pkg.env.length > 0) {
