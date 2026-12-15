@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { runProgram, type CompareOptions, type RunOptions } from "./program.ts";
 import type { TrainOptions } from "./train.ts";
-import type { UpdateOptions } from "./update-skillopt.ts";
 
 /** Runs `argv` with handlers returning `code` (or throwing `throws`), collecting what each got and what was written. */
 async function parse(argv: string[], { code = 0, throws }: { code?: number; throws?: string } = {}) {
   let received: RunOptions | undefined;
   let compared: CompareOptions | undefined;
   let trained: TrainOptions | undefined;
-  let updated: UpdateOptions | undefined;
   let err = "";
   const answer = async () => {
     if (throws !== undefined) throw new Error(throws);
@@ -29,17 +27,13 @@ async function parse(argv: string[], { code = 0, throws }: { code?: number; thro
         trained = opts;
         return answer();
       },
-      updateSkillOpt: async (opts) => {
-        updated = opts;
-        return answer();
-      },
     },
     { writeErr: (s) => void (err += s), writeOut: () => {} },
   );
-  return { received, compared, trained, updated, exit, err };
+  return { received, compared, trained, exit, err };
 }
 
-describe("model-bench run", () => {
+describe("mfw bench run", () => {
   test("a suite alone: every task, its own skill, a printed report", async () => {
     const { received, exit } = await parse(["run", "jira", "--models", "q"]);
     expect(received).toEqual({ suites: ["jira"], models: ["q"] });
@@ -129,11 +123,11 @@ describe("model-bench run", () => {
   test("no arguments prints the help as an error", async () => {
     const { exit, err } = await parse([]);
     expect(exit).toBe(1);
-    expect(err).toContain("Usage: model-bench");
+    expect(err).toContain("Usage: mfw bench");
   });
 });
 
-describe("model-bench compare", () => {
+describe("mfw bench compare", () => {
   test("two combinations' results files, A and B", async () => {
     const { compared, exit } = await parse(["compare", "results/a.json", "results/b.json"]);
     expect(compared).toEqual({ a: "results/a.json", b: "results/b.json" });
@@ -147,7 +141,7 @@ describe("model-bench compare", () => {
   });
 });
 
-describe("model-bench train", () => {
+describe("mfw bench train", () => {
   test("a suite alone: the defaults, a new folder under results/", async () => {
     const { trained, exit } = await parse(["train", "jira", "--model", "q"]);
     expect([trained, exit]).toEqual([{ suite: "jira", model: "q" }, 0]);
@@ -174,9 +168,3 @@ describe("model-bench train", () => {
   });
 });
 
-describe("model-bench update-skillopt", () => {
-  test("latest main by default, or the --ref given", async () => {
-    expect((await parse(["update-skillopt"])).updated).toEqual({});
-    expect((await parse(["update-skillopt", "--ref", "v0.3.0"])).updated).toEqual({ ref: "v0.3.0" });
-  });
-});

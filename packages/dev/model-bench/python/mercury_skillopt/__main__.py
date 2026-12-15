@@ -3,9 +3,9 @@
 SkillOpt has no plugin mechanism for environments: each of its CLIs keeps a
 registry of its own. `train` adds the adapter to its training CLI's registry,
 then hands over to SkillOpt's own `main()` with the rest of the arguments
-(evaluating a skill is `model-bench run --repeat`, not SkillOpt's). `smoke`
+(evaluating a skill is `mfw bench run --repeat`, not SkillOpt's). `smoke`
 checks that the SkillOpt installed still has everything the adapter relies on
-(`model-bench update-skillopt` runs it before moving the pin).
+(`bun run update-skillopt` runs it before moving the pin).
 """
 from __future__ import annotations
 

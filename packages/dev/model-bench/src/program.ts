@@ -1,12 +1,11 @@
 /**
- * The `model-bench` command line, declared with commander: parsing and
+ * The `mfw bench` command line, declared with commander: parsing and
  * validation happen here, before anything runs; what a command does is the
  * handler passed in (`main.ts`).
  */
 import { Command, CommanderError, InvalidArgumentError, Option, type OutputConfiguration } from "commander";
 import type { Split } from "./contract.ts";
 import type { TrainOptions } from "./train.ts";
-import type { UpdateOptions } from "./update-skillopt.ts";
 
 /** What `run` was asked for. */
 export type RunOptions = {
@@ -37,34 +36,32 @@ function positiveInteger(value: string): number {
 export type CompareOptions = { a: string; b: string };
 
 export type ProgramHandlers = {
-  /** `model-bench run`; returns the exit code. */
+  /** `mfw bench run`; returns the exit code. */
   run: (opts: RunOptions) => Promise<number>;
-  /** `model-bench compare`; returns the exit code. */
+  /** `mfw bench compare`; returns the exit code. */
   compare: (opts: CompareOptions) => Promise<number>;
-  /** `model-bench train`; returns the exit code. */
+  /** `mfw bench train`; returns the exit code. */
   train: (opts: TrainOptions) => Promise<number>;
-  /** `model-bench update-skillopt`; returns the exit code. */
-  updateSkillOpt: (opts: UpdateOptions) => Promise<number>;
 };
 
 /** The command line, bound to `handlers`; a command's exit code lands in `result`. */
 function buildProgram(handlers: ProgramHandlers, result: { code: number }): Command {
-  const program = new Command("model-bench").description(
-    "Scores a model on a suite of tasks, and trains a skill: the tasks run as real Mercury turns on the configured model, the suite's CLIs answered by fixtures.",
+  const program = new Command("mfw bench").description(
+    "Scores a model on a suite of tasks, and trains a skill: the tasks run as real Mercury turns on the model, the services the suite's plugins reach faked by the suite.",
   );
 
   program
     .command("run")
     .description("Runs every combination of the suites and models given (or, on one suite, of the models and setups), each task once or --repeat times, and prints each combination's scorecard; a rerun on the same --out picks up where it stopped.")
-    .argument("<suites>", "the suites, by the name of their folder in suites/ (jira for suites/jira), comma-separated", (value: string) => value.split(",").map((s) => s.trim()))
-    .requiredOption("--models <keys>", "the models to run, by their key in models.yaml, comma-separated", (value: string) => value.split(",").map((k) => k.trim()))
+    .argument("<suites>", "the suites, by name, comma-separated: the app's own (orders for bench/orders/) and its packages' (jira for @mercury-fw/bench-jira)", (value: string) => value.split(",").map((s) => s.trim()))
+    .requiredOption("--models <keys>", "the models to run, by their key in bench/models.yaml, comma-separated", (value: string) => value.split(",").map((k) => k.trim()))
     .option("--setup <skills>", "a setup: skill=on|off|<candidate file>, comma-separated; the skills not named are on (repeatable)", (value: string, previous: string[] = []) => [...previous, value])
     .addOption(new Option("--split <split>", "only the tasks of this split").choices(["train", "val", "test"]))
     .option("--task <ids...>", "only these tasks, in this order")
-    .option("--out <dir>", "the folder for each combination's results and detail (default: results/<suites>-<time>); rerun on it to resume")
+    .option("--out <dir>", "the folder for each combination's results and detail (default: bench/results/<suites>-<time>); rerun on it to resume")
     .option("--repeat <n>", "run every task n times", positiveInteger)
     .addOption(new Option("--skillopt-out <dir>", "write what SkillOpt reads of the run into this folder, and no --out of its own (used by train; one combination, not with --repeat)").conflicts("repeat"))
-    .addHelpText("after", "\nExamples:\n  model-bench run jira,confluence --models qwen3.8,gemma4 --repeat 3\n  model-bench run jira --models qwen3.8 --setup jira=on --setup jira=off --out results/jira-skill")
+    .addHelpText("after", "\nExamples:\n  mfw bench run jira,confluence --models qwen3.8,gemma4 --repeat 3\n  mfw bench run jira --models qwen3.8 --setup jira=on --setup jira=off --out bench/results/jira-skill")
     .action(async (suites: string[], opts: { models: string[]; setup?: string[]; split?: Split; task?: string[]; out?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({
         suites,
@@ -85,7 +82,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     )
     .argument("<a>", "a combination's results file from run's --out folder")
     .argument("<b>", "another one, differing from A in the model or in the skills only")
-    .addHelpText("after", "\nExamples:\n  model-bench compare results/dec/jira__qwen3.8__jira-on.json results/dec/jira__gemma4__jira-on.json\n  model-bench compare results/dec/jira__qwen3.8__jira-on.json results/dec/jira__qwen3.8__jira-off.json")
+    .addHelpText("after", "\nExamples:\n  mfw bench compare bench/results/dec/jira__qwen3.8__jira-on.json bench/results/dec/jira__gemma4__jira-on.json\n  mfw bench compare bench/results/dec/jira__qwen3.8__jira-on.json bench/results/dec/jira__qwen3.8__jira-off.json")
     .action(async (a: string, b: string) => {
       result.code = await handlers.compare({ a, b });
     });
@@ -93,14 +90,14 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
   program
     .command("train")
     .description(
-      "Trains the skill of a suite's plugins with SkillOpt (run with uv, pinned in skillopt.json): its rollouts are this bench's runs on --model, which is also its optimizer unless --config sets another. Writes the trained SKILL.md into the output folder, never into the plugin.",
+      "Trains the skill of a suite's plugins with SkillOpt (run with uv, which has to be installed): its rollouts are this bench's runs on --model, which is also its optimizer unless --config sets another. Writes the trained SKILL.md into the output folder, never into the plugin.",
     )
-    .argument("<suite>", "the suite, by the name of its folder in suites/")
+    .argument("<suite>", "the suite, by name")
     .option("--skill <name>", "the skill to train, when the suite's plugins have more than one")
-    .requiredOption("--model <key>", "the model the skill runs on, by its key in models.yaml: the rollouts' and, unless --config says otherwise, the optimizer")
-    .option("--config <file>", "SkillOpt settings over skillopt-defaults.yaml (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
-    .option("--out <dir>", "a new or empty output folder (default: results/train-<suite>-<time>)")
-    .addHelpText("after", "\nExamples:\n  model-bench train jira --model qwen3.8\n  model-bench train jira --model qwen3.8 --skill jira --config my-training.yaml --out results/jira-try-1")
+    .requiredOption("--model <key>", "the model the skill runs on, by its key in bench/models.yaml: the rollouts' and, unless --config says otherwise, the optimizer")
+    .option("--config <file>", "a YAML file of SkillOpt settings over the bench's defaults (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
+    .option("--out <dir>", "a new or empty output folder (default: bench/results/train-<suite>-<time>)")
+    .addHelpText("after", "\nExamples:\n  mfw bench train jira --model qwen3.8\n  mfw bench train jira --model qwen3.8 --skill jira --config my-training.yaml --out bench/results/jira-try-1")
     .action(async (suite: string, opts: { model: string; skill?: string; config?: string; out?: string }) => {
       result.code = await handlers.train({
         suite,
@@ -111,21 +108,11 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
       });
     });
 
-  program
-    .command("update-skillopt")
-    .description(
-      "Moves the SkillOpt pin (skillopt.json) to a new commit, after the adapter's smoke check and its tests pass on it; a commit that fails either leaves the pin where it was.",
-    )
-    .option("--ref <ref>", "a branch, a tag or a full commit of SkillOpt's repository", "main")
-    .addHelpText("after", "\nExamples:\n  model-bench update-skillopt\n  model-bench update-skillopt --ref v0.2.0")
-    .action(async (opts: { ref: string }) => {
-      result.code = await handlers.updateSkillOpt(opts.ref === "main" ? {} : { ref: opts.ref });
-    });
 
   return program;
 }
 
-/** Runs `model-bench` on `argv` (the arguments after the command name) and
+/** Runs `mfw bench` on `argv` (the arguments after the command name) and
  * returns the exit code. Commander's own messages go to `output`, and so does
  * the message of an error a command throws. */
 export async function runProgram(argv: string[], handlers: ProgramHandlers, output?: OutputConfiguration): Promise<number> {

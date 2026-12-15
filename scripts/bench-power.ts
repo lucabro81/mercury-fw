@@ -1,4 +1,4 @@
-// `bun scripts/power.ts`: the table in the README's "Measuring a gain".
+// `bun scripts/bench-power.ts`: the table in the model bench README's "Measuring a gain".
 // Monte Carlo of the skill comparison: how often a paired, per-task comparison
 // detects a real gain (power) and claims one that isn't there (false positives),
 // for a number of test tasks, repeats per skill, a baseline pass rate and a gain.
@@ -10,7 +10,7 @@
 // score is its pass fraction. Decision: the one-sided 95% lower bound of the
 // mean per-task difference (bootstrap over tasks) is above 0.
 
-import { bootstrapMeans, mulberry32 } from "../src/stats.ts";
+import { bootstrapMeans, mulberry32 } from "../packages/dev/model-bench/src/stats.ts";
 
 const rand = mulberry32(246);
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parsePin, PIN_PATH, PYTHON_DIR, skilloptArgv } from "./skillopt.ts";
+import { ADAPTER_ENV, parsePin, PIN_PATH, PYTHON_DIR, skilloptArgv } from "./skillopt.ts";
 
 const COMMIT = "1a44050fc53aa4938a7a3927b6cca550491bfe51";
 
@@ -26,7 +26,7 @@ describe("parsePin", () => {
 });
 
 describe("skilloptArgv", () => {
-  test("uv runs python with SkillOpt at the pinned commit and the adapter from the repo, nothing installed globally", () => {
+  test("uv runs python with SkillOpt at the pinned commit nothing installed globally", () => {
     const pin = { repository: "https://github.com/microsoft/SkillOpt", commit: COMMIT };
     expect(skilloptArgv(pin, ["-m", "mercury_skillopt", "smoke"])).toEqual([
       "uv",
@@ -37,13 +37,16 @@ describe("skilloptArgv", () => {
       "3.12",
       "--with",
       `git+https://github.com/microsoft/SkillOpt@${COMMIT}`,
-      "--with-editable",
-      PYTHON_DIR,
       "python",
       "-m",
       "mercury_skillopt",
       "smoke",
     ]);
+  });
+
+  // An editable install of the adapter wrote into its folder, which in an app is the installed package.
+  test("the adapter is imported from its folder, never installed, and nothing is written there", () => {
+    expect(ADAPTER_ENV).toEqual({ PYTHONPATH: PYTHON_DIR, PYTHONDONTWRITEBYTECODE: "1" });
   });
 
   test("the adapter's folder is the python/ next to the bench's sources", () => {

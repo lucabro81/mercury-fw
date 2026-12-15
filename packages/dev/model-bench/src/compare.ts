@@ -1,5 +1,5 @@
 /**
- * `model-bench compare`: how two runs of the same suite differ, when exactly
+ * `mfw bench compare`: how two runs of the same suite differ, when exactly
  * one thing differs between them, the model or the skills (or nothing: an A/A
  * comparison, the noise alone). It describes, it doesn't rank: the two cards
  * side by side, then how many points of tasks B solves more or fewer than A
@@ -90,7 +90,7 @@ const skillsLabel = (c: RunConditions) =>
  * skills, or when they share no task. */
 export function compareRuns(a: RunFile, b: RunFile, { resamples = 10000, seed = 246 } = {}): Comparison {
   if (a.conditions === null || b.conditions === null) {
-    throw new Error("a run has no conditions: it was cut short before they were taken, or it was written by an older model-bench");
+    throw new Error("a run has no conditions: it was cut short before they were taken, or it was written by an older bench");
   }
   if (a.conditions.commit === "" || b.conditions.commit === "") {
     throw new Error("a run was made without a commit, so nothing says which code ran: commit the app, then run again");

@@ -6,8 +6,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test src suites",
-    "test:python": "bun src/test-python.ts"
+    "test": "bun test src suites"
   },
   "comment:shape": "The model bench: runs a suite's tasks as real Mercury turns against fixtures standing in for the plugins' CLIs, to score a model, train a skill with SkillOpt and tell a difference from noise. See README.md.",
   "dependencies": {

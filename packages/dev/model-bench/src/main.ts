@@ -108,7 +108,7 @@ function skillsRan(suite: Suite, states: SkillStates): SkillsRan {
 /** The run file in `data`, read from `path`; throws, naming it, when it isn't one. */
 function asRunFile(data: unknown, path: string): RunFile {
   const ok = typeof data === "object" && data !== null && "conditions" in data && Array.isArray((data as RunFile).results);
-  if (!ok) throw new Error(`${path} isn't the results of a model-bench run`);
+  if (!ok) throw new Error(`${path} isn't the results of a bench run`);
   return data as RunFile;
 }
 
@@ -156,7 +156,7 @@ const ESTIMATED_SECONDS = 40;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
- * `model-bench run`: every combination (suites × models, or models × setups
+ * `mfw bench run`: every combination (suites × models, or models × setups
  * on one suite), one after the other, each task `--repeat` times. Everything
  * that can fail on the input (suites, models, setups, the models' Ollama, the
  * `--out` folder, the files a rerun resumes) fails before any task. Each
@@ -254,7 +254,7 @@ async function readRun(path: string): Promise<RunFile> {
   return asRunFile(await Bun.file(path).json(), path);
 }
 
-/** `model-bench compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */
+/** `mfw bench compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */
 export async function compareCommand(opts: CompareOptions, deps: Pick<CommandDeps, "print">): Promise<number> {
   const [a, b] = await Promise.all([readRun(opts.a), readRun(opts.b)]);
   for (const line of formatComparison(compareRuns(a, b))) deps.print(line);

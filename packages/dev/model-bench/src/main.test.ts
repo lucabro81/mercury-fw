@@ -426,7 +426,7 @@ describe("runCommand, the matrix", () => {
     const out = join(dir, "out");
     mkdirSync(out);
     writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ hello: 1 }));
-    await expect(runCommand({ suites: ["jira"], models: ["q"], out }, deps().deps)).rejects.toThrow(`${combo(out, "jira__q__jira-on")} isn't the results of a model-bench run`);
+    await expect(runCommand({ suites: ["jira"], models: ["q"], out }, deps().deps)).rejects.toThrow(`${combo(out, "jira__q__jira-on")} isn't the results of a bench run`);
   });
 
   test("--skillopt-out with more than one combination is refused", async () => {
@@ -483,6 +483,6 @@ describe("compareCommand", () => {
   test("a file that isn't a run's results is refused, naming it", async () => {
     const path = join(dir, "notes.json");
     writeFileSync(path, JSON.stringify([{ id: "a" }]));
-    await expect(compareCommand({ a: path, b: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a model-bench run`);
+    await expect(compareCommand({ a: path, b: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a bench run`);
   });
 });

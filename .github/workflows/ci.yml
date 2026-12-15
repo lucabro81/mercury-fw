@@ -45,5 +45,4 @@ jobs:
       - name: Install uv
         run: pipx install uv
       - name: The SkillOpt adapter's tests
-        working-directory: packages/dev/model-bench
-        run: bun run test:python
+        run: bun run test:skillopt-adapter

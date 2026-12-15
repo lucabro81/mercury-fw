@@ -1,6 +1,6 @@
 """SkillOpt's environment for a suite's tasks.
 
-A rollout is `model-bench run <suite> --models <key> --setup
+A rollout is `mfw bench run <suite> --models <key> --setup
 <skill>=<candidate> --task <ids> --skillopt-out <out_dir>`: the tasks run as
 real Mercury turns, and the harness writes what SkillOpt reads (the results,
 and the conversation of each task for reflection) into the rollout folder. Everything about what a task
@@ -19,8 +19,8 @@ from skillopt.envs.base import EnvAdapter
 
 class MercuryAdapter(EnvAdapter):
     """The tasks of the suite `mercury_suite`, from the split folder
-    `model-bench train` writes, run by `mercury_command` (the argv that starts
-    model-bench) on `mercury_model` (a models.yaml key), the candidate in place
+    `mfw bench train` writes, run by `mercury_command` (the argv that starts
+    the bench) on `mercury_model` (a bench/models.yaml key), the candidate in place
     of the skill `mercury_skill`."""
 
     def __init__(

@@ -1,5 +1,6 @@
 /**
- * `model-bench update-skillopt`: moves the SkillOpt pin to a new commit
+ * `bun run update-skillopt [--ref <branch|tag|commit>]`: moves the commit of
+ * SkillOpt the model bench is pinned to (its `skillopt.json`) to a new one
  * (latest `main` by default), and only once that commit has passed the
  * adapter's smoke check (SkillOpt still has the registries, entry points and
  * base classes the adapter relies on, many of them private) and the adapter's
@@ -7,7 +8,8 @@
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PIN_PATH, PYTHON_DIR, readPin, skilloptArgv, type SkillOptPin } from "./skillopt.ts";
+import { parseArgs } from "node:util";
+import { ADAPTER_ENV, PIN_PATH, PYTHON_DIR, readPin, skilloptArgv, type SkillOptPin } from "../packages/dev/model-bench/src/skillopt.ts";
 
 /** What `update-skillopt` was asked for. */
 export type UpdateOptions = { ref?: string };
@@ -40,16 +42,16 @@ async function gitLsRemote(repository: string, ref: string): Promise<string> {
   return out;
 }
 
-/** The real dependencies; `home` is the user's real home folder, where uv keeps its cache and its Pythons. */
-export const realUpdateDeps = (home: string | undefined): UpdateDeps => ({
+/** The real dependencies. */
+const realDeps: UpdateDeps = {
   readPin,
   writePin: (pin) => writeFile(PIN_PATH, `${JSON.stringify(pin, null, 2)}\n`),
   lsRemote: gitLsRemote,
-  run: (argv) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...(home === undefined ? {} : { HOME: home }) } }).exited,
+  run: (argv) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...ADAPTER_ENV } }).exited,
   print: console.log,
-});
+};
 
-/** `model-bench update-skillopt`; 0 when the pin moved or was already there, 1 when the new commit failed a check. */
+/** Moves the pin; 0 when the pin moved or was already there, 1 when the new commit failed a check. */
 export async function updateSkillOptCommand(opts: UpdateOptions, deps: UpdateDeps): Promise<number> {
   const pin = await deps.readPin();
   const ref = opts.ref ?? "main";
@@ -71,4 +73,9 @@ export async function updateSkillOptCommand(opts: UpdateOptions, deps: UpdateDep
   await deps.writePin(candidate);
   deps.print(`SkillOpt moved from ${pin.commit} to ${commit} (${ref})`);
   return 0;
+}
+
+if (import.meta.main) {
+  const { values } = parseArgs({ args: process.argv.slice(2), options: { ref: { type: "string" } } });
+  process.exitCode = await updateSkillOptCommand(values.ref === undefined ? {} : { ref: values.ref }, realDeps);
 }

@@ -1,9 +1,9 @@
 /**
- * `model-bench train`: SkillOpt trains a plugin's skill on its training
+ * `mfw bench train`: SkillOpt trains a plugin's skill on its training
  * tasks. Everything SkillOpt needs goes into a fresh output folder (the tasks
  * as its split items, the skill's body without its frontmatter, which SkillOpt
  * knows nothing of, and its config); SkillOpt runs on it through the adapter,
- * each rollout a `model-bench run`; its best skill comes back as a whole
+ * each rollout a `mfw bench run`; its best skill comes back as a whole
  * `SKILL.md`, SkillOpt's own blocks taken out and the plugin's name and
  * description put back. Nothing is written into the plugin: adopting a
  * trained skill is a change made by hand, after `compare` on the test split.
@@ -19,7 +19,7 @@ import { stamp } from "./matrix.ts";
 import { loadModels, pickModels, type ModelEntry } from "./models.ts";
 import { composeSuite, pluginsOf, selectTasks } from "./harness.ts";
 import { soleSkill } from "./skill-override.ts";
-import { readPin, skilloptArgv } from "./skillopt.ts";
+import { ADAPTER_ENV, readPin, skilloptArgv } from "./skillopt.ts";
 import { skillOptItems } from "./skillopt-out.ts";
 
 /** What `train` was asked for. */
@@ -110,11 +110,11 @@ export const realTrainDeps = (app: string, home: string | undefined): TrainDeps 
   loadModels: () => loadModels(modelsPath(app)),
   resultsDir: resultsDir(app),
   // The real home, not the run's throwaway one: uv keeps its cache and its Pythons there.
-  runSkillOpt: (argv, secrets) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...(home === undefined ? {} : { HOME: home }), ...secrets } }).exited,
+  runSkillOpt: (argv, secrets) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...(home === undefined ? {} : { HOME: home }), ...ADAPTER_ENV, ...secrets } }).exited,
   print: console.log,
 });
 
-/** `model-bench train`; returns SkillOpt's exit code. */
+/** `mfw bench train`; returns SkillOpt's exit code. */
 export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise<number> {
   const out = opts.out ?? join(deps.resultsDir, `train-${opts.suite}-${stamp((deps.now ?? (() => new Date()))())}`);
   if (existsSync(out) && (await readdir(out)).length > 0) throw new Error(`${out} isn't empty: SkillOpt would resume from what's there, so give train a new folder`);

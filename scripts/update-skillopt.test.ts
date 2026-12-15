@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import type { SkillOptPin } from "./skillopt.ts";
-import { PYTHON_DIR } from "./skillopt.ts";
+import type { SkillOptPin } from "../packages/dev/model-bench/src/skillopt.ts";
+import { PYTHON_DIR } from "../packages/dev/model-bench/src/skillopt.ts";
 import { resolveRef, updateSkillOptCommand, type UpdateDeps } from "./update-skillopt.ts";
 
 const OLD = "1a44050fc53aa4938a7a3927b6cca550491bfe51";

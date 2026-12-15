@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { PLUGIN_API_VERSION, parseSkill, type Plugin } from "@mercury-fw/plugin-types";
 import type { Suite, Task } from "./contract.ts";
 import { withSkill } from "./skill-override.ts";
+import { PYTHON_DIR } from "./skillopt.ts";
 import { realTrainDeps, skillFile, stripSkillOptMarkers, trainCommand, trainConfig, type TrainDeps } from "./train.ts";
-import { realUpdateDeps } from "./update-skillopt.ts";
 
 const SKILL = { name: "jira", description: "Use for Jira: issues, searches, transitions.", body: "# Jira\n\nSearch with JQL." };
 
@@ -242,7 +242,7 @@ describe("trainCommand", () => {
 });
 
 // bin.ts gives the process a throwaway HOME for the harness; uv keeps its cache and its Pythons
-// under HOME, so with that one every train and update-skillopt fetched SkillOpt and Python anew.
+// under HOME, so with that one every train fetched SkillOpt and Python anew.
 describe("the uv runs get the real home", () => {
   let dir: string;
   let saved: string | undefined;
@@ -266,15 +266,17 @@ describe("the uv runs get the real home", () => {
     expect(await homeSeenBy((argv) => realTrainDeps("/app", "/Users/real").runSkillOpt(argv, {}))).toBe("/Users/real");
   });
 
+  test("train's finds the adapter", async () => {
+    const file = join(dir, "path.txt");
+    expect(await realTrainDeps("/app", "/Users/real").runSkillOpt(["sh", "-c", `printf %s "$PYTHONPATH" > "${file}"`], {})).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(PYTHON_DIR);
+  });
+
   test("train's gets the keys it's handed in its environment", async () => {
     const file = join(dir, "key.txt");
     const runSkillOpt = realTrainDeps("/app", "/Users/real").runSkillOpt;
     expect(await runSkillOpt(["sh", "-c", `printf %s "$OPTIMIZER_OPENAI_COMPATIBLE_API_KEY" > "${file}"`], { OPTIMIZER_OPENAI_COMPATIBLE_API_KEY: "sk-test" })).toBe(0);
     expect(readFileSync(file, "utf8")).toBe("sk-test");
-  });
-
-  test("update-skillopt's", async () => {
-    expect(await homeSeenBy(realUpdateDeps("/Users/real").run)).toBe("/Users/real");
   });
 });
 
@@ -286,9 +288,6 @@ describe("the uv runs without a real home to give back", () => {
       const file = join(dir, "home.txt");
       const run = realTrainDeps("/app", undefined).runSkillOpt;
       expect(await run(["sh", "-c", `printf %s "\${HOME-unset}" > "${file}"`], {})).toBe(0);
-      expect(readFileSync(file, "utf8")).toBe(process.env.HOME ?? "unset");
-      const update = realUpdateDeps(undefined).run;
-      expect(await update(["sh", "-c", `printf %s "\${HOME-unset}" > "${file}"`])).toBe(0);
       expect(readFileSync(file, "utf8")).toBe(process.env.HOME ?? "unset");
     } finally {
       rmSync(dir, { recursive: true, force: true });
