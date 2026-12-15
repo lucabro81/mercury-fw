@@ -144,6 +144,11 @@ describe("formatScorecard", () => {
     expect(lines).toContain("Mixed     solved in some repeats only: capable but unstable (needs --repeat 2 or more)");
   });
 
+  test("an app without a commit says so", () => {
+    const lines = formatScorecard({ suite: "jira", setup: "jira on", conditions: { ...CONDITIONS, commit: "", clean: false }, results: runs("a", "t", [true]) });
+    expect(lines[1]).toBe("Skills: jira on · 1 task × 1 repeat · no commit");
+  });
+
   test("no results: nothing to score", () => {
     expect(formatScorecard({ suite: "jira", setup: "jira on", conditions: CONDITIONS, results: [] })).toEqual(["no tasks ran"]);
   });

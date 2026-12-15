@@ -12,7 +12,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Skill } from "@mercury-fw/plugin-types";
+import { makeOutDir, modelsPath, resultsDir } from "./app.ts";
 import type { Suite } from "./contract.ts";
+import { loadSuite } from "./load.ts";
 import { stamp } from "./matrix.ts";
 import { loadModels, pickModels, type ModelEntry } from "./models.ts";
 import { composeSuite, pluginsOf, selectTasks } from "./harness.ts";
@@ -40,12 +42,11 @@ export type TrainDeps = {
   print: (line: string) => void;
   now?: () => Date;
   /** Where an output folder goes when none is given. */
-  resultsDir?: string;
+  resultsDir: string;
 };
 
 /** The settings `train` starts from. */
 const DEFAULTS_PATH = join(import.meta.dir, "..", "skillopt-defaults.yaml");
-const RESULTS_DIR = join(import.meta.dir, "..", "results");
 
 type Config = Record<string, unknown> & { env?: unknown; model?: Record<string, unknown> };
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -103,10 +104,11 @@ export function splitKeys(cfg: Config): { config: Config; secrets: Record<string
 }
 
 
-/** The real dependencies; `home` is the user's real home folder. */
-export const realTrainDeps = (loadSuite: TrainDeps["loadSuite"], home: string | undefined): TrainDeps => ({
-  loadSuite,
-  loadModels: () => loadModels(),
+/** The real dependencies, on the app in `app`; `home` is the user's real home folder. */
+export const realTrainDeps = (app: string, home: string | undefined): TrainDeps => ({
+  loadSuite: (name) => loadSuite(name, app),
+  loadModels: () => loadModels(modelsPath(app)),
+  resultsDir: resultsDir(app),
   // The real home, not the run's throwaway one: uv keeps its cache and its Pythons there.
   runSkillOpt: (argv, secrets) => Bun.spawn(argv, { stdout: "inherit", stderr: "inherit", env: { ...process.env, ...(home === undefined ? {} : { HOME: home }), ...secrets } }).exited,
   print: console.log,
@@ -114,7 +116,7 @@ export const realTrainDeps = (loadSuite: TrainDeps["loadSuite"], home: string | 
 
 /** `model-bench train`; returns SkillOpt's exit code. */
 export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise<number> {
-  const out = opts.out ?? join(deps.resultsDir ?? RESULTS_DIR, `train-${opts.suite}-${stamp((deps.now ?? (() => new Date()))())}`);
+  const out = opts.out ?? join(deps.resultsDir, `train-${opts.suite}-${stamp((deps.now ?? (() => new Date()))())}`);
   if (existsSync(out) && (await readdir(out)).length > 0) throw new Error(`${out} isn't empty: SkillOpt would resume from what's there, so give train a new folder`);
 
   // Everything that can fail on the input comes before the first write: a run that stops there leaves
@@ -143,7 +145,7 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
   const user = opts.config === undefined ? {} : ((Bun.YAML.parse(await Bun.file(opts.config).text()) ?? {}) as Config);
   const { config: written, secrets } = splitKeys(trainConfig(defaults, user, env, model));
 
-  await mkdir(out, { recursive: true });
+  await makeOutDir(out, deps.resultsDir);
   await writeFile(skillInit, `${skill.body}\n`);
   for (const [split, items] of Object.entries(skillOptItems(tasks))) {
     await mkdir(join(splits, split), { recursive: true });

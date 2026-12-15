@@ -8,20 +8,21 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadSuite } from "./load.ts";
-import { compareCommand, runCommand } from "./main.ts";
+import { appDir } from "./app.ts";
+import { compareCommand, realDeps, runCommand } from "./main.ts";
 import { runProgram } from "./program.ts";
 import { realTrainDeps, trainCommand } from "./train.ts";
 import { realUpdateDeps, updateSkillOptCommand } from "./update-skillopt.ts";
 
+const app = appDir();
 const realHome = process.env.HOME;
 const home = mkdtempSync(join(tmpdir(), "model-bench-home-"));
 process.env.HOME = home;
 try {
   process.exitCode = await runProgram(process.argv.slice(2), {
-    run: (opts) => runCommand(opts),
-    compare: (opts) => compareCommand(opts),
-    train: (opts) => trainCommand(opts, realTrainDeps((name) => loadSuite(name), realHome)),
+    run: (opts) => runCommand(opts, realDeps(app)),
+    compare: (opts) => compareCommand(opts, realDeps(app)),
+    train: (opts) => trainCommand(opts, realTrainDeps(app, realHome)),
     updateSkillOpt: (opts) => updateSkillOptCommand(opts, realUpdateDeps(realHome)),
   });
 } finally {

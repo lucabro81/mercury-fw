@@ -1,17 +1,18 @@
 /**
- * What the commands do. The real pieces (the suites from this app's suites
- * folder, the models from models.yaml, conversations with a composed Mercury,
+ * What the commands do. The real pieces (the suites of the app and of its
+ * packages, the models from its bench/models.yaml, conversations with a composed Mercury,
  * a throwaway folder per task) are the default dependencies; a test hands in
  * its own.
  */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { makeOutDir, modelsPath, resultsDir } from "./app.ts";
 import { compareRuns, formatComparison } from "./compare.ts";
 import { collectConditions, conditionsDiffer, type RunConditions, type SkillsRan } from "./conditions.ts";
 import type { Suite, Task } from "./contract.ts";
 import { composeSuite, pluginsOf, runBatch, selectTasks, type HarnessDeps, type SkillStates, type TaskResult } from "./harness.ts";
-import { loadSuite, REPO_ROOT, suitePath } from "./load.ts";
+import { loadSuite, suiteDir } from "./load.ts";
 import { comboName, formatDuration, formatSummary, missingPairs, setupSlug, stamp, type SummaryRow } from "./matrix.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
 import { loadModels, pickModels, showModel, type ModelEntry, type ModelShown, type RunModel } from "./models.ts";
@@ -43,9 +44,9 @@ export type RunResult = TaskResult & { repeat: number };
 /** What a combination's file holds: the run's conditions (null until they're taken) and its results so far. */
 export type RunFile = { conditions: RunConditions | null; results: RunResult[] };
 
-/** git's stdout for `args`, run in the repo; throws when git fails. */
-async function git(args: string[]): Promise<string> {
-  const proc = Bun.spawn(["git", ...args], { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" });
+/** git's stdout for `args`, run in the folder `cwd`; throws when git fails. */
+async function git(args: string[], cwd: string): Promise<string> {
+  const proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (code !== 0) throw new Error(`git ${args.join(" ")} failed: ${err.trim()}`);
   return out;
@@ -59,10 +60,10 @@ export async function writeTaskFiles(dir: string, files: Record<string, string>)
   }
 }
 
-/** The real dependencies. */
-const realDeps: CommandDeps = {
-  loadSuite: (name) => loadSuite(name),
-  loadModels: () => loadModels(),
+/** The real dependencies, on the app in `app`. */
+export const realDeps = (app: string): CommandDeps => ({
+  loadSuite: (name) => loadSuite(name, app),
+  loadModels: () => loadModels(modelsPath(app)),
   showModel: (entry) => showModel(entry),
   harness: {
     open: openMercuryConversation,
@@ -71,11 +72,11 @@ const realDeps: CommandDeps = {
     removeDir: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
-  conditions: (skills, name, model) => collectConditions(skills, dirname(suitePath(name)), { git, model, suite: name }),
-  resultsDir: join(import.meta.dir, "..", "results"),
+  conditions: (skills, name, model) => collectConditions(skills, suiteDir(name, app), { git: (args) => git(args, app), model, suite: name }),
+  resultsDir: resultsDir(app),
   now: () => new Date(),
   print: console.log,
-};
+});
 
 /** Writes `file` to `path` as JSON. */
 const writeRun = (path: string, file: RunFile) => writeFile(path, `${JSON.stringify(file, null, 2)}\n`);
@@ -121,6 +122,7 @@ async function keptResults(path: string, conditions: RunConditions, ids: string[
   if (!(await Bun.file(path).exists())) return [];
   const file = asRunFile(await Bun.file(path).json(), path);
   if (file.conditions === null) return [];
+  if (file.conditions.commit === "" || conditions.commit === "") throw new Error(`${path} can't be resumed without a commit to say which code ran: commit the app, then run on another --out`);
   if (!file.conditions.clean || !conditions.clean) throw new Error(`${path} was made on a tree with uncommitted changes, so it can't be resumed: commit, then run on another --out`);
   const differ: string[] = conditionsDiffer(file.conditions, conditions);
   if (JSON.stringify(file.conditions.skills) !== JSON.stringify(conditions.skills)) differ.push("skills");
@@ -163,7 +165,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * goes next to it as `.txt`, its scorecard to stdout, then a summary table
  * when there was more than one. Exits 1 when a task couldn't run.
  */
-export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps): Promise<number> {
+export async function runCommand(opts: RunOptions, deps: CommandDeps): Promise<number> {
   if (opts.suites.length > 1 && (opts.setups !== undefined || opts.split !== undefined || opts.ids !== undefined)) {
     throw new Error("--setup, --split and --task go with one suite: with several, each runs every task with all its skills on");
   }
@@ -188,7 +190,7 @@ export async function runCommand(opts: RunOptions, deps: CommandDeps = realDeps)
   if (opts.skilloptOut !== undefined && planned.length > 1) throw new Error("--skillopt-out takes one combination: one suite, one model, one setup");
 
   const out = opts.skilloptOut !== undefined && opts.out === undefined ? undefined : (opts.out ?? join(deps.resultsDir, `${opts.suites.join("+")}-${stamp(deps.now())}`));
-  if (out !== undefined) await mkdir(out, { recursive: true });
+  if (out !== undefined) await makeOutDir(out, deps.resultsDir);
 
   const combinations: Combination[] = [];
   const names = new Set<string>();
@@ -253,7 +255,7 @@ async function readRun(path: string): Promise<RunFile> {
 }
 
 /** `model-bench compare`: the comparison of the two runs printed; exits 0 whatever the verdict. */
-export async function compareCommand(opts: CompareOptions, deps: Pick<CommandDeps, "print"> = realDeps): Promise<number> {
+export async function compareCommand(opts: CompareOptions, deps: Pick<CommandDeps, "print">): Promise<number> {
   const [a, b] = await Promise.all([readRun(opts.a), readRun(opts.b)]);
   for (const line of formatComparison(compareRuns(a, b))) deps.print(line);
   return 0;

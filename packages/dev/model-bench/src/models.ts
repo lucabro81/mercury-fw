@@ -1,10 +1,8 @@
 /**
- * The models a run can use: the entries of the local `models.yaml` (each
- * person lists their own; it isn't versioned, `models.example.yaml` shows the
- * shape), picked by key with `--models`, and what the model's Ollama says of
+ * The models a run can use: the entries of the app's `bench/models.yaml`
+ * (each person lists their own; it isn't versioned), picked by key with `--models`, and what the model's Ollama says of
  * it (`/api/show`), recorded with the run.
  */
-import { join } from "node:path";
 import type { MercuryModel } from "@mercury-fw/core";
 
 /** One model as `models.yaml` gives it, under its key. */
@@ -23,9 +21,6 @@ export type ModelShown = { quantization: string; capabilities: string[] };
 
 /** A model as a run records it. */
 export type RunModel = ModelEntry & ModelShown;
-
-/** This app's models file. */
-export const MODELS_PATH = join(import.meta.dir, "..", "models.yaml");
 
 const FIELDS = ["model", "host", "think", "temperature", "topP", "topK"];
 const NUMBERS = ["temperature", "topP", "topK"] as const;
@@ -58,10 +53,19 @@ export function parseModels(text: string, source: string): Record<string, ModelE
   return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, parseEntry(key, value, source)]));
 }
 
-/** The models file at `path`; throws, pointing at the example, when there's none. */
-export async function loadModels(path: string = MODELS_PATH): Promise<Record<string, ModelEntry>> {
+/** The entry a missing models file is shown how to write with. */
+const EXAMPLE = `qwen3.8:
+  model: qwen3.8:27b              # its name on the endpoint
+  host: http://localhost:11434    # an Ollama-compatible endpoint`;
+
+/** The models file at `path`; throws, showing how to write one, when there's none. */
+export async function loadModels(path: string): Promise<Record<string, ModelEntry>> {
   const file = Bun.file(path);
-  if (!(await file.exists())) throw new Error(`no ${path}: copy models.example.yaml to models.yaml and list your models`);
+  if (!(await file.exists())) {
+    throw new Error(
+      `no ${path}: list in it the models to run, each under a key of your choice for --models:\n\n${EXAMPLE}\n\nIt's yours alone: keep bench/models.yaml in the app's .gitignore.`,
+    );
+  }
   return parseModels(await file.text(), path);
 }
 

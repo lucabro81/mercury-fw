@@ -129,7 +129,7 @@ export function formatScorecard({ suite, setup, conditions, results }: Scorecard
     ]);
   const lines = [
     `Suite ${suite} · ${modelLine(conditions)}`,
-    `Skills: ${setup} · ${plural(card.total.tasks, "task")} × ${plural(card.repeats, "repeat")} · commit ${conditions.commit.slice(0, 7)}`,
+    `Skills: ${setup} · ${plural(card.total.tasks, "task")} × ${plural(card.repeats, "repeat")} · ${conditions.commit === "" ? "no commit" : `commit ${conditions.commit.slice(0, 7)}`}`,
     "",
     header,
     ...card.rows.map(format),

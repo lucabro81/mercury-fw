@@ -55,6 +55,31 @@ describe("collectConditions", () => {
     expect(conditions.clean).toBe(false);
   });
 
+  // In an app its own plugins are part of the code that runs: one git doesn't know yet isn't in the commit.
+  test("a file of the app's plugins git doesn't track isn't a clean tree", async () => {
+    const asked: string[][] = [];
+    const git = async (args: string[]) => (asked.push(args), args[0] === "rev-parse" ? "abc123\n" : args[0] === "ls-files" ? "plugins/orders/index.ts\n" : "");
+    expect((await collectConditions({ jira: { body: "b" } }, dir, deps({ git }))).clean).toBe(false);
+    expect(asked).toContainEqual(["ls-files", "--others", "--exclude-standard", "--", "plugins"]);
+  });
+
+  test("an app without git, or without a commit yet, has no commit and isn't clean", async () => {
+    const git = async () => {
+      throw new Error("not a git repository");
+    };
+    const conditions = await collectConditions({ jira: { body: "b" } }, dir, deps({ git }));
+    expect([conditions.commit, conditions.clean]).toEqual(["", false]);
+  });
+
+  test("what's installed or built in a suite's package isn't its data", async () => {
+    const before = (await collectConditions({ jira: { body: "b" } }, dir, deps())).data;
+    for (const folder of ["node_modules/x", "dist", "nested/node_modules"]) {
+      mkdirSync(join(dir, folder), { recursive: true });
+      writeFileSync(join(dir, folder, "index.ts"), "x");
+    }
+    expect((await collectConditions({ jira: { body: "b" } }, dir, deps())).data).toBe(before);
+  });
+
   test("another skill body is another skill hash, the same body the same", async () => {
     const of = (body: string) => collectConditions({ jira: { body } }, dir, deps());
     const [a, again, b] = await Promise.all([of("one"), of("one"), of("two")]);

@@ -51,11 +51,6 @@ describe("parseModels", () => {
     expect(() => parseModels("", "models.yaml")).toThrow("models.yaml has no model");
     expect(() => parseModels("- a\n", "models.yaml")).toThrow("models.yaml has no model");
   });
-
-  test("models.example.yaml is a valid models file", async () => {
-    const example = join(import.meta.dir, "..", "models.example.yaml");
-    expect(Object.keys(parseModels(await Bun.file(example).text(), example)).length).toBeGreaterThan(0);
-  });
 });
 
 describe("loadModels", () => {
@@ -64,8 +59,12 @@ describe("loadModels", () => {
     expect(Object.keys(await loadModels(join(dir, "models.yaml")))).toEqual(["qwen3.8", "gemma4"]);
   });
 
-  test("a missing file says to copy the example", async () => {
-    await expect(loadModels(join(dir, "models.yaml"))).rejects.toThrow(`no ${join(dir, "models.yaml")}: copy models.example.yaml to models.yaml and list your models`);
+  test("a missing file says how to write one, with an entry the bench reads", async () => {
+    const error = await loadModels(join(dir, "models.yaml")).then(() => "", (err: Error) => err.message);
+    expect(error).toStartWith(`no ${join(dir, "models.yaml")}: list in it the models to run, each under a key of your choice for --models:`);
+    expect(error).toEndWith("It's yours alone: keep bench/models.yaml in the app's .gitignore.");
+    const example = error.split("\n\n")[1]!;
+    expect(parseModels(example, "the example")).toEqual({ "qwen3.8": { key: "qwen3.8", model: "qwen3.8:27b", host: "http://localhost:11434", settings: { think: true } } });
   });
 });
 

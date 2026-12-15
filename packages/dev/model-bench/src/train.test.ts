@@ -118,6 +118,7 @@ describe("trainCommand", () => {
     const secrets: Array<Record<string, string>> = [];
     const printed: string[] = [];
     const d: TrainDeps = {
+      resultsDir: join(dir, "results"),
       loadSuite: async () => suite,
       loadModels: async () => ({ q: { key: "q", model: "m", host: "http://h:11434", settings: { think: true } } }),
       runSkillOpt: async (argv, env) => {
@@ -262,12 +263,12 @@ describe("the uv runs get the real home", () => {
   };
 
   test("train's", async () => {
-    expect(await homeSeenBy((argv) => realTrainDeps(async () => ({}) as Suite, "/Users/real").runSkillOpt(argv, {}))).toBe("/Users/real");
+    expect(await homeSeenBy((argv) => realTrainDeps("/app", "/Users/real").runSkillOpt(argv, {}))).toBe("/Users/real");
   });
 
   test("train's gets the keys it's handed in its environment", async () => {
     const file = join(dir, "key.txt");
-    const runSkillOpt = realTrainDeps(async () => ({}) as Suite, "/Users/real").runSkillOpt;
+    const runSkillOpt = realTrainDeps("/app", "/Users/real").runSkillOpt;
     expect(await runSkillOpt(["sh", "-c", `printf %s "$OPTIMIZER_OPENAI_COMPATIBLE_API_KEY" > "${file}"`], { OPTIMIZER_OPENAI_COMPATIBLE_API_KEY: "sk-test" })).toBe(0);
     expect(readFileSync(file, "utf8")).toBe("sk-test");
   });
@@ -283,7 +284,7 @@ describe("the uv runs without a real home to give back", () => {
     const dir = mkdtempSync(join(tmpdir(), "model-bench-nohome-"));
     try {
       const file = join(dir, "home.txt");
-      const run = realTrainDeps(async () => ({}) as Suite, undefined).runSkillOpt;
+      const run = realTrainDeps("/app", undefined).runSkillOpt;
       expect(await run(["sh", "-c", `printf %s "\${HOME-unset}" > "${file}"`], {})).toBe(0);
       expect(readFileSync(file, "utf8")).toBe(process.env.HOME ?? "unset");
       const update = realUpdateDeps(undefined).run;

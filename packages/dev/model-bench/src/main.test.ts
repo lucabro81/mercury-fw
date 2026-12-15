@@ -366,6 +366,16 @@ describe("runCommand, the matrix", () => {
     );
   });
 
+  test("a file made without a commit can't be resumed, and says why", async () => {
+    const out = join(dir, "out");
+    mkdirSync(out);
+    const none = { ...CONDITIONS, commit: "", clean: false };
+    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: none, results: [kept("a")] }));
+    const d = deps();
+    d.deps.conditions = async () => none;
+    await expect(runCommand({ suites: ["jira"], models: ["q"], out }, d.deps)).rejects.toThrow("can't be resumed without a commit to say which code ran");
+  });
+
   test("a file with results this run doesn't ask for is refused: its scorecard would mix them in", async () => {
     const out = join(dir, "out");
     mkdirSync(out);

@@ -92,6 +92,9 @@ export function compareRuns(a: RunFile, b: RunFile, { resamples = 10000, seed = 
   if (a.conditions === null || b.conditions === null) {
     throw new Error("a run has no conditions: it was cut short before they were taken, or it was written by an older model-bench");
   }
+  if (a.conditions.commit === "" || b.conditions.commit === "") {
+    throw new Error("a run was made without a commit, so nothing says which code ran: commit the app, then run again");
+  }
   if (!a.conditions.clean || !b.conditions.clean) {
     throw new Error("a run was made on a tree with uncommitted changes, so its commit isn't the code that ran: commit, then run again");
   }

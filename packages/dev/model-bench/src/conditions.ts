@@ -11,11 +11,11 @@ import type { MercuryModel } from "@mercury-fw/core";
 import type { RunModel } from "./models.ts";
 
 export type RunConditions = {
-  /** The repo's commit. */
+  /** The app's commit, whose lockfile says which packages ran; empty for an app without one. */
   commit: string;
-  /** Whether the tracked files had no changes: only then is the commit the code that ran. Files git
-   * doesn't track don't count (a run's own --json file, a candidate skill): the skill and the training
-   * data have hashes of their own. */
+  /** Whether the commit is the code that ran: no change to the tracked files, and no file git doesn't
+   * track among the app's own plugins. Other untracked files don't count (a run's results, a candidate
+   * skill): the skills and the suite have hashes of their own. */
   clean: boolean;
   /** The suite's name. */
   suite: string;
@@ -33,7 +33,7 @@ export type RunConditions = {
   capabilities: string[];
   /** Each skill of the suite, by name: `off`, or the sha256 of the body that ran. */
   skills: Record<string, string>;
-  /** sha256 of the suite (its folder, tests left out). */
+  /** sha256 of the suite (its folder or package; tests, and what's installed or built in it, left out). */
   data: string;
 };
 
@@ -41,7 +41,7 @@ export type RunConditions = {
 export type SkillsRan = Record<string, "off" | { body: string }>;
 
 export type ConditionsDeps = {
-  /** Runs git with `args` in the repo and returns its stdout. */
+  /** Runs git with `args` in the app's folder and returns its stdout; throws when git can't. */
   git: (args: string[]) => Promise<string>;
   /** The model the run uses. */
   model: RunModel;
@@ -51,12 +51,16 @@ export type ConditionsDeps = {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** Every file under `dir`, recursively, as paths relative to it, sorted. */
+/** What's installed or built in a package, not written for it. */
+const NOT_DATA = new Set(["node_modules", "dist"]);
+
+/** Every file under `dir`, recursively, as paths relative to it, sorted; what's installed or built left out. */
 async function filesUnder(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   return entries
     .filter((e) => e.isFile())
     .map((e) => relative(dir, join(e.parentPath, e.name)))
+    .filter((path) => !path.split("/").some((part) => NOT_DATA.has(part)))
     .sort();
 }
 
@@ -71,12 +75,25 @@ async function dataHash(dir: string): Promise<string> {
   return hash.digest("hex");
 }
 
+/** The app's commit and whether it's the code that runs; none, and not, when the app has no git or no commit yet. */
+async function codeOf(git: ConditionsDeps["git"]): Promise<{ commit: string; clean: boolean }> {
+  try {
+    const [commit, changed, untracked] = await Promise.all([
+      git(["rev-parse", "HEAD"]),
+      git(["status", "--porcelain", "--untracked-files=no"]),
+      git(["ls-files", "--others", "--exclude-standard", "--", "plugins"]),
+    ]);
+    return { commit: commit.trim(), clean: changed.trim() === "" && untracked.trim() === "" };
+  } catch {
+    return { commit: "", clean: false };
+  }
+}
+
 /** The conditions of a run with `skills` on the suite in `dataDir`. */
 export async function collectConditions(skills: SkillsRan, dataDir: string, deps: ConditionsDeps): Promise<RunConditions> {
-  const [commit, status, data] = await Promise.all([deps.git(["rev-parse", "HEAD"]), deps.git(["status", "--porcelain", "--untracked-files=no"]), dataHash(dataDir)]);
+  const [code, data] = await Promise.all([codeOf(deps.git), dataHash(dataDir)]);
   return {
-    commit: commit.trim(),
-    clean: status.trim() === "",
+    ...code,
     suite: deps.suite,
     modelKey: deps.model.key,
     model: deps.model.model,

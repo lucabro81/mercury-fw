@@ -81,6 +81,10 @@ describe("compareRuns", () => {
     );
   });
 
+  test("a run made without a commit is refused, saying so", () => {
+    expect(() => compareRuns(run({ "count-1": [true] }), run({ "count-1": [true] }, { commit: "", clean: false, ...OTHER_SKILL }))).toThrow("a run was made without a commit, so nothing says which code ran: commit the app, then run again");
+  });
+
   test("a run on a tree with uncommitted changes is refused, saying so", () => {
     expect(() => compareRuns(run({ "count-1": [true] }), run({ "count-1": [true] }, { clean: false, ...OTHER_SKILL }))).toThrow("a run was made on a tree with uncommitted changes, so its commit isn't the code that ran");
   });
