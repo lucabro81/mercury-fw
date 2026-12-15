@@ -60,6 +60,8 @@ describe("CATALOG", () => {
       "memory:corrections",
       "stores:store-qdrant",
       "traces:trace-jsonl",
+      "dev:model-bench",
+      "dev:bench-jira",
     ]);
   });
 
@@ -167,11 +169,13 @@ describe("findEntry", () => {
 });
 
 describe("the framework's packages", () => {
+  // The first fixed group is the framework's; the others pair a plugin with its suite for the bench, versioned on their own.
   // context-files, in the framework's fixed group, was offered without being listed there: its manifest would have been read at `latest`, not at the CLI's version.
   test("every catalog package in the fixed group is read at the CLI's version", () => {
     const config = JSON.parse(readFileSync(join(PACKAGES, "..", ".changeset", "config.json"), "utf8")) as { fixed: string[][] };
-    const fixed = new Set(config.fixed.flat());
+    const fixed = new Set(config.fixed[0]);
     const framework = CATALOG.map((e) => e.package).filter((p) => fixed.has(p));
     for (const p of framework) expect(FRAMEWORK_PACKAGES, p).toContain(p);
+    for (const p of config.fixed.slice(1).flat()) expect(FRAMEWORK_PACKAGES, p).not.toContain(p);
   });
 });

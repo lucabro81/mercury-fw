@@ -145,6 +145,14 @@ describe("mfw create --yes", () => {
     expect(result.stdout).toContain(dir);
   });
 
+  test("a suite for the bench brings the bench along, both for development only", async () => {
+    const dir = join(base, "measured");
+    expect((await run("create", dir, "--packages", "bench-jira", "--yes")).code).toBe(0);
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    expect(pkg.devDependencies).toMatchObject({ "@mercury-fw/bench-jira": `^${PLUGIN_VERSION}`, "@mercury-fw/model-bench": `^${cliVersion()}` });
+    expect(Object.keys(pkg.dependencies)).not.toContain("@mercury-fw/bench-jira");
+  });
+
   test("--template and --packages: the template's packages, those added and what they need", async () => {
     const dir = join(base, "demo");
     expect((await run("create", dir, "--template", "conversational", "--packages", "plugin-jira,memory", "--yes")).code).toBe(0);

@@ -17,6 +17,7 @@ export const FRAMEWORK_PACKAGES = [
   "@mercury-fw/corrections",
   "@mercury-fw/formatter",
   "@mercury-fw/memory",
+  "@mercury-fw/model-bench",
   "@mercury-fw/profile",
   "@mercury-fw/store-qdrant",
   "@mercury-fw/titles",

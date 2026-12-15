@@ -45,6 +45,7 @@ export const CATALOG_GROUPS = [
   { group: "memory", label: "Memory and context" },
   { group: "stores", label: "Stores" },
   { group: "traces", label: "Traces" },
+  { group: "dev", label: "Development" },
 ] as const;
 
 export type CatalogGroup = (typeof CATALOG_GROUPS)[number]["group"];
@@ -82,6 +83,8 @@ export type CatalogEntry = {
   package: string;
   /** What it writes into the config, from what else is chosen (`has(id)`). */
   config: (has: (id: string) => boolean) => ConfigPart;
+  /** Used while developing only: a devDependency, which the image installs without. */
+  dev?: true;
   formatter?: FormatterExample;
   /** Dependencies whose install scripts Bun must run (it runs none it isn't
    * told to trust): a CLI plugin's own package, which downloads its CLI. */
@@ -363,6 +366,10 @@ export const CATALOG: CatalogEntry[] = [
       ],
     }),
   },
+  // The bench is run (`mfw bench`), not composed: nothing in the config.
+  { id: "model-bench", group: "dev", package: "@mercury-fw/model-bench", dev: true, config: () => ({ imports: [] }) },
+  // The Jira plugin it depends on downloads no CLI: the suite fakes it, so it isn't trusted to.
+  { id: "bench-jira", group: "dev", package: "@mercury-fw/bench-jira", dev: true, config: () => ({ imports: [] }) },
 ];
 
 /** What `entry` needs, uses and provides: its package's declaration, with

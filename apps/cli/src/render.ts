@@ -418,9 +418,13 @@ function renderPackageJson(name: string, chosen: CatalogEntry[], manifests: Map<
     if (version === undefined) throw new Error(`No version known for ${pkg}`);
     return version;
   };
-  const packages = [...new Set(["@mercury-fw/core", ...chosen.map((e) => e.package), ...(chosen.some((e) => e.formatter) ? ["@mercury-fw/formatter"] : [])])];
+  const packages = [...new Set(["@mercury-fw/core", ...chosen.filter((e) => !e.dev).map((e) => e.package), ...(chosen.some((e) => e.formatter) ? ["@mercury-fw/formatter"] : [])])];
   const dependencies: Record<string, string> = {};
   for (const pkg of packages.sort()) dependencies[pkg] = `^${known(pkg)}`;
+  // The CLI in the app itself, at the framework's version: a global `mfw`
+  // hands the app's commands over to it.
+  const devDependencies: Record<string, string> = {};
+  for (const pkg of ["@mercury-fw/cli", ...chosen.filter((e) => e.dev).map((e) => e.package)].sort()) devDependencies[pkg] = `^${known(pkg)}`;
   const manifest: Record<string, unknown> = {
     name,
     version: "0.1.0",
@@ -430,9 +434,7 @@ function renderPackageJson(name: string, chosen: CatalogEntry[], manifests: Map<
     workspaces: ["plugins/*"],
     scripts: { start: "bun src/index.ts", repl: "bun src/repl.ts", typecheck: "tsc --noEmit", test: "bun test" },
     dependencies,
-    // The CLI in the app itself, at the framework's version: a global `mfw`
-    // hands the app's commands over to it.
-    devDependencies: { "@mercury-fw/cli": `^${known("@mercury-fw/cli")}`, "@types/bun": "^1.4.2", typescript: "^6.0.3" },
+    devDependencies: { ...devDependencies, "@types/bun": "^1.4.2", typescript: "^6.0.3" },
   };
   const trusted = [...new Set(chosen.flatMap((e) => e.trusts ?? []))];
   if (trusted.length > 0) {
@@ -522,6 +524,7 @@ const README_GROUPS = [
   ["Memory and context", "memory"],
   ["Stores", "stores"],
   ["Traces", "traces"],
+  ["Development", "dev"],
 ] as const;
 
 /** The app's README: what it was made of and how to run it. */
