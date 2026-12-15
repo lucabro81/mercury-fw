@@ -1,5 +1,19 @@
 # @mercury-fw/cli
 
+## 0.85.0
+
+### Minor Changes
+
+- 134f2e8: - `mfw create`: a Development group in the list, with `model-bench` and `bench-jira`, written to `devDependencies`
+  - `mfw create`: `bench/models.yaml` in the new app's `.gitignore`
+  - **Migration:** to use `mfw bench` in an existing app, `bun add -d @mercury-fw/model-bench` and add `bench/models.yaml` to its `.gitignore`
+
+### Patch Changes
+
+- @mercury-fw/core@0.85.0
+- @mercury-fw/kit@0.85.0
+- @mercury-fw/utils@0.85.0
+
 ## 0.84.0
 
 ### Minor Changes

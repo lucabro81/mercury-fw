@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/titles",
-  "version": "0.84.0",
+  "version": "0.85.0",
   "description": "Gives each conversation a title once its first turn is answered.",
   "license": "MIT",
   "repository": {

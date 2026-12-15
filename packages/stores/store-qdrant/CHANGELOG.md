@@ -1,5 +1,11 @@
 # @mercury-fw/store-qdrant
 
+## 0.85.0
+
+### Patch Changes
+
+- @mercury-fw/channel-types@0.85.0
+
 ## 0.84.0
 
 ### Patch Changes
