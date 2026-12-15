@@ -568,3 +568,23 @@ describe("publishAll", () => {
     expect(count).toBe(0);
   });
 });
+
+// The site was uploaded and deployed by two steps of one job, and at three releases
+// (v0.82.0, v0.84.0, v0.85.0) the deploy, half a second later, found no artifact (#452):
+// GitHub takes a few seconds to list it. Rerunning the job uploaded a second one, which fails too.
+describe("the publish workflow's site", () => {
+  type Job = { needs?: string | string[]; if?: string; steps: Array<{ uses?: string }> };
+  const { jobs } = Bun.YAML.parse(readFileSync(join(root, ".github/workflows/publish.yml"), "utf8")) as { jobs: Record<string, Job> };
+  const jobUsing = (action: string) => Object.keys(jobs).filter((name) => jobs[name]!.steps.some((s) => s.uses?.startsWith(`${action}@`)));
+
+  test("is deployed by a job after the one uploading it, never the same one", () => {
+    expect(jobUsing("actions/upload-pages-artifact")).toEqual(["site"]);
+    expect(jobUsing("actions/deploy-pages")).toEqual(["deploy-site"]);
+    expect(jobs["deploy-site"]!.needs).toBe("site");
+  });
+
+  // A dispatch with deploy_site skips publish and releases, and by default a job is skipped with any job before it.
+  test("is deployed whenever it was built, the jobs before the build skipped or not", () => {
+    expect(jobs["deploy-site"]!.if).toBe("${{ !cancelled() && needs.site.result == 'success' }}");
+  });
+});
