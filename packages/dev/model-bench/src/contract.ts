@@ -112,8 +112,8 @@ export type Suite = {
   /** What Mercury is composed of, made anew for every task. */
   compose: (bench: Bench) => Composition;
   /** The variables the suite's plugins read, with values standing in for an
-   * app's (`JIRA_SITE_URL`). The app's own never reach a run, so a plugin
-   * that needs one left out here doesn't build, and the task says so. */
+   * app's (`JIRA_SITE_URL`). The app's own never reach a run: a plugin whose
+   * variable isn't here is as in an app that doesn't set it. */
   env?: Record<string, string>;
   /** What the fake CLI answers; none for a suite whose plugins run no CLI. */
   fixtures?: Fixtures;

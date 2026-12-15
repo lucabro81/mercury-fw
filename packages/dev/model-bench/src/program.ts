@@ -108,7 +108,6 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
       });
     });
 
-
   return program;
 }
 

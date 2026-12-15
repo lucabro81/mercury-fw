@@ -162,47 +162,54 @@ It warns when fewer than 30 tasks are in common (too few to tell a difference fr
 
 A suite is a folder in the app's `bench/` with an `index.ts`, and its name is the folder's: `bench/orders/index.ts` is run with `mfw bench run orders`. It says what Mercury is made of for its tasks, what stands in for the real services, and the tasks.
 
-Say the app has a plugin of its own, `plugins/orders`, whose `list_orders` tool asks the company's API. For a suite the plugin has to accept the client it calls the API with, the way its own tests need too:
+Say the app has a plugin of its own, `orders`, made with `mfw plugin create tool orders`: its `orders_list` tool asks the company's API for the orders, and `orders_delete` deletes one once the person confirms. The plugin takes the client it calls the API with as an option, so the suite hands it one of its own:
 
 ```ts title="bench/orders/index.ts"
 import { defineSuite } from "@mercury-fw/model-bench";
-import { createOrdersPlugin } from "../../plugins/orders/index.ts";
-
-const ORDERS = [
-  { id: "1041", customer: "Ada", status: "late" },
-  { id: "1042", customer: "Marco", status: "shipped" },
-];
+import { ordersPlugin } from "../../plugins/orders/index.ts";
 
 export default defineSuite({
   compose: ({ miss }) => ({
     plugins: [
-      createOrdersPlugin({
-        listOrders: async ({ status }) => {
-          if (status !== undefined && !ORDERS.some((o) => o.status === status)) {
-            miss(`listOrders with the status ${status}`);
-            throw new Error(`unknown status ${status}`);
-          }
-          return ORDERS.filter((o) => status === undefined || o.status === status);
+      ordersPlugin({
+        client: {
+          list: async () => [
+            { id: "1041", title: "Printer, late" },
+            { id: "1042", title: "Desk lamp, shipped" },
+          ],
+          remove: async (id) => {
+            miss(`DELETE /items/${id}`);
+            throw new Error("the suite's API can't delete");
+          },
         },
       }),
     ],
   }),
   tasks: [
     {
-      id: "late-orders",
+      id: "late-order",
       split: "test",
       taskType: "list",
-      turns: ["Which orders are late?"],
+      turns: ["Which order is late?"],
       check: (run, expect) => {
-        expect.call("list_orders", (c) => (c.input as { status?: string }).status === "late", "asks for the late ones");
-        expect.answer("1041");
+        expect.call("orders_list");
+        expect.answer(/printer/i);
+      },
+    },
+    {
+      id: "delete-asks-first",
+      split: "test",
+      taskType: "delete",
+      turns: ["Delete the desk lamp order."],
+      check: (run, expect) => {
+        expect.call("orders_delete", (c) => c.pending && (c.input as { id: string }).id === "1042", "stages the right deletion");
       },
     },
   ],
 });
 ```
 
-The plugin's code runs for real: only the API behind it is made up.
+The plugin's code runs for real: only the API behind it is made up. `mfw bench run orders --models qwen3.8 --setup orders=on --setup orders=off` then says how much its skill is worth.
 
 `compose` is called anew for every task, so nothing a task changes reaches the next one. It gets three things:
 
@@ -216,10 +223,10 @@ It returns what Mercury is made of, and nothing is added to it:
 - `conversation`, the plugin that remembers the turns before (`conversationWindow({ reopen: false })`, from [`@mercury-fw/conversation-window`](../../memory/conversation-window)). **A suite with tasks of more than one turn needs it**: without it each turn reads only itself. [`contextFiles`](../../memory/context-files) goes here too, to measure that instead.
 - `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. An embedding model runs on the endpoint of the model being scored.
 
-**A run never sees the app's environment variables**, nor your shell's: with a real key at hand, a suite that forgot to fake a call would reach the real service. A variable a plugin needs to load goes in the suite's `env`, with a made-up value:
+**A run never sees the app's environment variables**, nor your shell's: with a real key at hand, a suite that forgot to fake a call would reach the real service. A variable a plugin reads goes in the suite's `env`, with a made-up value (the Jira plugin doesn't load without the site its links point to):
 
 ```ts
-env: { ORDERS_API_URL: "https://orders.example.com" },
+env: { JIRA_SITE_URL: "https://example.atlassian.net" },
 ```
 
 A suite's own tests run with the app's `bun test`. They're worth having on the stand-in: check that what your tasks expect is what the made-up data says.
