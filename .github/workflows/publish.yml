@@ -9,10 +9,11 @@ name: Publish to npm
 # published and does nothing.
 #
 # Then the releases job creates the GitHub Release of each tag on the
-# release commit (scripts/github-releases.ts), and the site job publishes
-# the docs site (apps/docs) on GitHub Pages, its changelog included: only
-# when the commit is a release (it carries tags) and its publish and
-# Releases succeeded, a rerun's included, so the site describes what is on npm.
+# release commit (scripts/github-releases.ts), and the site and deploy-site
+# jobs build the docs site (apps/docs), its changelog included, and publish it
+# on GitHub Pages: only when the commit is a release (it carries tags) and its
+# publish and Releases succeeded, a rerun's included, so the site describes
+# what is on npm.
 # One-time setup: repo Settings -> Pages -> Source = "GitHub Actions".
 #
 # No token: npm trusts this workflow as the packages' publisher (trusted
@@ -132,6 +133,9 @@ jobs:
   # Releases exist, so the changelog and the footer's version show it. The
   # HTTP API reference is part of the build (apps/docs/scripts/api.ts). Only
   # the build: docs.yml already checks every change to the site.
+  # It's deployed by the next job, not here: GitHub takes a few seconds to list
+  # the artifact, and a deploy right after the upload often finds none
+  # (actions/deploy-pages#451).
   site:
     needs: [check, publish, releases]
     # After a release commit's publish and Releases, a rerun's too. A dispatch
@@ -144,14 +148,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # The whole history, for the tags that order the changelog's releases.
       - uses: actions/checkout@v4
@@ -171,5 +167,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/docs/dist
+
+  # Publishes what the site job uploaded. When it fails, rerunning the failed
+  # jobs (gh run rerun --failed) runs this one alone, on the same artifact.
+  deploy-site:
+    needs: site
+    # Said outright: on a dispatch with deploy_site, publish and releases are
+    # skipped, and by default so would be every job after them.
+    if: ${{ !cancelled() && needs.site.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
