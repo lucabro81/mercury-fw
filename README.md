@@ -124,6 +124,7 @@ The framework, released together under one version:
 | [`@mercury-fw/memory`](packages/memory/memory) | The long-term memory the `complete` template declares: a summary of each conversation every few messages, the facts about each person promoted to the wiki, the last conversation's recap at the start of a new one, `recall_verbatim`. |
 | [`@mercury-fw/corrections`](packages/memory/corrections) | What the `complete` template declares to learn how a tool is used: a failed command and the one that worked, written to the wiki's standards. |
 | [`@mercury-fw/profile`](packages/memory/profile) | What the `complete` template declares for each person's settings: the tools saving how they want to be called, their time zone and their language. |
+| [`@mercury-fw/model-bench`](packages/dev/model-bench) | `mfw bench`, for development only: scores how a model copes with a suite of tasks, compares two runs, trains a skill. |
 | [`@mercury-fw/kit`](packages/libs/kit) | For plugin authors: the plugin and channel contracts in one import. |
 | [`@mercury-fw/plugin-types`](packages/types/plugin-types), [`@mercury-fw/channel-types`](packages/types/channel-types) | The contracts a tool plugin and a channel implement. |
 | [`@mercury-fw/cli-engine`](packages/libs/cli-engine) | For plugins that work through a CLI: parsing, allowlist, execution, confirmation staging. |
@@ -134,6 +135,7 @@ The first-party plugins, channels and auth providers, each with its own version:
 | Package | What it does |
 |---|---|
 | [`@mercury-fw/plugin-jira`](packages/tools/plugin-jira) | Jira through the `jira` CLI: searches, issue changes, typed issue lists, and deletion only after confirmation. |
+| [`@mercury-fw/bench-jira`](packages/dev/bench-jira) | The model bench's suite for the Jira plugin, always at the plugin's version. |
 | [`@mercury-fw/plugin-confluence`](packages/tools/plugin-confluence) | Confluence through the `confluence` CLI, read-only, as the person: searches, pages as Markdown, a page's children and comments, typed page lists. |
 | [`@mercury-fw/plugin-bitbucket`](packages/tools/plugin-bitbucket) | Bitbucket pull requests through the `bitbucket` CLI, read-only. |
 | [`@mercury-fw/plugin-atlassian-admin`](packages/tools/plugin-atlassian-admin) | User lookup in an Atlassian organization through the `atlassian-admin` CLI, read-only. |

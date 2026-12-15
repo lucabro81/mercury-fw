@@ -60,7 +60,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .option("--task <ids...>", "only these tasks, in this order")
     .option("--out <dir>", "the folder for each combination's results and detail (default: bench/results/<suites>-<time>); rerun on it to resume")
     .option("--repeat <n>", "run every task n times", positiveInteger)
-    .addOption(new Option("--skillopt-out <dir>", "write what SkillOpt reads of the run into this folder, and no --out of its own (used by train; one combination, not with --repeat)").conflicts("repeat"))
+    .addOption(new Option("--skillopt-out <dir>", "write what SkillOpt reads of the run into this folder, and no --out of its own (used by train; one combination, not with --repeat)").conflicts("repeat").hideHelp())
     .addHelpText("after", "\nExamples:\n  mfw bench run jira,confluence --models qwen3.8,gemma4 --repeat 3\n  mfw bench run jira --models qwen3.8 --setup jira=on --setup jira=off --out bench/results/jira-skill")
     .action(async (suites: string[], opts: { models: string[]; setup?: string[]; split?: Split; task?: string[]; out?: string; repeat?: number; skilloptOut?: string }) => {
       result.code = await handlers.run({

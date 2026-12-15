@@ -7,6 +7,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conversationWindow } from "@mercury-fw/conversation-window";
+import type { ConversationStorePlugin, VectorIndexPlugin } from "@mercury-fw/channel-types";
+import { ollamaEmbedding } from "@mercury-fw/core";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
 import { wiki } from "@mercury-fw/wiki";
 import type { ModelEntry } from "./models.ts";
@@ -71,6 +73,35 @@ describe("openMercuryConversation", () => {
     const conversation = await openMercuryConversation({ plugins: [bare, wiki({ vaultPath: join(dir, "wiki") })] }, dir, model);
     await conversation.send("How many open issues does the shop have?");
     expect(requests[0]!.tools!.map((t) => t.function.name)).toContain("grep");
+  });
+
+  test("the suite's stores and embedding model reach the plugins that need them, as the suite gave them", async () => {
+    const index = { ready: async () => {} };
+    const store = { ready: async () => {} };
+    const got: Record<string, unknown> = {};
+    const documents = {
+      ...bare,
+      name: "documents",
+      needs: ["vectorIndex", "conversationStore", "embedding"],
+      build: (ctx: Record<string, unknown>) => {
+        Object.assign(got, { vectorIndex: ctx.vectorIndex, conversations: ctx.conversations, embed: typeof ctx.embed });
+        return {};
+      },
+    } as unknown as Plugin;
+    const stores = {
+      vectorIndex: { apiVersion: 1, name: "index", build: () => index } as unknown as VectorIndexPlugin,
+      conversationStore: { apiVersion: 1, name: "store", build: () => store } as unknown as ConversationStorePlugin,
+      embedding: ollamaEmbedding("e"),
+    };
+    await openMercuryConversation({ plugins: [documents], ...stores }, dir, model);
+    expect(got.vectorIndex).toBe(index);
+    expect(got.conversations).toBe(store);
+    expect(got.embed).toBe("function");
+  });
+
+  test("a plugin whose store the suite doesn't give fails the opening with the core's own error", async () => {
+    const documents = { ...bare, name: "documents", needs: ["vectorIndex"] } as Plugin;
+    await expect(openMercuryConversation({ plugins: [documents] }, dir, model)).rejects.toThrow('plugin "documents" needs the instance\'s vectorIndex');
   });
 
   test("a conversation plugin that doesn't load fails the opening", async () => {

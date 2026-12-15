@@ -7,7 +7,7 @@ import type { RunConditions, SkillsRan } from "./conditions.ts";
 import type { ModelEntry, RunModel } from "./models.ts";
 import type { Suite, Task } from "./contract.ts";
 import type { HarnessDeps } from "./harness.ts";
-import { compareCommand, runCommand, writeTaskFiles, type CommandDeps, type RunFile } from "./main.ts";
+import { compareCommand, realDeps, runCommand, writeTaskFiles, type CommandDeps, type RunFile } from "./main.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -366,6 +366,14 @@ describe("runCommand, the matrix", () => {
     );
   });
 
+  test("a file an older bench wrote is refused by name, not read halfway", async () => {
+    const out = join(dir, "out");
+    mkdirSync(out);
+    const { misses: _, ...older } = kept("a");
+    writeFileSync(combo(out, "jira__q__jira-on"), JSON.stringify({ conditions: CONDITIONS, results: [{ ...older, unmatched: [] }] }));
+    await expect(runCommand({ suites: ["jira"], models: ["q"], out }, deps().deps)).rejects.toThrow(`${combo(out, "jira__q__jira-on")} isn't the results of a bench run, or an older bench wrote it`);
+  });
+
   test("a file made without a commit can't be resumed, and says why", async () => {
     const out = join(dir, "out");
     mkdirSync(out);
@@ -484,5 +492,28 @@ describe("compareCommand", () => {
     const path = join(dir, "notes.json");
     writeFileSync(path, JSON.stringify([{ id: "a" }]));
     await expect(compareCommand({ a: path, b: file("c.json", "s2", [true, true]) }, deps().deps)).rejects.toThrow(`${path} isn't the results of a bench run`);
+  });
+});
+
+// The process runs with a throwaway home, and git with it took no notice of the files the person
+// ignores everywhere: one of those under plugins/ made every run "not clean", so never comparable.
+describe("realDeps", () => {
+  test("git runs with the person's own home: a file they ignore everywhere isn't an uncommitted change", async () => {
+    const [app, home] = [join(dir, "app"), join(dir, "home")];
+    mkdirSync(join(app, "plugins/orders"), { recursive: true });
+    mkdirSync(join(app, "bench/orders"), { recursive: true });
+    mkdirSync(home);
+    writeFileSync(join(app, "bench/orders/index.ts"), "export default {};");
+    const git = (...args: string[]) => Bun.spawnSync(["git", "-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: app });
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "app");
+    writeFileSync(join(app, "plugins/orders/notes.swp"), "x");
+    writeFileSync(join(home, ".gitconfig"), `[core]\n\texcludesFile = ${join(home, "ignored")}\n`);
+    writeFileSync(join(home, "ignored"), "*.swp\n");
+    const clean = async (real: string | undefined) => (await realDeps(app, real).conditions({}, "orders", { ...ENTRY, ...SHOWN })).clean;
+    expect(await clean(home)).toBe(true);
+    writeFileSync(join(app, "plugins/orders/index.ts"), "x");
+    expect(await clean(home)).toBe(false);
   });
 });

@@ -12,10 +12,11 @@ Going back is starting the previous image.
 ## What has a version
 
 - **The framework** is one version for a whole group of packages that always move together: the core, the
-  contracts, the CLI, the memory plugins, the stores, the trace sink, the formatter (one version such as `0.82.2`, tagged `v0.82.2`).
+  contracts, the CLI, the memory plugins, the stores, the trace sink, the formatter, the model bench (one version such as `0.82.2`, tagged `v0.82.2`).
 - **Plugins, channels and auth providers** have a version of their own (`@mercury-fw/plugin-jira` moves on its own numbers), and
   say which framework versions they work with. A plugin written for a contract the app's core doesn't take is left
-  out when the app starts, and the log says why.
+  out when the app starts, and the log says why. A suite for the model bench has its plugin's version
+  (`@mercury-fw/bench-jira` the one of `@mercury-fw/plugin-jira`).
 
 The site's [Changelog](../../changelog/) lists every release, the framework's and each package's.
 
@@ -26,8 +27,8 @@ crosses a minor: `^0.82.2` takes `0.82.3`, not `0.83.0`. So:
 
 - **a patch** (`0.82.2` → `0.82.3`) comes with `bun update` in the app's folder;
 - **a minor** (`0.82` → `0.83`) means raising the ranges by hand in `package.json`: every framework package
-  (core, the memory plugins, the stores, the formatter, the CLI among the devDependencies) to the new version, and
-  each plugin or channel to the release that goes with it. The app's own plugins under `plugins/` depend on
+  (core, the memory plugins, the stores, the formatter, the CLI and the model bench among the devDependencies) to the new
+  version, and each plugin or channel to the release that goes with it. The app's own plugins under `plugins/` depend on
   `@mercury-fw/kit`: raise theirs too.
 
 Then:

@@ -2,8 +2,9 @@
 /**
  * What `mfw bench` runs. It runs with a throwaway home: composing
  * Mercury links the plugins' CLI logins into the home folder, and a training
- * run must never touch the real one. `train`'s run of uv gets
- * the real one back, where uv keeps its cache and its Pythons.
+ * run must never touch the real one. git and
+ * `train`'s run of uv get the real one back: the person's git settings are
+ * there, and uv's cache and Pythons.
  */
 import "./clean-env-first.ts";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -20,8 +21,8 @@ const home = mkdtempSync(join(tmpdir(), "model-bench-home-"));
 process.env.HOME = home;
 try {
   process.exitCode = await runProgram(process.argv.slice(2), {
-    run: (opts) => runCommand(opts, realDeps(app)),
-    compare: (opts) => compareCommand(opts, realDeps(app)),
+    run: (opts) => runCommand(opts, realDeps(app, realHome)),
+    compare: (opts) => compareCommand(opts, realDeps(app, realHome)),
     train: (opts) => trainCommand(opts, realTrainDeps(app, realHome)),
   });
 } finally {

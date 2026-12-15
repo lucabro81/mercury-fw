@@ -18,6 +18,8 @@ describe("cleanEnv", () => {
       SSL_CERT_FILE: "/certs.pem",
       BUN_INSTALL: "/bun",
       UV_CACHE_DIR: "/uv",
+      XDG_CACHE_HOME: "/cache",
+      XDG_CONFIG_HOME: "/Users/ada/.config",
       MFW_APP_DIR: "/apps/shop",
       JIRA_SITE_URL: "https://real.atlassian.net",
       ORDERS_API_KEY: "sk-real",
@@ -27,7 +29,7 @@ describe("cleanEnv", () => {
       PATHS: "x",
     };
     cleanEnv(env);
-    expect(Object.keys(env)).toEqual(["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "HTTPS_PROXY", "no_proxy", "SSL_CERT_FILE", "BUN_INSTALL", "UV_CACHE_DIR", "MFW_APP_DIR"]);
+    expect(Object.keys(env)).toEqual(["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "HTTPS_PROXY", "no_proxy", "SSL_CERT_FILE", "BUN_INSTALL", "UV_CACHE_DIR", "XDG_CACHE_HOME", "MFW_APP_DIR"]);
   });
 });
 

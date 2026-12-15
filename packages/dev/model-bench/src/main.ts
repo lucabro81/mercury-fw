@@ -44,9 +44,9 @@ export type RunResult = TaskResult & { repeat: number };
 /** What a combination's file holds: the run's conditions (null until they're taken) and its results so far. */
 export type RunFile = { conditions: RunConditions | null; results: RunResult[] };
 
-/** git's stdout for `args`, run in the folder `cwd`; throws when git fails. */
-async function git(args: string[], cwd: string): Promise<string> {
-  const proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+/** git's stdout for `args`, run in the folder `cwd` with `home` as the home folder, where the person's git settings are; throws when git fails. */
+async function git(args: string[], cwd: string, home: string | undefined): Promise<string> {
+  const proc = Bun.spawn(["git", ...args], { cwd, env: { ...process.env, ...(home === undefined ? {} : { HOME: home }) }, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (code !== 0) throw new Error(`git ${args.join(" ")} failed: ${err.trim()}`);
   return out;
@@ -60,8 +60,8 @@ export async function writeTaskFiles(dir: string, files: Record<string, string>)
   }
 }
 
-/** The real dependencies, on the app in `app`. */
-export const realDeps = (app: string): CommandDeps => ({
+/** The real dependencies, on the app in `app`; `home` is the user's real home folder. */
+export const realDeps = (app: string, home: string | undefined): CommandDeps => ({
   loadSuite: (name) => loadSuite(name, app),
   loadModels: () => loadModels(modelsPath(app)),
   showModel: (entry) => showModel(entry),
@@ -72,7 +72,7 @@ export const realDeps = (app: string): CommandDeps => ({
     removeDir: (path) => rm(path, { recursive: true, force: true }),
     now: () => Date.now(),
   },
-  conditions: (skills, name, model) => collectConditions(skills, suiteDir(name, app), { git: (args) => git(args, app), model, suite: name }),
+  conditions: (skills, name, model) => collectConditions(skills, suiteDir(name, app), { git: (args) => git(args, app, home), model, suite: name }),
   resultsDir: resultsDir(app),
   now: () => new Date(),
   print: console.log,
@@ -108,7 +108,9 @@ function skillsRan(suite: Suite, states: SkillStates): SkillsRan {
 /** The run file in `data`, read from `path`; throws, naming it, when it isn't one. */
 function asRunFile(data: unknown, path: string): RunFile {
   const ok = typeof data === "object" && data !== null && "conditions" in data && Array.isArray((data as RunFile).results);
-  if (!ok) throw new Error(`${path} isn't the results of a bench run`);
+  // A file cut short before its conditions is started over, whatever it holds.
+  const current = ok && ((data as RunFile).conditions === null || (data as RunFile).results.every((r) => Array.isArray(r.misses)));
+  if (!current) throw new Error(`${path} isn't the results of a bench run, or an older bench wrote it`);
   return data as RunFile;
 }
 

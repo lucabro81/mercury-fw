@@ -160,7 +160,7 @@ It warns when fewer than 30 tasks are in common (too few to tell a difference fr
 
 ## Writing a suite
 
-A suite is a folder in the app's `bench/` with an `index.ts`, and its name is the folder's: `bench/orders/index.ts` is run with `mfw bench run orders`. It says what Mercury is made of for its tasks, what stands in for the real services, and the tasks.
+A suite is a folder in the app's `bench/` with an `index.ts`, and its name is the folder's: `bench/orders/index.ts` is run with `mfw bench run orders`. Every folder there with an `index.ts` is a suite, so code your suites share goes in a file, or in a folder without one. It says what Mercury is made of for its tasks, what stands in for the real services, and the tasks.
 
 Say the app has a plugin of its own, `orders`, made with `mfw plugin create tool orders`: its `orders_list` tool asks the company's API for the orders, and `orders_delete` deletes one once the person confirms. The plugin takes the client it calls the API with as an option, so the suite hands it one of its own:
 

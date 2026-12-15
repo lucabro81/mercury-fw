@@ -17,6 +17,8 @@ const KEPT = new Set([
   ...["TERM", "COLORTERM", "NO_COLOR", "FORCE_COLOR", "CI"],
   ...["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"],
   ...["SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"],
+  // uv's cache and Pythons on a Linux that moves them. Not XDG_CONFIG_HOME: the CLIs keep their logins there.
+  ...["XDG_CACHE_HOME", "XDG_DATA_HOME"],
   "MFW_APP_DIR",
 ]);
 
