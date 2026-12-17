@@ -13,7 +13,6 @@
 import { startTerminalRepl } from "./terminal.ts";
 import { resolveConfirmation, type ConfirmationStore, type WriteConfirmationNote } from "@mercury-fw/confirm-engine";
 import { parseDumpCommand, defaultDumpPath, writeDump, formatContextUsage } from "./tool-log.ts";
-import { getLoadedContextLength } from "../model/context-size.ts";
 import { detectPendingConfirmation } from "../session/pending-confirmation.ts";
 import type { Provider, HandleTurn, TurnSink } from "./provider.ts";
 import { userKey } from "../identity/user-key.ts";
@@ -32,10 +31,8 @@ export type TerminalProviderDeps = {
     writeConfirmationNoteFn: WriteConfirmationNote;
     now?: () => Date;
   };
-  ollamaHost: string;
-  ollamaModel: string;
-  /** Test seam; defaults to the real `getLoadedContextLength`. */
-  getLoadedContextLengthFn?: typeof getLoadedContextLength;
+  /** The context window the turn model's server holds it with now, `null` when it can't tell (the app's `contextWindow`). */
+  contextWindow: () => Promise<number | null>;
   /** Test seam; defaults to the real `startTerminalRepl`. */
   startTerminalReplFn?: typeof startTerminalRepl;
   /** Test seam; defaults to the real `resolveConfirmation`. */
@@ -49,7 +46,6 @@ export type TerminalProviderDeps = {
 /** Builds the terminal's `Provider`. */
 export function createTerminalProvider(deps: TerminalProviderDeps): Provider {
   const stderrWrite = deps.stderrWrite ?? ((s: string) => console.error(s));
-  const getLoadedContextLengthFn = deps.getLoadedContextLengthFn ?? getLoadedContextLength;
   const resolveConfirmationFn = deps.resolveConfirmationFn ?? resolveConfirmation;
   const startTerminalReplFn = deps.startTerminalReplFn ?? startTerminalRepl;
   const texts = deps.texts ?? englishTexts();
@@ -112,8 +108,8 @@ export function createTerminalProvider(deps: TerminalProviderDeps): Provider {
           const sink: TurnSink = {
             onToolStart: dim,
             onTextChunk: (chunk) => write(chunk),
-            // Only ever fires for a model that actually supports Ollama's
-            // extended thinking (the config's model.think) — a
+            // Only ever fires for a model that reasons (its `think`
+            // setting, on a server that supports it) — a
             // non-reasoning model means this is simply never called, so
             // there's no header and no output at all for that turn.
             onReasoningChunk: (chunk, id) => {
@@ -165,10 +161,10 @@ export function createTerminalProvider(deps: TerminalProviderDeps): Provider {
             sink,
           );
 
-          // Lazy, on-demand: /api/ps only reports models actually loaded,
-          // and the model isn't loaded until its first real call.
+          // Lazy, on-demand: a server may report only the models it has
+          // loaded, and the model isn't loaded until its first real call.
           if (contextLength === null) {
-            contextLength = await getLoadedContextLengthFn(deps.ollamaHost, deps.ollamaModel);
+            contextLength = await deps.contextWindow();
           }
           // The core's pending note isn't printed: onStep already printed
           // the specific instruction (command + token) for the same step, so

@@ -6,12 +6,12 @@
  */
 import { describe, expect, test } from "bun:test";
 import { defineMercuryConfig } from "./define-config.ts";
-import { ollamaModel } from "../model/models.ts";
+import { fakeModel } from "../model/__fixtures__/fake-models.ts";
 import { z } from "zod";
 import type { ChannelPlugin, OutputMode } from "@mercury-fw/channel-types";
 import { toolOf } from "../session/turn-output.ts";
 
-const models = { turn: ollamaModel("m") };
+const models = { turn: fakeModel("m") };
 
 describe("defineMercuryConfig", () => {
   test("returns its input unchanged (same reference)", () => {

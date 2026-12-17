@@ -8,21 +8,18 @@ import { composeMercury } from "./compose.ts";
 import { fakeVectorIndex } from "./memory/__fixtures__/fake-vector-index.ts";
 import { fakeConversationStore } from "./memory/__fixtures__/fake-conversation-store.ts";
 import type { MercuryConfig } from "./config/define-config.ts";
-import { ollamaEmbedding, ollamaModel } from "./model/models.ts";
+import { fakeEmbedding, fakeModel, fakeProvider } from "./model/__fixtures__/fake-models.ts";
 import { generateText } from "ai";
 import { PLUGIN_API_VERSION, type PluginRuntimeContext } from "@mercury-fw/plugin-types";
 import { OPERATOR_PRINCIPAL } from "./identity/people.ts";
 
-// Nothing listens on these: Qdrant and Ollama fail soft, and composing never
-// asks the model anything.
+// Nothing listens on this: Qdrant fails soft.
 const ENV = {
-  OLLAMA_HOST: "http://127.0.0.1:9",
-  OLLAMA_MODEL: "none",
   QDRANT_URL: "http://127.0.0.1:9",
 };
-// The models every composition below runs on: nothing answers on the host, and composing never asks them anything.
-const MODELS = { turn: ollamaModel("none") };
-const WITH_EMBEDDING = { ...MODELS, embedding: ollamaEmbedding("nomic") };
+// The models every composition below runs on: a provider that serves nothing, and composing never asks them anything.
+const MODELS = { turn: fakeModel("none") };
+const WITH_EMBEDDING = { ...MODELS, embedding: fakeEmbedding("nomic") };
 
 describe("composeMercury", () => {
   const saved: Record<string, string | undefined> = {};
@@ -162,34 +159,51 @@ describe("composeMercury", () => {
     return lines;
   }
 
-  // #383: the models come from the config's `models`, each role logged at startup with its settings.
-  it("logs each role's model with the settings the config gives it", async () => {
-    const lines = await startupLines({ plugins: [], models: { turn: ollamaModel("big", { think: false, temperature: 0.2, topK: 20, capacity: 8 }) } });
-    expect(lines).toContain("[model] turn big: think off, temperature 0.2, top_k 20, capacity 8");
+  // #383, #456: the models come from the config's `models`, each role logged at startup as its provider describes it.
+  it("logs each role's model as its provider describes it, with its capacity", async () => {
+    const lines = await startupLines({ plugins: [], models: { turn: fakeModel("big", { think: false, temperature: 0.2, topK: 20, capacity: 8 }) } });
+    expect(lines).toContain("[model] turn big on fake: think false, temperature 0.2, topK 20, capacity 8");
     expect(lines).toContain("[model] background: the turn's model");
   });
 
   it("logs a background model of its own and the embedding model", async () => {
     const lines = await startupLines({
       plugins: [],
-      models: { turn: ollamaModel("big"), background: ollamaModel("small", { think: false }), embedding: ollamaEmbedding("nomic") },
+      models: { turn: fakeModel("big"), background: fakeModel("small", { think: false }), embedding: fakeEmbedding("nomic") },
     });
-    expect(lines).toContain("[model] turn big: think on, server defaults, capacity 1");
-    expect(lines).toContain("[model] background small: think off, server defaults, capacity 1");
-    expect(lines).toContain("[model] embedding nomic: capacity 1");
+    expect(lines).toContain("[model] turn big on fake: server defaults, capacity 1");
+    expect(lines).toContain("[model] background small on fake: think false, capacity 1");
+    expect(lines).toContain("[model] embedding nomic on fake: capacity 1");
   });
 
-  it("no longer reads OLLAMA_MODEL or OLLAMA_THINK itself: the model is the config's", async () => {
-    process.env.OLLAMA_THINK = "false";
-    process.env.OLLAMA_MODEL = "from-env";
+  // #456: the core knows no model server; where a model runs is its provider's business.
+  it("starts without OLLAMA_HOST: the core reads no model server's address of its own", async () => {
+    const saved = process.env.OLLAMA_HOST;
+    delete process.env.OLLAMA_HOST;
     try {
       const lines = await startupLines({ plugins: [], models: MODELS });
-      expect(lines).toContain("[model] turn none: think on, server defaults, capacity 1");
-      expect(lines.some((line) => line.includes("from-env"))).toBe(false);
+      expect(lines).toContain("[model] turn none on fake: server defaults, capacity 1");
     } finally {
-      delete process.env.OLLAMA_THINK;
-      process.env.OLLAMA_MODEL = ENV.OLLAMA_MODEL;
+      if (saved !== undefined) process.env.OLLAMA_HOST = saved;
     }
+  });
+
+  // #456: the terminal's context indicator asks the turn model's provider.
+  it("gives the context window of the turn model through its provider, null when the provider can't tell", async () => {
+    const loaded = await composeMercury({ plugins: [], models: { turn: fakeModel("big", { provider: fakeProvider({ window: 65536 }) }) } });
+    expect(await loaded.contextWindow()).toBe(65536);
+    const silent = { ...fakeProvider(), contextWindow: undefined };
+    const unknown = await composeMercury({ plugins: [], models: { turn: fakeModel("big", { provider: silent }) } });
+    expect(await unknown.contextWindow()).toBeNull();
+  });
+
+  // #456: /health asks every declared model, each through its provider.
+  it("health says the models answer only when every declared one does", async () => {
+    const up = await composeMercury({ plugins: [], models: { turn: fakeModel("big"), embedding: fakeEmbedding("nomic") } });
+    expect(await up.channelRuntime.reads?.health()).toMatchObject({ modelsReachable: true });
+    const embeddingDown = fakeEmbedding("nomic", { provider: fakeProvider({ ok: false }) });
+    const down = await composeMercury({ plugins: [], models: { turn: fakeModel("big"), embedding: embeddingDown } });
+    expect(await down.channelRuntime.reads?.health()).toMatchObject({ modelsReachable: false });
   });
 
   // #383: memory found by meaning needs an embedding model; an index declared without one can't work.
@@ -222,7 +236,7 @@ describe("composeMercury", () => {
     const old = { apiVersion: 0, name: "old", description: "an old plugin" };
     const app = await composeMercury({
       plugins: [old],
-      models: { turn: ollamaModel("none", { temperature: 0.2 }), embedding: ollamaEmbedding("nomic", { capacity: 2 }) },
+      models: { turn: fakeModel("none", { temperature: 0.2 }), embedding: fakeEmbedding("nomic", { capacity: 2 }) },
       version: "1.2.0",
       traces: { sink },
     });
@@ -282,7 +296,7 @@ describe("composeMercury", () => {
   // #383: each role's model reaches the work it's for. A plugin gets the turn's
   // model as ctx.model and its own handle's through ctx.modelFor.
   it("hands a plugin the turn model and, through modelFor, the model of a handle it was given", async () => {
-    const own = ollamaModel("query-writer");
+    const own = fakeModel("query-writer");
     let seen: { model: unknown; first: unknown; again: unknown } | undefined;
     const plugin = {
       apiVersion: PLUGIN_API_VERSION,
@@ -294,7 +308,7 @@ describe("composeMercury", () => {
         return {};
       },
     };
-    await composeMercury({ plugins: [plugin], models: { turn: ollamaModel("big"), background: ollamaModel("small") } });
+    await composeMercury({ plugins: [plugin], models: { turn: fakeModel("big"), background: fakeModel("small") } });
     expect((seen?.model as { modelId: string }).modelId).toBe("big");
     expect((seen?.first as { modelId: string }).modelId).toBe("query-writer");
     expect(seen?.again).toBe(seen?.first);
@@ -321,23 +335,7 @@ describe("composeMercury", () => {
         flush: async () => {},
       }),
     };
-    const asked: string[] = [];
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (!url.endsWith("/api/chat")) return new Response("not here", { status: 404 });
-      const body = JSON.parse(String(init?.body ?? "{}")) as { model: string };
-      asked.push(body.model);
-      return Response.json({
-        model: body.model,
-        created_at: new Date().toISOString(),
-        message: { role: "assistant", content: "A short title" },
-        done: true,
-        done_reason: "stop",
-        prompt_eval_count: 1,
-        eval_count: 1,
-      });
-    }) as typeof fetch;
+    const provider = fakeProvider({ reply: "A short title" });
     const records: Array<Record<string, unknown>> = [];
     const titles = {
       apiVersion: PLUGIN_API_VERSION,
@@ -351,30 +349,26 @@ describe("composeMercury", () => {
         },
       }),
     };
-    try {
-      const app = await composeMercury({
-        plugins: [titles],
-        models: { turn: ollamaModel("big"), background: ollamaModel("small") },
-        conversationStore: { apiVersion: 1, name: "fake", build: () => fakeConversationStore() },
-        access: { unknown: "allow" },
-        traces: { sink },
-      });
-      await app.handleTurn(
-        { channel: "http", multiUser: false, text: "hello", sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" },
-        { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never,
-      );
-      await titleJob;
-      expect(asked).toEqual(["big", "small"]);
-      await app.tracer.flush();
-      expect(events.filter((e) => e.kind === "background.job")).toEqual([
-        expect.objectContaining({ kind: "background.job", job: "titles:title", urgency: "soon", models: ["small"], steps: 1, outcome: "done" }),
-      ]);
-      expect(records).toEqual([
-        expect.objectContaining({ kind: "turn", outcome: "done", origin: "person", input: "hello", sessionKey: "http:alice:c1", person: { key: "static:alice" }, operator: false, answer: { content: "A short title" } }),
-      ]);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    const app = await composeMercury({
+      plugins: [titles],
+      models: { turn: fakeModel("big", { provider }), background: fakeModel("small", { provider }) },
+      conversationStore: { apiVersion: 1, name: "fake", build: () => fakeConversationStore() },
+      access: { unknown: "allow" },
+      traces: { sink },
+    });
+    await app.handleTurn(
+      { channel: "http", multiUser: false, text: "hello", sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" },
+      { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never,
+    );
+    await titleJob;
+    expect(provider.calls.map((c) => c.model)).toEqual(["big", "small"]);
+    await app.tracer.flush();
+    expect(events.filter((e) => e.kind === "background.job")).toEqual([
+      expect.objectContaining({ kind: "background.job", job: "titles:title", urgency: "soon", models: ["small"], steps: 1, outcome: "done" }),
+    ]);
+    expect(records).toEqual([
+      expect.objectContaining({ kind: "turn", outcome: "done", origin: "person", input: "hello", sessionKey: "http:alice:c1", person: { key: "static:alice" }, operator: false, answer: { content: "A short title" } }),
+    ]);
   });
 
   // #387: a plugin hears about the turns it was offered in, and its job runs
@@ -410,46 +404,27 @@ describe("composeMercury", () => {
         },
       }),
     };
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (!url.endsWith("/api/chat")) return new Response("not here", { status: 404 });
-      const body = JSON.parse(String(init?.body ?? "{}")) as { model: string };
-      return Response.json({
-        model: body.model,
-        created_at: new Date().toISOString(),
-        message: { role: "assistant", content: "ok" },
-        done: true,
-        done_reason: "stop",
-        prompt_eval_count: 1,
-        eval_count: 1,
-      });
-    }) as typeof fetch;
-    try {
-      const app = await composeMercury({
-        plugins: [plugin],
-        models: { turn: ollamaModel("big") },
-        access: { unknown: "allow" },
-        traces: { sink },
-      });
-      await app.handleTurn(
-        { channel: "http", multiUser: false, text: "hello", sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" },
-        { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never,
-      );
-      await jobDone;
-      expect(turns).toEqual([
-        expect.objectContaining({ sessionKey: "http:alice:c1", input: "hello", answer: "ok", operator: false, as: "anyone", multiUser: false }),
-      ]);
-      await app.tracer.flush();
-      expect(events.filter((e) => e.kind === "background.job")).toEqual([
-        expect.objectContaining({ job: "memo:note", urgency: "idle", models: ["big"], steps: 1, outcome: "done" }),
-      ]);
-      expect(events.filter((e) => e.kind === "plugin.hook")).toEqual([
-        expect.objectContaining({ plugin: "memo", hook: "afterTurn", outcome: "done" }),
-      ]);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    const app = await composeMercury({
+      plugins: [plugin],
+      models: { turn: fakeModel("big", { provider: fakeProvider({ reply: "ok" }) }) },
+      access: { unknown: "allow" },
+      traces: { sink },
+    });
+    await app.handleTurn(
+      { channel: "http", multiUser: false, text: "hello", sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" },
+      { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never,
+    );
+    await jobDone;
+    expect(turns).toEqual([
+      expect.objectContaining({ sessionKey: "http:alice:c1", input: "hello", answer: "ok", operator: false, as: "anyone", multiUser: false }),
+    ]);
+    await app.tracer.flush();
+    expect(events.filter((e) => e.kind === "background.job")).toEqual([
+      expect.objectContaining({ job: "memo:note", urgency: "idle", models: ["big"], steps: 1, outcome: "done" }),
+    ]);
+    expect(events.filter((e) => e.kind === "plugin.hook")).toEqual([
+      expect.objectContaining({ plugin: "memo", hook: "afterTurn", outcome: "done" }),
+    ]);
   });
 
   // #387: a hook never holds the session's next turn, and a plugin kept from
@@ -468,59 +443,27 @@ describe("composeMercury", () => {
         },
       }),
     });
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (!url.endsWith("/api/chat")) return new Response("not here", { status: 404 });
-      const body = JSON.parse(String(init?.body ?? "{}")) as { model: string };
-      return Response.json({
-        model: body.model,
-        created_at: new Date().toISOString(),
-        message: { role: "assistant", content: "ok" },
-        done: true,
-        done_reason: "stop",
-        prompt_eval_count: 1,
-        eval_count: 1,
-      });
-    }) as typeof fetch;
-    try {
-      const app = await composeMercury({
-        plugins: [hook("open", "anyone"), hook("admins-only", "anyone")],
-        models: { turn: ollamaModel("big") },
-        access: { unknown: "allow", plugins: { "admins-only": { roles: ["admin"] } } },
-      });
-      const finalized: string[] = [];
-      const sink = { onToolStart: () => {}, finalize: async (text: string) => void finalized.push(text), dispose: () => {} } as never;
-      const turn = (text: string) => ({ channel: "http", multiUser: false, text, sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" }) as never;
-      await app.handleTurn(turn("first"), sink);
-      await app.handleTurn(turn("second"), sink);
-      expect(finalized).toEqual(["ok", "ok"]);
-      expect(heard).toEqual(["open", "open"]);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    const app = await composeMercury({
+      plugins: [hook("open", "anyone"), hook("admins-only", "anyone")],
+      models: { turn: fakeModel("big", { provider: fakeProvider({ reply: "ok" }) }) },
+      access: { unknown: "allow", plugins: { "admins-only": { roles: ["admin"] } } },
+    });
+    const finalized: string[] = [];
+    const sink = { onToolStart: () => {}, finalize: async (text: string) => void finalized.push(text), dispose: () => {} } as never;
+    const turn = (text: string) => ({ channel: "http", multiUser: false, text, sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" }) as never;
+    await app.handleTurn(turn("first"), sink);
+    await app.handleTurn(turn("second"), sink);
+    expect(finalized).toEqual(["ok", "ok"]);
+    expect(heard).toEqual(["open", "open"]);
   });
 
   // #387: the context's layers reach the model: a session layer in the
   // system prompt, a turn layer in front of its message, there on later calls too.
   it("puts a profile's layers in what the model is sent: session in the system prompt, turn in front of the message", async () => {
-    const bodies: Array<{ messages: Array<{ role: string; content: string }> }> = [];
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (!url.endsWith("/api/chat")) return new Response("not here", { status: 404 });
-      const body = JSON.parse(String(init?.body ?? "{}")) as { model: string; messages: Array<{ role: string; content: string }> };
-      bodies.push(body);
-      return Response.json({
-        model: body.model,
-        created_at: new Date().toISOString(),
-        message: { role: "assistant", content: "ok" },
-        done: true,
-        done_reason: "stop",
-        prompt_eval_count: 1,
-        eval_count: 1,
-      });
-    }) as typeof fetch;
+    const provider = fakeProvider({ reply: "ok" });
+    /** A prompt message's text, whether the SDK sent it as a string or as parts. */
+    const textOf = (m: { content: unknown }) =>
+      typeof m.content === "string" ? m.content : (m.content as Array<{ text?: string }>).map((p) => p.text ?? "").join("");
     const layered = (name: string, scope: "session" | "turn", text: string) => ({
       apiVersion: PLUGIN_API_VERSION,
       name,
@@ -538,29 +481,25 @@ describe("composeMercury", () => {
       actsAs: "anyone" as const,
       build: () => ({ conversation: { open: async () => keptHistory() } }),
     };
-    try {
-      const app = await composeMercury({
-        plugins: [wiki, rag, keeper],
-        models: { turn: ollamaModel("big") },
-        access: { unknown: "allow" },
-        context: { profiles: { default: { layers: [wiki, rag], budget: { maxChars: 1000 }, conversation: keeper } } },
-      });
-      const sink = { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never;
-      const turn = (text: string) => ({ channel: "http", multiUser: false, text, sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" }) as never;
-      await app.handleTurn(turn("first"), sink);
-      await app.handleTurn(turn("second"), sink);
-      // No conversation store: no title, so the two calls are the two turns'.
-      expect(bodies).toHaveLength(2);
-      const [one, two] = bodies;
-      expect(one!.messages[0]!.role).toBe("system");
-      expect(one!.messages[0]!.content).toContain("WIKI INDEX");
-      expect(one!.messages.at(-1)!.content).toMatch(/^<context>\nRAG HIT\n<\/context>\n\n.*first$/s);
-      // The second call starts with the first, whole (its context included), so the model's cache of it holds.
-      expect(two!.messages.slice(0, one!.messages.length)).toEqual(one!.messages);
-      expect(two!.messages.at(-1)!.content).toMatch(/^<context>\nRAG HIT\n<\/context>\n\n.*second$/s);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    const app = await composeMercury({
+      plugins: [wiki, rag, keeper],
+      models: { turn: fakeModel("big", { provider }) },
+      access: { unknown: "allow" },
+      context: { profiles: { default: { layers: [wiki, rag], budget: { maxChars: 1000 }, conversation: keeper } } },
+    });
+    const sink = { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never;
+    const turn = (text: string) => ({ channel: "http", multiUser: false, text, sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" }) as never;
+    await app.handleTurn(turn("first"), sink);
+    await app.handleTurn(turn("second"), sink);
+    // No conversation store: no title, so the two calls are the two turns'.
+    expect(provider.calls).toHaveLength(2);
+    const [one, two] = provider.calls.map((c) => c.prompt);
+    expect(one![0]!.role).toBe("system");
+    expect(textOf(one![0]!)).toContain("WIKI INDEX");
+    expect(textOf(one!.at(-1)!)).toMatch(/^<context>\nRAG HIT\n<\/context>\n\n.*first$/s);
+    // The second call starts with the first, whole (its context included), so the model's cache of it holds.
+    expect(two!.slice(0, one!.length)).toEqual(one!);
+    expect(textOf(two!.at(-1)!)).toMatch(/^<context>\nRAG HIT\n<\/context>\n\n.*second$/s);
   });
 
   // #387: the context's admin API reaches the channels only with a context,
@@ -599,12 +538,11 @@ describe("composeMercury", () => {
     ).rejects.toThrow('lists the plugin "stray", which isn\'t in plugins');
   });
 
-  // #383: a handle written by hand skips ollamaModel's checks; the turn
-  // model's queue is made at the start, so a wrong one stops it there, not at
-  // the first turn.
+  // #383: a provider may skip the checks of capacity; the turn model's queue
+  // is made at the start, so a wrong one stops it there, not at the first turn.
   it("refuses to start on a turn model whose capacity can't make a queue, with a background model of its own", async () => {
-    const turn = { provider: "ollama", kind: "language", name: "hand-made", settings: {}, capacity: 0, backgroundSlots: 1 } as const;
-    await expect(composeMercury({ plugins: [], models: { turn, background: ollamaModel("small") } })).rejects.toThrow(
+    const turn = fakeModel("hand-made", { capacity: 0 });
+    await expect(composeMercury({ plugins: [], models: { turn, background: fakeModel("small") } })).rejects.toThrow(
       'model "hand-made": capacity must be a whole number from 1 up, got 0',
     );
   });
@@ -612,7 +550,7 @@ describe("composeMercury", () => {
   // A stale config (the old `model`, no `models`) is refused by tsc; without it, the start stops saying what's missing.
   it("refuses to start without models.turn, naming what to declare", async () => {
     await expect(composeMercury({ plugins: [] } as unknown as MercuryConfig)).rejects.toThrow(
-      "models.turn is required: declare the model the turns run on with ollamaModel(...)",
+      "models.turn is required: declare the model the turns run on with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
     );
   });
 

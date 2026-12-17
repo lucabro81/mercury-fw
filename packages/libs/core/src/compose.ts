@@ -14,7 +14,6 @@
  * Mercury CLI (a separate monorepo app that scaffolds an instance) — that CLI
  * would reuse `composeMercury` to boot the app it built. Not built yet.
  */
-import { getOllamaProvider } from "./model/client.ts";
 import { resolveModels } from "./model/models.ts";
 import { createScheduler, type BackgroundJobName, type Urgency } from "./model/scheduler.ts";
 import { createConfirmationStore, createStageChoices, createStageConfirmation, type ConfirmationStore, type ResumedAction, type WriteConfirmationNote } from "@mercury-fw/confirm-engine";
@@ -111,23 +110,13 @@ export type ComposedApp = {
   confirmDeps: ConfirmDeps;
   /** The texts a person sees, in their language: for the terminal's own lines. */
   texts: Texts;
-  ollamaHost: string;
-  /** The turn model's name, for the terminal's context-size line. */
-  ollamaModel: string;
+  /** The context window, in tokens, the turn model's server holds it with now, for the terminal's context-usage line; `null` when its provider can't tell. */
+  contextWindow: () => Promise<number | null>;
   /** Starts the Layer-3 idle-capture cron and the plugins' daily work; returns a single stopper for shutdown. */
   startCrons: () => Stoppable;
   /** Where this instance's trace events go (#23): for the entrypoint's channel report (`loadChannels`) and to flush on shutdown. Records nothing without `traces` in the config. */
   tracer: Tracer;
 };
-
-/** Reads a required env var, failing fast instead of silently defaulting. */
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} is not set`);
-  }
-  return value;
-}
 
 /**
  * Builds a Mercury instance from the composition `config` it is given + env. The
@@ -167,27 +156,27 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
   // prompt is built: a plugin's post-turn guard can be model-backed, and the
   // system prompt is assembled from the fragments the plugin loader returns —
   // both need the models in hand first. Each declared handle becomes one model
-  // on the instance's Ollama, with its settings for every call on it.
-  const provider = getOllamaProvider();
-  const ollamaHost = requireEnv("OLLAMA_HOST"); // already validated by getOllamaProvider(); read again here for the terminal provider's getLoadedContextLength call
+  // through the provider it carries, with its settings for every call on it.
   // Without tsc (Bun doesn't typecheck), a config still on the old `model` gets here with no models.
   if (config.models?.turn === undefined) {
-    throw new Error("models.turn is required: declare the model the turns run on with ollamaModel(...)");
+    throw new Error(
+      "models.turn is required: declare the model the turns run on with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
+    );
   }
   // Memory found by meaning is embedded: an index without an embedding model is
   // a config that can't work, not something to start without.
   if (config.vectorIndex !== undefined && config.models.embedding === undefined) {
-    throw new Error("vectorIndex is declared but models.embedding isn't: declare the model the memory is embedded with (ollamaEmbedding(...))");
+    throw new Error(
+      "vectorIndex is declared but models.embedding isn't: declare the model the memory is embedded with (ollamaEmbedding(...) from @mercury-fw/provider-ollama, or another provider's)",
+    );
   }
   // What a turn returns (#403): a tool of a plugin not declared, or a channel
   // that can't take the output, is a config that can't work.
   const output = resolveOutput(config.output, { plugins: config.plugins, channels: config.channels ?? [] });
-  const models = resolveModels(config.models, {
-    language: (name, settings) => provider(name, settings),
-    embedding: (name) => provider.textEmbeddingModel(name),
-  });
+  const models = resolveModels(config.models);
   for (const line of models.describe()) console.error(line);
-  const ollamaModel = config.models.turn.name;
+  const turnHandle = config.models.turn;
+  const declaredModels = [turnHandle, ...(config.models.background === undefined ? [] : [config.models.background]), ...(config.models.embedding === undefined ? [] : [config.models.embedding])];
   // The core's queue of model work (#383), one queue per declared model:
   // turns hold the turn model from their arrival to their answer, and the
   // work nobody waits on runs a model call at a time in the slots they leave
@@ -630,7 +619,7 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
         getSelfHealth({
           ...(conversationStore === undefined ? {} : { store: conversationStore }),
           ...(vectorIndex === undefined ? {} : { index: vectorIndex }),
-          ollamaHost,
+          models: declaredModels,
         }),
       preferredName: (key) => profiles.nameOf(key),
       preferredLanguage: (key) => texts.savedLanguage(key),
@@ -727,8 +716,7 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
     channelRuntime,
     confirmDeps,
     texts,
-    ollamaHost,
-    ollamaModel,
+    contextWindow: async () => (await turnHandle.provider.contextWindow?.(turnHandle)) ?? null,
     startCrons,
   };
 }

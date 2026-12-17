@@ -94,8 +94,8 @@ export function describeToolOutcome(step: StepInfo, toolCallId: string, maxChars
  * Formats real token counts for display next to the terminal prompt:
  * `usedTokens` is the real `inputTokens` the last turn's call reported
  * (see `src/session/agent-turn.ts`'s `onUsage`), `maxTokens` is the
- * context length Ollama actually has the model loaded with right now
- * (see `src/model/context-size.ts`) — not an estimate, and not the
+ * context window the turn model's server holds it with right now
+ * (its provider's `contextWindow`, through the app's) — not an estimate, and not the
  * model's architectural maximum, which can overstate what's really
  * usable. A model degrading over a long conversation is hard to tell
  * apart by eye from "the context is genuinely near full" — this gives a
