@@ -15,7 +15,7 @@ The app runs in Docker, with the services its packages need next to it (`docker-
 - `locales/`: the texts people see, one file per language. `en.json` overrides the English ones; the app's own keys start with `app.`.
 - `src/index.ts`: the service. `src/repl.ts`: a terminal conversation with the agent, for trying things out.
 - `e2e/`: end-to-end tests against the real model (`*.e2e.ts`), when there are any. Their results go in `e2e/results/`, which git ignores.
-- `bench/`: what `mfw bench` works on, when the app has `@mercury-fw/model-bench`: a suite per folder (`bench/<suite>/index.ts`), each person's models (`bench/models.yaml`) and the results (`bench/results/`), both ignored by git.
+- `bench/`: what `mfw bench` works on, when the app has `@mercury-fw/model-bench`: a suite per folder (`bench/<suite>/index.ts`), each person's models (`bench/models.ts`) and the results (`bench/results/`), both ignored by git.
 - `Dockerfile`, `docker-compose.yml`: the image and the services.
 - `.env.example`: every variable the app reads. The real values are in `.env`, which git ignores.
 

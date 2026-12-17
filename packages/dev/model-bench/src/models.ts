@@ -1,72 +1,70 @@
 /**
- * The models a run can use: the entries of the app's `bench/models.yaml`
- * (each person lists their own; it isn't versioned), picked by key with `--models`, and what the model's Ollama says of
- * it (`/api/show`), recorded with the run.
+ * The models a run can use: the default export of the app's `bench/models.ts`
+ * (each person writes their own; it isn't versioned), every model under a key
+ * picked with `--models`, declared with a provider package's factory as in the
+ * app's config, and what its provider says of it, recorded with the run.
  */
+import { pathToFileURL } from "node:url";
 import type { MercuryModel } from "@mercury-fw/core";
+import type { MercuryModelHandle } from "@mercury-fw/plugin-types";
 
-/** One model as `models.yaml` gives it, under its key. */
+/** One model of `models.ts`, under its key. */
 export type ModelEntry = {
   key: string;
-  /** Its name on the Ollama at `host`. */
+  /** The model as its provider package declared it. */
+  handle: MercuryModelHandle;
+  /** Its name on its server. */
   model: string;
-  /** The Ollama-compatible endpoint, without a trailing slash. */
-  host: string;
-  /** Think (on unless the entry says otherwise) and the sampling the entry sets. */
+  /** Its settings, think on unless it says otherwise. */
   settings: MercuryModel;
 };
 
-/** What Ollama says of a model: its quantization and what it can do. */
-export type ModelShown = { quantization: string; capabilities: string[] };
+/** What a model's provider says of it: which provider, where it runs, its quantization and what it can do, empty when it doesn't say. */
+export type ModelShown = { provider: string; endpoint: string; quantization: string; capabilities: string[] };
 
 /** A model as a run records it. */
 export type RunModel = ModelEntry & ModelShown;
 
-const FIELDS = ["model", "host", "think", "temperature", "topP", "topK"];
-const NUMBERS = ["temperature", "topP", "topK"] as const;
-
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
-/** The entry `key` from its YAML `value`; throws, naming `source` and the key, when it isn't one. */
-function parseEntry(key: string, value: unknown, source: string): ModelEntry {
-  if (!isObject(value)) throw new Error(`${source}: ${key} isn't a model entry`);
-  const unknown = Object.keys(value).find((field) => !FIELDS.includes(field));
-  if (unknown !== undefined) throw new Error(`${source}: ${key} has an unknown field, ${unknown} (it takes ${FIELDS.join(", ")})`);
-  if (!isText(value.model)) throw new Error(`${source}: ${key} has no model`);
-  if (!isText(value.host)) throw new Error(`${source}: ${key} has no host`);
-  if (value.think !== undefined && typeof value.think !== "boolean") throw new Error(`${source}: ${key}'s think isn't true or false`);
-  const settings: MercuryModel = { think: value.think ?? true };
-  for (const field of NUMBERS) {
-    const number = value[field];
-    if (number === undefined) continue;
-    if (typeof number !== "number") throw new Error(`${source}: ${key}'s ${field} isn't a number`);
-    settings[field] = number;
-  }
-  return { key, model: value.model.trim(), host: value.host.trim().replace(/\/+$/, ""), settings };
+/** Whether `value` is a language model's handle, as a provider package makes it: its provider with the contract's functions. */
+function isLanguageHandle(value: unknown): value is MercuryModelHandle {
+  if (!isObject(value) || value.kind !== "language" || typeof value.name !== "string" || !isObject(value.settings)) return false;
+  const provider = value.provider;
+  return isObject(provider) && ["language", "describe", "health"].every((fn) => typeof provider[fn] === "function");
 }
 
-/** The entries of the models file `text` (read from `source`), by key, in the file's order. */
-export function parseModels(text: string, source: string): Record<string, ModelEntry> {
-  const data = Bun.YAML.parse(text) as unknown;
-  if (!isObject(data) || Object.keys(data).length === 0) throw new Error(`${source} has no model`);
-  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, parseEntry(key, value, source)]));
+/** The models of `exported` (a models file's default export, read from `source`), by key, in the file's order. */
+export function entriesOf(exported: unknown, source: string): Record<string, ModelEntry> {
+  if (!isObject(exported) || Object.keys(exported).length === 0) throw new Error(`${source} has no model: export them as its default, each under a key`);
+  return Object.fromEntries(
+    Object.entries(exported).map(([key, value]) => {
+      if (!isLanguageHandle(value)) {
+        throw new Error(
+          `${source}: ${key} isn't a language model: declare it with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)`,
+        );
+      }
+      return [key, { key, handle: value, model: value.name, settings: { think: true, ...value.settings } }];
+    }),
+  );
 }
 
-/** The entry a missing models file is shown how to write with. */
-const EXAMPLE = `qwen3.8:
-  model: qwen3.8:27b              # its name on the endpoint
-  host: http://localhost:11434    # an Ollama-compatible endpoint`;
+/** The models file a missing one is shown how to write with. */
+const EXAMPLE = `import { ollamaModel } from "@mercury-fw/provider-ollama";
+
+export default {
+  "qwen3.8": ollamaModel("qwen3.8:27b", { host: "http://localhost:11434" }),
+};`;
 
 /** The models file at `path`; throws, showing how to write one, when there's none. */
 export async function loadModels(path: string): Promise<Record<string, ModelEntry>> {
-  const file = Bun.file(path);
-  if (!(await file.exists())) {
+  if (!(await Bun.file(path).exists())) {
     throw new Error(
-      `no ${path}: list in it the models to run, each under a key of your choice for --models:\n\n${EXAMPLE}\n\nIt's yours alone: keep bench/models.yaml in the app's .gitignore.`,
+      `no ${path}: export in it the models to run, each under a key of your choice for --models:\n\n${EXAMPLE}\n\nIt's yours alone: keep bench/models.ts in the app's .gitignore.`,
     );
   }
-  return parseModels(await file.text(), path);
+  const module = (await import(pathToFileURL(path).href)) as { default?: unknown };
+  return entriesOf(module.default, path);
 }
 
 /** The entries `keys` name, in their order; throws on none, on a key named twice and on a key `all` hasn't. */
@@ -75,25 +73,18 @@ export function pickModels(all: Record<string, ModelEntry>, keys: string[]): Mod
   return keys.map((key, i) => {
     if (keys.indexOf(key) !== i) throw new Error(`--models names "${key}" twice`);
     const entry = all[key];
-    if (entry === undefined) throw new Error(`no model "${key}" in models.yaml (it has: ${Object.keys(all).join(", ")})`);
+    if (entry === undefined) throw new Error(`no model "${key}" in models.ts (it has: ${Object.keys(all).join(", ")})`);
     return entry;
   });
 }
 
-/** What `fetch` takes here: a POST with a JSON body. */
-type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<Response>;
-
-/** What `entry`'s Ollama says of it (`/api/show`); throws, naming the model and the host, when it doesn't answer or hasn't the model. */
-export async function showModel(entry: ModelEntry, fetcher: Fetcher = fetch): Promise<ModelShown> {
-  let response: Response;
+/** What `entry`'s provider says of it; throws, naming the entry's key, when the provider can't reach the model. */
+export async function showModel(entry: ModelEntry): Promise<ModelShown> {
+  const { provider } = entry.handle;
   try {
-    response = await fetcher(`${entry.host}/api/show`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: entry.model }) });
+    const details = await provider.details?.(entry.handle);
+    return { provider: provider.name, endpoint: details?.endpoint ?? "", quantization: details?.quantization ?? "", capabilities: details?.capabilities ?? [] };
   } catch (err) {
-    throw new Error(`${entry.key}: ${entry.host} didn't answer: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`${entry.key}: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (!response.ok) throw new Error(`${entry.key}: ${entry.host} has no ${entry.model} (/api/show answered ${response.status})`);
-  const data = (await response.json()) as { details?: { quantization_level?: unknown }; capabilities?: unknown };
-  const quantization = typeof data.details?.quantization_level === "string" ? data.details.quantization_level : "";
-  const capabilities = Array.isArray(data.capabilities) ? data.capabilities.filter((c): c is string => typeof c === "string") : [];
-  return { quantization, capabilities };
 }

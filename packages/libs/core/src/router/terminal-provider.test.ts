@@ -26,9 +26,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -51,9 +49,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -82,9 +78,7 @@ describe("createTerminalProvider", () => {
     let capturedHandleInput!: CapturedHandleInput;
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -107,9 +101,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -139,9 +131,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -168,9 +158,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -197,9 +185,7 @@ describe("createTerminalProvider", () => {
     let capturedHandleInput!: CapturedHandleInput;
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -253,9 +239,7 @@ describe("createTerminalProvider", () => {
     };
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -296,9 +280,7 @@ describe("createTerminalProvider", () => {
     const turns: InboundTurn[] = [];
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -323,9 +305,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -352,9 +332,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -380,9 +358,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -428,9 +404,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -453,9 +427,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -481,9 +453,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: (handleInput, _io, opts) =>
         startTerminalRepl(handleInput, { input: oneLine(), output: { write: (s) => written.push(s) } }, opts),
       resolveConfirmationFn: async () => ({ status: "not-a-token" }),
@@ -509,9 +479,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -534,9 +502,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -567,9 +533,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -604,9 +568,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -635,9 +597,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -660,9 +620,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: async (handleInput) => {
         capturedHandleInput = handleInput;
       },
@@ -690,9 +648,7 @@ describe("createTerminalProvider", () => {
 
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 8000,
+      contextWindow: async () => 8000,
       startTerminalReplFn: async (handleInput, _io, opts) => {
         capturedHandleInput = handleInput;
         capturedPromptSuffix = opts!.promptSuffix!;
@@ -716,8 +672,7 @@ describe("createTerminalProvider", () => {
     const written: string[] = [];
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
+      contextWindow: async () => null,
       stderrWrite: (s) => written.push(s),
     });
 
@@ -735,9 +690,7 @@ describe("createTerminalProvider", () => {
       let capturedHandleInput!: CapturedHandleInput;
       const provider = createTerminalProvider({
         confirmDeps: fakeConfirmDeps(),
-        ollamaHost: "http://host",
-        ollamaModel: "model",
-        getLoadedContextLengthFn: async () => 4096,
+        contextWindow: async () => 4096,
         startTerminalReplFn: async (handleInput) => {
           capturedHandleInput = handleInput;
         },
@@ -800,9 +753,7 @@ describe("createTerminalProvider", () => {
     }
     const provider = createTerminalProvider({
       confirmDeps: fakeConfirmDeps(),
-      ollamaHost: "http://host",
-      ollamaModel: "model",
-      getLoadedContextLengthFn: async () => 4096,
+      contextWindow: async () => 4096,
       startTerminalReplFn: (handleInput, _io, opts) =>
         startTerminalRepl(
           handleInput,

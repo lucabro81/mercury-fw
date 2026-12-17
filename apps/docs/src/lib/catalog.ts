@@ -14,6 +14,7 @@ import { readPackageEnv } from "../../../cli/src/package-env.ts";
 
 /** The catalog's groups, in the order the site shows them: a folder of `packages/` and its label. */
 export const GROUPS = [
+  { bucket: "providers", label: "Model providers" },
   { bucket: "channels", label: "Channels" },
   { bucket: "auth", label: "Auth providers" },
   { bucket: "directories", label: "Directories" },

@@ -16,7 +16,8 @@
     "@mercury-fw/auth-static": "^0.1.0",
     "@mercury-fw/channel-http": "^0.1.0",
     "@mercury-fw/conversation-window": "^0.1.0",
-    "@mercury-fw/core": "^0.1.0"
+    "@mercury-fw/core": "^0.1.0",
+    "@mercury-fw/provider-ollama": "^0.1.0"
   },
   "devDependencies": {
     "@mercury-fw/cli": "^0.1.0",

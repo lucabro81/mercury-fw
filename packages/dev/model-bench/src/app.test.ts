@@ -18,7 +18,7 @@ describe("the app's folder", () => {
   });
 
   test("holds the models and the results in bench/", () => {
-    expect(modelsPath("/apps/shop")).toBe("/apps/shop/bench/models.yaml");
+    expect(modelsPath("/apps/shop")).toBe("/apps/shop/bench/models.ts");
     expect(resultsDir("/apps/shop")).toBe("/apps/shop/bench/results");
   });
 });

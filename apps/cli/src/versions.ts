@@ -19,6 +19,7 @@ export const FRAMEWORK_PACKAGES = [
   "@mercury-fw/memory",
   "@mercury-fw/model-bench",
   "@mercury-fw/profile",
+  "@mercury-fw/provider-ollama",
   "@mercury-fw/store-qdrant",
   "@mercury-fw/titles",
   "@mercury-fw/trace-jsonl",

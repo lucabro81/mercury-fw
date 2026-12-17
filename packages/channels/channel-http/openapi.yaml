@@ -394,8 +394,9 @@ paths:
                   vectorIndexReachable:
                     type: [boolean, "null"]
                     description: Whether the declared vector index answers; `null` when the agent declares none.
-                  ollamaReachable:
+                  modelsReachable:
                     type: boolean
+                    description: Whether every model the agent declares answers, each asked through its provider.
   /manifest:
     get:
       summary: The plugins, tools and skills the caller is offered

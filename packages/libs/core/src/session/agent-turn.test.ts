@@ -7,6 +7,7 @@ import { HISTORY_CALL_NOTE, SKILL_CALL_NOTE } from "./call-record.ts";
 const PENDING_CONFIRMATION_NOTE = CORE_MESSAGES["core.pending.note"]!;
 import { keptHistory } from "./__fixtures__/kept-history.ts";
 import type { ModelMessage, Tool } from "ai";
+import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import type { StepInfo } from "./step-info.ts";
 
 /** A step that staged a confirm-required command — see pending-confirmation.ts. */
@@ -450,8 +451,8 @@ describe("runTurn", () => {
   // Regression: `ai`'s own .d.ts declares text-delta/reasoning-delta parts
   // twice with different field names for the same `type` value (`delta`
   // in one place, `text` in another — node_modules/ai/dist/index.d.ts:
-  // 2103-2107 vs 2555-2558). The installed ai-sdk-ollama version actually
-  // emits `text`, confirmed live: the real reasoning/answer content came
+  // 2103-2107 vs 2555-2558). The installed version actually emits `text`,
+  // confirmed live: the real reasoning/answer content came
   // through as `{"type":"reasoning-delta","id":"...","text":"The"}`, not
   // `delta`. Reading only `part.delta` (the original implementation)
   // silently extracted `undefined` for every chunk, so both the reasoning
@@ -1623,8 +1624,6 @@ describe("runTurn: the turn's context", () => {
   });
 });
 
-// Regression (#406): ai-sdk-ollama's synthesis made one more model call after a turn's output, its text thrown away
-// (about 7 s live) and its own tool calls never run; a turn with an output turns it off, a text turn keeps it.
 describe("runTurn: the conversation's index in front of the message (#414)", () => {
   const deps = { model: "fake-model" as never, tools: {}, system: SYSTEM };
   const reading = (seen: { messages: ModelMessage[] }) => (async (p: { messages: ModelMessage[] }) => ((seen.messages = p.messages), { text: "ok" })) as never;
@@ -1654,18 +1653,17 @@ describe("runTurn: the conversation's index in front of the message (#414)", () 
   });
 });
 
-describe("synthesis in the param builders (#406)", () => {
+// Regression (#406, #456): ai-sdk-ollama's synthesis made one more model call after a turn's tool calls, its
+// text thrown away on a turn with an output (about 7 s live); the turn now runs on the AI SDK's own calls, which
+// make no such call, so neither builder passes a synthesis option of any kind.
+describe("the param builders pass no synthesis option (#406, #456)", () => {
   const base = { model: "fake-model" as never, messages: [], tools: {}, instructions: SYSTEM };
 
-  it("synthesis: false turns ai-sdk-ollama's synthesis off, on both paths", () => {
-    expect(buildStreamTextParams({ ...base, synthesis: false })).toMatchObject({ enhancedOptions: { enableStreamingSynthesis: false } });
-    expect(buildGenerateTextParams({ ...base, synthesis: false })).toMatchObject({ enhancedOptions: { enableSynthesis: false } });
-    expect("synthesis" in buildStreamTextParams({ ...base, synthesis: false })).toBe(false);
-  });
-
-  it("left out, the builders pass no enhancedOptions: ai-sdk-ollama's defaults", () => {
-    expect("enhancedOptions" in buildStreamTextParams(base)).toBe(false);
-    expect("enhancedOptions" in buildGenerateTextParams(base)).toBe(false);
+  it("neither builder passes enhancedOptions or synthesis", () => {
+    for (const params of [buildStreamTextParams(base), buildGenerateTextParams(base)]) {
+      expect("enhancedOptions" in params).toBe(false);
+      expect("synthesis" in params).toBe(false);
+    }
   });
 });
 
@@ -1863,5 +1861,36 @@ describe("the turn's step limit (#414)", () => {
       generateTextFn: async (params) => (seen.push("maxSteps" in params ? params.maxSteps : "absent"), { text: "ok" }),
     });
     expect(seen).toEqual([7, false, "absent"]);
+  });
+});
+
+// #456: the turn runs on the AI SDK's own generateText/streamText, not on a provider's wrappers: with no
+// generateTextFn/streamTextFn injected, a plain AI SDK model's answer reaches the turn on both paths.
+describe("runTurn on the AI SDK's own calls (#456)", () => {
+  const usage = { inputTokens: { total: 3, noCache: 3, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 2, text: 2, reasoning: 0 } };
+
+  it("streams: every text delta of the model's stream reaches onTextChunk, and the answer is their sum", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: convertArrayToReadableStream([
+          { type: "text-start", id: "t" },
+          { type: "text-delta", id: "t", delta: "Hel" },
+          { type: "text-delta", id: "t", delta: "lo" },
+          { type: "text-end", id: "t" },
+          { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+        ]),
+      }),
+    });
+    const chunks: string[] = [];
+    const result = await runTurn(keptHistory(), "hi", { model, tools: {}, system: SYSTEM, onTextChunk: (c) => chunks.push(c) });
+    expect(chunks).toEqual(["Hel", "lo"]);
+    expect(result).toBe("Hello");
+  });
+
+  it("generates: without a stream, the model's text is the answer", async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => ({ content: [{ type: "text", text: "Hi there" }], finishReason: { unified: "stop", raw: "stop" }, usage, warnings: [] }),
+    });
+    expect(await runTurn(keptHistory(), "hi", { model, tools: {}, system: SYSTEM })).toBe("Hi there");
   });
 });

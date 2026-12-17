@@ -26,7 +26,8 @@ the checks on what the model may do. Mercury Framework (Mercury, for short) is t
   is made of (`mercury.config.ts`) and what Docker needs to run it. `mfw create` writes one.
 - **The core** (`@mercury-fw/core`) is the framework itself. It reads the app's configuration, builds the agent,
   and runs every **turn**: one message in, one answer out, with whatever tool calls the model needs in between.
-- **The model** runs on an Ollama server you provide. Mercury reaches it at the address in `OLLAMA_HOST`.
+- **The model** runs on an Ollama server you provide. Mercury reaches it through `@mercury-fw/provider-ollama`, at the
+  address in `OLLAMA_HOST`.
 - **Channels** carry messages between people and the core: [Google Chat](../../plugins/channel-google-chat/), or
   an [HTTP interface](../../plugins/channel-http/) for a chat of your own. See [Channels](../channels/).
 - **Plugins** give the agent its tools. The core knows no service at all: whatever the agent can do, a plugin

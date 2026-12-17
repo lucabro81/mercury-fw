@@ -18,7 +18,8 @@
     "@mercury-fw/core": "^0.1.0",
     "@mercury-fw/directory-static": "^0.1.0",
     "@mercury-fw/formatter": "^0.1.0",
-    "@mercury-fw/plugin-jira": "^0.1.0"
+    "@mercury-fw/plugin-jira": "^0.1.0",
+    "@mercury-fw/provider-ollama": "^0.1.0"
   },
   "devDependencies": {
     "@mercury-fw/cli": "^0.1.0",

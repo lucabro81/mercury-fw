@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadModels, parseModels, pickModels, showModel, type ModelEntry } from "./models.ts";
+import type { MercuryModelHandle, ModelProvider } from "@mercury-fw/plugin-types";
+import { entriesOf, loadModels, pickModels, showModel, type ModelEntry } from "./models.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -10,73 +11,87 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const YAML = `
-qwen3.8:
-  model: qwen3.8:27b
-  host: http://ollama.example:11434
-gemma4:
-  model: gemma4:31b
-  host: http://ollama.example:11434/
-  think: false
-  temperature: 0.7
-  topP: 0.9
-  topK: 40
+/** A provider standing for a provider package's, answering `details` as given. */
+function provider(details?: ModelProvider["details"]): ModelProvider {
+  return {
+    name: "ollama",
+    language: () => ({}) as never,
+    embedding: () => ({}) as never,
+    describe: (h) => h.name,
+    health: async () => ({ ok: true }),
+    ...(details === undefined ? {} : { details }),
+  };
+}
+
+/** A language handle on `p`. */
+const handle = (name: string, settings: MercuryModelHandle["settings"] = {}, p: ModelProvider = provider()): MercuryModelHandle => ({
+  provider: p,
+  kind: "language",
+  name,
+  settings,
+  capacity: 1,
+  backgroundSlots: 1,
+});
+
+/** A models file exporting, as its default, the object literal `body`, with a hand-made provider. */
+const MODELS_FILE = (body: string) => `
+const provider = { name: "ollama", language: () => ({}), embedding: () => ({}), describe: (h) => h.name, health: async () => ({ ok: true }) };
+const model = (name, settings = {}) => ({ provider, kind: "language", name, settings, capacity: 1, backgroundSlots: 1 });
+export default ${body};
 `;
 
-describe("parseModels", () => {
-  test("every entry by its key: model, host without a trailing slash, settings (think on unless said)", () => {
-    expect(parseModels(YAML, "models.yaml")).toEqual({
-      "qwen3.8": { key: "qwen3.8", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } },
-      gemma4: { key: "gemma4", model: "gemma4:31b", host: "http://ollama.example:11434", settings: { think: false, temperature: 0.7, topP: 0.9, topK: 40 } },
+describe("entriesOf", () => {
+  test("every model by its key, its name and settings read from the handle, think on unless it says otherwise", () => {
+    const qwen = handle("qwen3.8:27b");
+    const gemma = handle("gemma4:31b", { think: false, temperature: 0.7, topP: 0.9, topK: 40 });
+    expect(entriesOf({ "qwen3.8": qwen, gemma4: gemma }, "models.ts")).toEqual({
+      "qwen3.8": { key: "qwen3.8", handle: qwen, model: "qwen3.8:27b", settings: { think: true } },
+      gemma4: { key: "gemma4", handle: gemma, model: "gemma4:31b", settings: { think: false, temperature: 0.7, topP: 0.9, topK: 40 } },
     });
   });
 
-  test("an entry without model or host is refused, naming the key", () => {
-    expect(() => parseModels("a:\n  host: http://h\n", "models.yaml")).toThrow("models.yaml: a has no model");
-    expect(() => parseModels("a:\n  model: m\n", "models.yaml")).toThrow("models.yaml: a has no host");
+  test("an entry that isn't a language model is refused, naming the key and how to write one", () => {
+    // A provider without the contract's functions would fail only at the first turn, with an opaque error.
+    for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, { ...handle("q"), provider: { name: "ollama" } }, null]) {
+      expect(() => entriesOf({ a: value }, "models.ts")).toThrow(
+        "models.ts: a isn't a language model: declare it with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
+      );
+    }
   });
 
-  test("a setting of the wrong kind is refused, naming the key and the field", () => {
-    expect(() => parseModels("a:\n  model: m\n  host: http://h\n  think: maybe\n", "models.yaml")).toThrow("models.yaml: a's think isn't true or false");
-    expect(() => parseModels("a:\n  model: m\n  host: http://h\n  temperature: hot\n", "models.yaml")).toThrow("models.yaml: a's temperature isn't a number");
-    expect(() => parseModels("a:\n  model: m\n  host: http://h\n  topK: [1]\n", "models.yaml")).toThrow("models.yaml: a's topK isn't a number");
-  });
-
-  test("an unknown field is refused: a typo would silently run the model's own value", () => {
-    expect(() => parseModels("a:\n  model: m\n  host: http://h\n  top_p: 0.9\n", "models.yaml")).toThrow("models.yaml: a has an unknown field, top_p (it takes model, host, think, temperature, topP, topK)");
-  });
-
-  test("an entry that isn't a mapping, or a file with no entry, is refused", () => {
-    expect(() => parseModels("a: qwen\n", "models.yaml")).toThrow("models.yaml: a isn't a model entry");
-    expect(() => parseModels("", "models.yaml")).toThrow("models.yaml has no model");
-    expect(() => parseModels("- a\n", "models.yaml")).toThrow("models.yaml has no model");
+  test("an export that isn't an object of models, or holds none, is refused", () => {
+    expect(() => entriesOf(undefined, "models.ts")).toThrow("models.ts has no model: export them as its default, each under a key");
+    expect(() => entriesOf([handle("q")], "models.ts")).toThrow("models.ts has no model: export them as its default, each under a key");
+    expect(() => entriesOf({}, "models.ts")).toThrow("models.ts has no model: export them as its default, each under a key");
   });
 });
 
 describe("loadModels", () => {
-  test("reads the file", async () => {
-    writeFileSync(join(dir, "models.yaml"), YAML);
-    expect(Object.keys(await loadModels(join(dir, "models.yaml")))).toEqual(["qwen3.8", "gemma4"]);
+  test("imports the file's default export", async () => {
+    writeFileSync(join(dir, "models.ts"), MODELS_FILE(`{ "qwen3.8": model("qwen3.8:27b"), gemma4: model("gemma4:31b", { think: false }) }`));
+    const models = await loadModels(join(dir, "models.ts"));
+    expect(Object.keys(models)).toEqual(["qwen3.8", "gemma4"]);
+    expect(models.gemma4!.settings).toEqual({ think: false });
   });
 
-  test("a missing file says how to write one, with an entry the bench reads", async () => {
-    const error = await loadModels(join(dir, "models.yaml")).then(() => "", (err: Error) => err.message);
-    expect(error).toStartWith(`no ${join(dir, "models.yaml")}: list in it the models to run, each under a key of your choice for --models:`);
-    expect(error).toEndWith("It's yours alone: keep bench/models.yaml in the app's .gitignore.");
-    const example = error.split("\n\n")[1]!;
-    expect(parseModels(example, "the example")).toEqual({ "qwen3.8": { key: "qwen3.8", model: "qwen3.8:27b", host: "http://localhost:11434", settings: { think: true } } });
+  test("a missing file says how to write one, with a provider's factory, and to keep it out of git", async () => {
+    const error = await loadModels(join(dir, "models.ts")).then(() => "", (err: Error) => err.message);
+    expect(error).toStartWith(`no ${join(dir, "models.ts")}: export in it the models to run, each under a key of your choice for --models:`);
+    expect(error).toContain('import { ollamaModel } from "@mercury-fw/provider-ollama";');
+    expect(error).toContain('"qwen3.8": ollamaModel("qwen3.8:27b", { host: "http://localhost:11434" }),');
+    expect(error).toEndWith("It's yours alone: keep bench/models.ts in the app's .gitignore.");
   });
 });
 
 describe("pickModels", () => {
-  const all = parseModels(YAML, "models.yaml");
+  const all = entriesOf({ "qwen3.8": handle("qwen3.8:27b"), gemma4: handle("gemma4:31b") }, "models.ts");
 
   test("the entries named, in the order named", () => {
     expect(pickModels(all, ["gemma4", "qwen3.8"]).map((m) => m.key)).toEqual(["gemma4", "qwen3.8"]);
   });
 
   test("an unknown key is refused, listing the keys there are", () => {
-    expect(() => pickModels(all, ["llama"])).toThrow('no model "llama" in models.yaml (it has: qwen3.8, gemma4)');
+    expect(() => pickModels(all, ["llama"])).toThrow('no model "llama" in models.ts (it has: qwen3.8, gemma4)');
   });
 
   test("a key named twice is refused", () => {
@@ -89,30 +104,33 @@ describe("pickModels", () => {
 });
 
 describe("showModel", () => {
-  const entry: ModelEntry = { key: "q", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } };
+  /** The entry of `h` under the key `q`. */
+  const entry = (h: MercuryModelHandle): ModelEntry => entriesOf({ q: h }, "models.ts").q!;
 
-  test("asks the host's /api/show for the model, and keeps its quantization and capabilities", async () => {
-    const asked: Array<[string, unknown]> = [];
-    const fetcher = async (url: string, init: { body: string }) => {
-      asked.push([url, JSON.parse(init.body)]);
-      return Response.json({ details: { quantization_level: "Q4_K_M" }, capabilities: ["completion", "tools", "thinking"] });
-    };
-    expect(await showModel(entry, fetcher)).toEqual({ quantization: "Q4_K_M", capabilities: ["completion", "tools", "thinking"] });
-    expect(asked).toEqual([["http://ollama.example:11434/api/show", { model: "qwen3.8:27b" }]]);
+  test("what the model's provider says of it: the provider, the endpoint, the quantization and the capabilities", async () => {
+    const p = provider(async () => ({ endpoint: "http://ollama.example:11434", quantization: "Q4_K_M", capabilities: ["completion", "tools", "thinking"] }));
+    expect(await showModel(entry(handle("qwen3.8:27b", {}, p)))).toEqual({
+      provider: "ollama",
+      endpoint: "http://ollama.example:11434",
+      quantization: "Q4_K_M",
+      capabilities: ["completion", "tools", "thinking"],
+    });
   });
 
-  test("fields Ollama didn't send are empty", async () => {
-    expect(await showModel(entry, async () => Response.json({}))).toEqual({ quantization: "", capabilities: [] });
+  test("what the provider doesn't say is empty, and a provider that tells nothing gives the provider alone", async () => {
+    expect(await showModel(entry(handle("m", {}, provider(async () => ({ endpoint: "http://o" })))))).toEqual({
+      provider: "ollama",
+      endpoint: "http://o",
+      quantization: "",
+      capabilities: [],
+    });
+    expect(await showModel(entry(handle("m")))).toEqual({ provider: "ollama", endpoint: "", quantization: "", capabilities: [] });
   });
 
-  test("a host that refuses or answers an error is an error naming the model and the host", async () => {
-    await expect(showModel(entry, async () => new Response("not found", { status: 404 }))).rejects.toThrow(
-      "q: http://ollama.example:11434 has no qwen3.8:27b (/api/show answered 404)",
-    );
-    await expect(
-      showModel(entry, async () => {
-        throw new Error("connection refused");
-      }),
-    ).rejects.toThrow("q: http://ollama.example:11434 didn't answer: connection refused");
+  test("a provider that can't reach the model is an error naming the model's key", async () => {
+    const p = provider(async () => {
+      throw new Error("http://ollama.example:11434 has no qwen3.8:27b (/api/show answered 404)");
+    });
+    await expect(showModel(entry(handle("qwen3.8:27b", {}, p)))).rejects.toThrow("q: http://ollama.example:11434 has no qwen3.8:27b (/api/show answered 404)");
   });
 });

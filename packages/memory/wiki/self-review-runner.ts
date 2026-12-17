@@ -6,14 +6,8 @@
  * all four checks as one giant multi-step call would let tool-call
  * context accumulate across unrelated jobs at once; splitting into three
  * independent calls keeps each one's context bounded to its own job.
- *
- * `generateText` comes from `ai-sdk-ollama`, matching `agent-turn.ts` —
- * plain `ai`'s version is documented there to return empty text after a
- * tool call on this codebase's Ollama setup, which applies here too
- * since every pass uses tools.
  */
-import { isStepCount, type LanguageModel, type Tool } from "ai";
-import { generateText } from "ai-sdk-ollama";
+import { generateText, isStepCount, type LanguageModel, type Tool } from "ai";
 import type { ConversationMessage as Message } from "@mercury-fw/plugin-types";
 import { createSelfReviewTools } from "./self-review-tools.ts";
 

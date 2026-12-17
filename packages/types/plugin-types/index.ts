@@ -14,7 +14,7 @@
  * them, but because adding either later would be a retrofit on every plugin
  * already written.
  */
-import type { JSONValue, LanguageModel, Tool } from "ai";
+import type { EmbeddingModel, JSONValue, LanguageModel, Tool } from "ai";
 
 /**
  * Contract version. The core and a plugin are versioned and installed
@@ -177,7 +177,7 @@ export type PostTurnGuard = {
  * applies.
  */
 export type ModelSettings = {
-  /** Whether the model reasons before answering; on when left out. `false` for a model that doesn't support it, which Ollama otherwise refuses. */
+  /** Whether the model reasons before answering; on when left out. `false` for a model that doesn't support it, which its server may otherwise refuse. */
   think?: boolean;
   /** How much room the less likely words get: lower is more predictable. From 0 up. */
   temperature?: number;
@@ -188,16 +188,54 @@ export type ModelSettings = {
 };
 
 /**
- * A model the instance declared (`ollamaModel(...)` in its config): which
- * one, how it generates, and how many requests its runtime serves at once.
- * A plugin that needs a model of its own takes one of these in its own
- * configuration and turns it into a model with `ctx.modelFor`, so the
- * instance decides which model it is and the core knows every model in use.
+ * A kind of model server as the core uses it: what a provider package
+ * (`@mercury-fw/provider-ollama`, …) puts in every handle it makes. The core
+ * builds each declared model through it, says at the start what it runs on,
+ * and asks it whether its server answers; the rest is optional, for what not
+ * every server can tell.
+ */
+export type ModelProvider = {
+  /** The provider's name, for the startup lines and the traces (`ollama`). */
+  readonly name: string;
+  /** The model a language handle stands for, with its settings for every call on it. */
+  language(handle: MercuryModelHandle): LanguageModel;
+  /** The model an embedding handle stands for. */
+  embedding(handle: MercuryEmbeddingHandle): EmbeddingModel;
+  /** The startup line for a language handle: its name, its settings, where it runs. */
+  describe(handle: MercuryModelHandle): string;
+  /** Whether the handle's server answers; resolves `{ ok: false }` rather than throwing when it doesn't. */
+  health(handle: MercuryModelHandle | MercuryEmbeddingHandle): Promise<{ ok: boolean }>;
+  /** The context window, in tokens, the server holds the model with right now; `null` when it can't say (the model not loaded yet). */
+  contextWindow?(handle: MercuryModelHandle): Promise<number | null>;
+  /** What the server says of the model, for a record of what ran (the model bench); throws when the server hasn't the model. */
+  details?(handle: MercuryModelHandle): Promise<ModelDetails>;
+  /** The model on an OpenAI-style endpoint, for tools that speak only that (the model bench's SkillOpt). */
+  openAICompatible?(handle: MercuryModelHandle): { baseURL: string; apiKey: string; model: string };
+};
+
+/** What a server says of a model it serves (`ModelProvider.details`). */
+export type ModelDetails = {
+  /** Where the model is served, as the provider names it (a URL). */
+  endpoint: string;
+  /** Its quantization, when the server tells it (`Q4_K_M`). */
+  quantization?: string;
+  /** What it can do, when the server tells it (`tools`, `thinking`, …). */
+  capabilities?: string[];
+};
+
+/**
+ * A model the instance declared (`ollamaModel(...)` from
+ * `@mercury-fw/provider-ollama`, or another provider package's factory, in
+ * its config): which one, through which provider, how it generates, and how
+ * many requests its runtime serves at once. A plugin that needs a model of
+ * its own takes one of these in its own configuration and turns it into a
+ * model with `ctx.modelFor`, so the instance decides which model it is and
+ * the core knows every model in use.
  */
 export type MercuryModelHandle = {
-  readonly provider: "ollama";
+  readonly provider: ModelProvider;
   readonly kind: "language";
-  /** The model's name on its runtime (`qwen3.8:27b`). */
+  /** The model's name on its server (`qwen3.8:27b`). */
   readonly name: string;
   readonly settings: Readonly<ModelSettings>;
   /** How many requests the model's runtime serves at once; 1 for a model served one request at a time. */
@@ -206,9 +244,9 @@ export type MercuryModelHandle = {
   readonly backgroundSlots: number;
 };
 
-/** An embedding model the instance declared (`ollamaEmbedding(...)`), the one memory found by meaning is embedded with. */
+/** An embedding model the instance declared (`ollamaEmbedding(...)`, or another provider's), the one memory found by meaning is embedded with. */
 export type MercuryEmbeddingHandle = {
-  readonly provider: "ollama";
+  readonly provider: ModelProvider;
   readonly kind: "embedding";
   readonly name: string;
   readonly capacity: number;

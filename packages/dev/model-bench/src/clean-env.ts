@@ -5,7 +5,8 @@
  * reach the real service, its key at hand. So only what a process needs to
  * run is kept, by a list of what stays: a variable nobody thought of is left
  * out. The values the suite's plugins read come from the suite (`Suite.env`),
- * the models from `bench/models.yaml`.
+ * the models from `bench/models.ts`, which writes its servers' addresses
+ * itself: the app's `OLLAMA_HOST` doesn't reach it either.
  */
 
 type Env = Record<string, string | undefined>;

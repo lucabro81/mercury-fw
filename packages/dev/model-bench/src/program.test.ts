@@ -92,7 +92,7 @@ describe("mfw bench run", () => {
     expect(received).toEqual({ suites: ["jira", "confluence"], models: ["q"] });
   });
 
-  test("--models: the models.yaml keys, comma-separated, in their order", async () => {
+  test("--models: the models.ts keys, comma-separated, in their order", async () => {
     const { received } = await parse(["run", "jira", "--models", "qwen3.8,gemma4"]);
     expect(received).toEqual({ suites: ["jira"], models: ["qwen3.8", "gemma4"] });
   });

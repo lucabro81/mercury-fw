@@ -38,6 +38,7 @@
     "packages/directories/*",
     "packages/traces/*",
     "packages/stores/*",
+    "packages/providers/*",
     "packages/tools/*",
     "packages/memory/*",
     "packages/formatters/*",

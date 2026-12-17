@@ -25,7 +25,7 @@ import { skillOptItems } from "./skillopt-out.ts";
 /** What `train` was asked for. */
 export type TrainOptions = {
   suite: string;
-  /** The models.yaml key of the model the skill runs on. */
+  /** The models.ts key of the model the skill runs on. */
   model: string;
   /** The skill to train; the suite's only one when absent. */
   skill?: string;
@@ -35,7 +35,7 @@ export type TrainOptions = {
 
 export type TrainDeps = {
   loadSuite: (name: string) => Promise<Suite>;
-  /** The entries of models.yaml, by key. */
+  /** The models of models.ts, by key. */
   loadModels: () => Promise<Record<string, ModelEntry>>;
   /** Runs `argv` (uv running SkillOpt) with `secrets` added to its environment, and returns its exit code. */
   runSkillOpt: (argv: string[], secrets: Record<string, string>) => Promise<number>;
@@ -73,19 +73,34 @@ export function skillFile(skill: Pick<Skill, "name" | "description">, body: stri
 
 /**
  * SkillOpt's config: the defaults, then the model the skill runs on (`model`,
- * the --model entry's name and host, on its OpenAI-compatible endpoint, for
- * the optimizer and the target, which SkillOpt never calls here: the rollouts
- * are the harness's), then the run's own config, then the env section, which
- * is the bench's alone. Throws when the run's config leaves no model.
+ * the --model entry's name and, when its provider gives one, its OpenAI-style
+ * endpoint, for the optimizer and the target, which SkillOpt never calls
+ * here: the rollouts are the harness's), then the run's own config, then the
+ * env section, which is the bench's alone. Throws when the run's config
+ * leaves no model or no endpoint.
  */
-export function trainConfig(defaults: Config, user: Config, env: Record<string, unknown>, model: { host: string; model: string }): Config {
-  const ollama = `${model.host.replace(/\/+$/, "")}/v1`;
-  const fromOllama = { openai_compatible_base_url: ollama, optimizer: model.model, target: model.model, openai_compatible_model: model.model };
-  const cfg = merge(merge(defaults, { model: fromOllama }), user) as Config;
+export function trainConfig(
+  defaults: Config,
+  user: Config,
+  env: Record<string, unknown>,
+  model: { name: string; openAI?: { baseURL: string; apiKey: string; model: string } },
+): Config {
+  const { openAI } = model;
+  const fromModel = {
+    optimizer: model.name,
+    target: model.name,
+    openai_compatible_model: openAI?.model ?? model.name,
+    ...(openAI === undefined ? {} : { openai_compatible_base_url: openAI.baseURL }),
+  };
+  const cfg = merge(merge(defaults, { model: fromModel }), user) as Config;
   const chosen = cfg.model ?? {};
-  // Ollama asks for no key but the client sends one: a placeholder, only to Ollama.
-  if (chosen.openai_compatible_base_url === ollama && chosen.openai_compatible_api_key === undefined) chosen.openai_compatible_api_key = "ollama";
-  if (!chosen.openai_compatible_base_url) throw new Error("no model endpoint: the --model entry's host, or model.openai_compatible_base_url in --config");
+  // The provider's key goes only to the provider's endpoint (Ollama's is a placeholder it ignores).
+  if (openAI !== undefined && chosen.openai_compatible_base_url === openAI.baseURL && chosen.openai_compatible_api_key === undefined) {
+    chosen.openai_compatible_api_key = openAI.apiKey;
+  }
+  if (!chosen.openai_compatible_base_url) {
+    throw new Error("no model endpoint: the --model entry's provider gives none, so give model.openai_compatible_base_url in --config");
+  }
   if (!chosen.optimizer || !chosen.openai_compatible_model) throw new Error("no model: the --model entry's model, or model.optimizer and model.openai_compatible_model in --config");
   return { ...cfg, env };
 }
@@ -143,7 +158,8 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
   };
   const defaults = Bun.YAML.parse(await Bun.file(DEFAULTS_PATH).text()) as Config;
   const user = opts.config === undefined ? {} : ((Bun.YAML.parse(await Bun.file(opts.config).text()) ?? {}) as Config);
-  const { config: written, secrets } = splitKeys(trainConfig(defaults, user, env, model));
+  const openAI = model.handle.provider.openAICompatible?.(model.handle);
+  const { config: written, secrets } = splitKeys(trainConfig(defaults, user, env, { name: model.model, ...(openAI === undefined ? {} : { openAI }) }));
 
   await makeOutDir(out, deps.resultsDir);
   await writeFile(skillInit, `${skill.body}\n`);

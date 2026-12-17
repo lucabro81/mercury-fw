@@ -37,23 +37,21 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
    ```
 
 2. Add a suite. A published one is a package, such as [the Jira suite](../bench-jira) (`bun add -d @mercury-fw/bench-jira`); one of your own is a folder in the app's `bench/` (see [Writing a suite](#writing-a-suite)).
-3. List the models to score in `bench/models.yaml`, each under a key of your choice:
+3. Export the models to score from `bench/models.ts`, each under a key of your choice, declared with a provider package's factory as in the app's config:
 
-   ```yaml title="bench/models.yaml"
-   qwen3.8:
-     model: qwen3.8:27b
-     host: http://localhost:11434
+   ```ts title="bench/models.ts"
+   import { ollamaModel } from "@mercury-fw/provider-ollama";
 
-   gemma4:
-     model: gemma4:31b
-     host: http://localhost:11434
-     think: false
+   export default {
+     "qwen3.8": ollamaModel("qwen3.8:27b", { host: "http://localhost:11434" }),
+     gemma4: ollamaModel("gemma4:31b", { host: "http://localhost:11434", think: false }),
+   };
    ```
 
-   `model` is its name on the endpoint and `host` an Ollama-compatible endpoint, as your machine reaches it: the bench runs on your machine, not in the app's container, so `host.docker.internal` doesn't go here. `think: false` is for a model without Ollama's extended thinking. `temperature`, `topP` and `topK` are optional, and left out they're the model's own. A field the bench doesn't know is an error, since a typo would silently score the model's defaults.
-4. Keep that file out of git, since everyone has their own models: `bench/models.yaml` in the app's `.gitignore`. An app made by `mfw create` from 0.85.0 on has the line already.
+   Write each model's `host` as your machine reaches it: the bench runs on your machine, not in the app's container, so `host.docker.internal` doesn't go here, and the app's `OLLAMA_HOST` doesn't reach the bench either (see [Writing a suite](#writing-a-suite)). `think: false` is for a model that doesn't reason; `temperature`, `topP` and `topK` are optional, and left out they're the model's own. A model the file declares wrong (a name missing, a value out of its range) stops the bench before anything runs, the same check the app's start makes.
+4. Keep that file out of git, since everyone has their own models: `bench/models.ts` in the app's `.gitignore`. An app `mfw create` makes now has the line already; an older one has `bench/models.yaml` there, to change.
 
-Everything the bench keeps is in the app's `bench/` folder: your suites, `models.yaml`, and the results in `bench/results/`, which the bench keeps out of git by itself.
+Everything the bench keeps is in the app's `bench/` folder: your suites, `models.ts`, and the results in `bench/results/`, which the bench keeps out of git by itself.
 
 ## The first run
 
@@ -152,7 +150,7 @@ bunx mfw bench compare bench/results/dec/jira__qwen3.8__jira-on.json bench/resul
 bunx mfw bench compare bench/results/dec/jira__qwen3.8__jira-on.json bench/results/dec/jira__qwen3.8__jira-off.json
 ```
 
-`compare` takes two combinations' files, A and B, that differ in exactly one thing: the model (its name, endpoint, settings or quantization; the key is a name only) or the skills. It refuses two runs that differ in both, two runs on another commit of the app (its `bun.lock` says which packages ran), another suite or another version of it, and any run made on uncommitted changes or without git, since then no commit says which code ran: commit, then run. A plugin of yours git doesn't track yet counts as an uncommitted change. Two runs that differ in nothing are an A/A comparison, the noise alone, and it says so.
+`compare` takes two combinations' files, A and B, that differ in exactly one thing: the model (its name, its provider, its endpoint, its settings or its quantization, as the provider reports them; the key is a name only) or the skills. It refuses two runs that differ in both, two runs on another commit of the app (its `bun.lock` says which packages ran), another suite or another version of it, and any run made on uncommitted changes or without git, since then no commit says which code ran: commit, then run. A plugin of yours git doesn't track yet counts as an uncommitted change. Two runs that differ in nothing are an A/A comparison, the noise alone, and it says so.
 
 It describes, it doesn't rank. It prints what A and B are, their cards side by side on the tasks they have in common, then how many points of tasks B solves more or fewer than A with the bounds of that difference, by the procedure in [Measuring a difference](#measuring-a-difference): "On the jira suite, with the same setup: B solves 12.0 points more than A, at least +5.0 (95% bounds +5.0 to +19.0): beyond the noise", beyond the noise only when the bounds don't include zero, "can't be told apart" otherwise. Which model or skill fits is the reader's call, and the answer holds for that suite and that setup only. After the verdict come the difference per task type, the tasks that changed box (always ✓ to mixed is a task where B became unstable), and the tasks only one run had, left out.
 
@@ -221,7 +219,7 @@ It returns what Mercury is made of, and nothing is added to it:
 
 - `plugins`, wrapped as the app's config wraps them, since a formatter changes what the model gets.
 - `conversation`, the plugin that remembers the turns before (`conversationWindow({ reopen: false })`, from [`@mercury-fw/conversation-window`](../../memory/conversation-window)). **A suite with tasks of more than one turn needs it**: without it each turn reads only itself. [`contextFiles`](../../memory/context-files) goes here too, to measure that instead.
-- `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. An embedding model runs on the endpoint of the model being scored.
+- `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. The suite declares the embedding model itself, with its server's address in its `host` or as `OLLAMA_HOST` in the suite's `env`: the app's environment doesn't reach a run.
 
 **A run never sees the app's environment variables**, nor your shell's: with a real key at hand, a suite that forgot to fake a call would reach the real service. A variable a plugin reads goes in the suite's `env`, with a made-up value (the Jira plugin doesn't load without the site its links point to):
 
@@ -284,7 +282,7 @@ bunx mfw bench train jira --model qwen3.8 --skill jira --config my-training.yaml
 
 `train` needs [uv](https://docs.astral.sh/uv/) installed, the only command that does: it fetches SkillOpt, at the one commit the bench was tested with, and the Python it runs on, nothing installed globally.
 
-It has SkillOpt edit a skill's body, a few bounded edits at a time, on the suite's tasks. `--model` is the model the skill runs on, by its key in `bench/models.yaml`; `--skill` the skill to train, needed only when the suite's plugins have more than one. Each step runs a batch of train tasks with the current skill, has a model (the optimizer) read the conversations and propose edits, applies them, and keeps the result only if its score on the val split is strictly higher. The test split stays out of training: SkillOpt's own test run at the end is off (`eval_test: false`), since judging the trained skill is `compare`'s job. The description in the frontmatter never changes: it decides whether the model loads the skill at all, and changing it is another experiment.
+It has SkillOpt edit a skill's body, a few bounded edits at a time, on the suite's tasks. `--model` is the model the skill runs on, by its key in `bench/models.ts`; `--skill` the skill to train, needed only when the suite's plugins have more than one. Each step runs a batch of train tasks with the current skill, has a model (the optimizer) read the conversations and propose edits, applies them, and keeps the result only if its score on the val split is strictly higher. The test split stays out of training: SkillOpt's own test run at the end is off (`eval_test: false`), since judging the trained skill is `compare`'s job. The description in the frontmatter never changes: it decides whether the model loads the skill at all, and changing it is another experiment.
 
 Every rollout is a `run` of this bench, the candidate in a `--setup`, so each task in a batch, and every val task at every step, is a real turn on the model: with Jira's 46 train and 31 val tasks, an epoch of batches of 8 is 6 steps of 8 train and 31 val tasks, about 230 turns, two and a half hours at 40 seconds a turn.
 
@@ -296,7 +294,7 @@ The output folder (a new one in `bench/results/` by default; an existing one mus
 
 The settings are the bench's own defaults (`skillopt-defaults.yaml` in the package), small on purpose (2 epochs, batches of 8, at most 3 edits a step, the gate on `soft`, SkillOpt's extra rollouts off, 2 parallel optimizer calls for one Ollama), then the model, then `--config` on top. Keys and meanings are SkillOpt's own. The `env` section is the bench's and a `--config` can't change it.
 
-**The optimizer is the model the skill runs on**, unless `--config` says otherwise: SkillOpt's OpenAI-compatible backend on the model's endpoint (`<host>/v1`). A stronger model usually writes better edits; any OpenAI-compatible endpoint works, a local one or a hosted one with its key:
+**The optimizer is the model the skill runs on**, unless `--config` says otherwise: SkillOpt's OpenAI-compatible backend on the endpoint the model's provider gives (Ollama's `<host>/v1`); a provider that gives none needs `model.openai_compatible_base_url` in `--config`. A stronger model usually writes better edits; any OpenAI-compatible endpoint works, a local one or a hosted one with its key:
 
 ```yaml
 model:

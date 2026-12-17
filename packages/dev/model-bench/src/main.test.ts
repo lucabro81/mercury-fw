@@ -35,10 +35,10 @@ const confluence: Suite = {
   tasks: [task("c1", "done"), task("c2", "done")],
 };
 
-const CONDITIONS: RunConditions = { commit: "abc123", clean: true, suite: "jira", modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s" }, data: "d" };
+const CONDITIONS: RunConditions = { commit: "abc123", clean: true, suite: "jira", modelKey: "k", model: "m", provider: "ollama", endpoint: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s" }, data: "d" };
 
-const ENTRY: ModelEntry = { key: "q", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } };
-const SHOWN = { quantization: "Q4_K_M", capabilities: ["tools"] };
+const ENTRY: ModelEntry = { key: "q", handle: { name: "qwen3.8:27b" } as never, model: "qwen3.8:27b", settings: { think: true } };
+const SHOWN = { provider: "ollama", endpoint: "http://ollama.example:11434", quantization: "Q4_K_M", capabilities: ["tools"] };
 
 /** Deps answering every turn "done", calling `onOpen` first; the skills the conditions were taken for land in `bodies`, the models in `models`. */
 function deps(onOpen: () => void = () => {}, { failOpen = false } = {}): { deps: CommandDeps; printed: string[]; bodies: Array<[SkillsRan, string]>; models: RunModel[] } {

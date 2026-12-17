@@ -13,11 +13,10 @@
  * - `defineMercuryConfig`/`MercuryConfig` — the app's `mercury.config.ts` declares
  *   its composition through these; `Persona` types its `persona` field,
  *   `MercuryI18n` its `i18n` field, `MercuryModels` its `models` field (the
- *   models it runs on, by role), `MercuryModel` a model's settings, and
+ *   models it runs on, by role, as handles from a provider package such as
+ *   `@mercury-fw/provider-ollama`), `MercuryModel` a model's settings, and
  *   `Messages` a language file's texts.
  *   `Texts`/`Translate` type the texts the app hands the terminal (`app.texts`).
- * - `ollamaModel`/`ollamaEmbedding` — a model on the instance's Ollama, as the
- *   config declares it in `models` (or hands it to a plugin that needs one).
  * - `envNumber`/`envBoolean` — a config entry's value from an environment
  *   variable, or the config's fallback when it's unset or empty.
  * - `toolOf` — names the tool that ends a turn in the config's `output`
@@ -38,7 +37,7 @@ export { defineMercuryConfig, type ContextProfile, type MercuryConfig, type Merc
 export { pseudonymOf, type TraceLevel, type Tracer } from "./src/traces/tracer.ts";
 export { envBoolean, envNumber } from "./src/config/env-value.ts";
 export { toolOf, type OutputVerdict, type ToolRef, type TurnOutputConfig, type Validate } from "./src/session/turn-output.ts";
-export { ollamaEmbedding, ollamaModel, type MercuryModels } from "./src/model/models.ts";
+export { type MercuryModels } from "./src/model/models.ts";
 export type { Messages, Texts, Translate } from "./src/i18n/i18n.ts";
 export { DEFAULT_PERSONA_IDENTITY, DEFAULT_PERSONA_TONE, type Persona } from "./src/session/system-prompt.ts";
 export { assistantNameOf } from "./src/session/assistant-name.ts";

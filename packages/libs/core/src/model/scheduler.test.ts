@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createScheduler, DroppedError } from "./scheduler.ts";
-import { ollamaEmbedding, ollamaModel } from "./models.ts";
+import { fakeEmbedding, fakeModel } from "./__fixtures__/fake-models.ts";
 import { convertArrayToReadableStream, convertReadableStreamToArray, MockEmbeddingModelV4, MockLanguageModelV4 } from "ai/test";
 
 /** A promise the test settles by hand. */
@@ -47,7 +47,7 @@ function backgroundStep(
 describe("scheduler: one slot (a model served one request at a time)", () => {
   test("background work runs at once when nobody is in a turn", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const step = backgroundStep(scheduler, model, "a", started);
     await flush();
@@ -58,7 +58,7 @@ describe("scheduler: one slot (a model served one request at a time)", () => {
 
   test("it waits while a turn runs or waits, and starts once the turn ends", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const release = scheduler.holdTurn(model);
     const step = backgroundStep(scheduler, model, "a", started);
@@ -73,7 +73,7 @@ describe("scheduler: one slot (a model served one request at a time)", () => {
 
   test("a turn arriving mid-job goes before the job's next step", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const order: string[] = [];
     const first = deferred();
     const job = scheduler.job({ job: "memory:capture", urgency: "idle" }, async () => {
@@ -100,7 +100,7 @@ describe("scheduler: one slot (a model served one request at a time)", () => {
 
   test("two turns: background waits for both", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const a = scheduler.holdTurn(model);
     const b = scheduler.holdTurn(model);
@@ -117,7 +117,7 @@ describe("scheduler: one slot (a model served one request at a time)", () => {
 
   test("releasing a turn twice counts it once", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const a = scheduler.holdTurn(model);
     const b = scheduler.holdTurn(model);
@@ -135,7 +135,7 @@ describe("scheduler: one slot (a model served one request at a time)", () => {
 
   test("background steps run one at a time", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const a = backgroundStep(scheduler, model, "a", started);
     const b = backgroundStep(scheduler, model, "b", started);
@@ -152,7 +152,7 @@ describe("scheduler: one slot (a model served one request at a time)", () => {
 describe("scheduler: several slots", () => {
   test("capacity 8, 2 for background: background never goes past 2, and six turns always fit", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("gemma", { capacity: 8, backgroundSlots: 2 });
+    const model = fakeModel("gemma", { capacity: 8, backgroundSlots: 2 });
     const started: string[] = [];
     const steps = ["a", "b", "c", "d"].map((label) => backgroundStep(scheduler, model, label, started));
     await flush();
@@ -177,7 +177,7 @@ describe("scheduler: several slots", () => {
 
   test("background fills only what turns leave free", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("gemma", { capacity: 4, backgroundSlots: 2 });
+    const model = fakeModel("gemma", { capacity: 4, backgroundSlots: 2 });
     const started: string[] = [];
     const turns = [scheduler.holdTurn(model), scheduler.holdTurn(model), scheduler.holdTurn(model)];
     const a = backgroundStep(scheduler, model, "a", started);
@@ -197,7 +197,7 @@ describe("scheduler: several slots", () => {
 describe("scheduler: urgency", () => {
   test("soon goes before idle; the same urgency keeps its order", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const release = scheduler.holdTurn(model);
     const steps = [
@@ -218,7 +218,7 @@ describe("scheduler: urgency", () => {
 
   test("a soon job still waits for turns", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const release = scheduler.holdTurn(model);
     const step = backgroundStep(scheduler, model, "titles:title", started, "soon");
@@ -235,8 +235,8 @@ describe("scheduler: urgency", () => {
 describe("scheduler: models are queued apart", () => {
   test("a turn on one model doesn't hold background work on another", async () => {
     const scheduler = createScheduler();
-    const big = ollamaModel("big");
-    const small = ollamaModel("small");
+    const big = fakeModel("big");
+    const small = fakeModel("small");
     const started: string[] = [];
     const release = scheduler.holdTurn(big);
     const step = backgroundStep(scheduler, small, "on small", started);
@@ -249,7 +249,7 @@ describe("scheduler: models are queued apart", () => {
 
   test("the same handle in two roles is one queue", async () => {
     const scheduler = createScheduler();
-    const main = ollamaModel("qwen");
+    const main = fakeModel("qwen");
     const started: string[] = [];
     const release = scheduler.holdTurn(main);
     const step = backgroundStep(scheduler, main, "x", started);
@@ -262,7 +262,7 @@ describe("scheduler: models are queued apart", () => {
 
   test("an embedding model has its own queue", async () => {
     const scheduler = createScheduler();
-    const embedding = ollamaEmbedding("nomic");
+    const embedding = fakeEmbedding("nomic");
     const started: string[] = [];
     const a = backgroundStep(scheduler, embedding, "a", started);
     const b = backgroundStep(scheduler, embedding, "b", started);
@@ -279,7 +279,7 @@ describe("scheduler: models are queued apart", () => {
 describe("scheduler: a call outside a job is turn work", () => {
   test("it never waits, and background waits for it", async () => {
     const scheduler = createScheduler();
-    const own = ollamaModel("query-writer");
+    const own = fakeModel("query-writer");
     const started: string[] = [];
     const turnCall = deferred();
     const call = scheduler.call(own, async () => {
@@ -299,7 +299,7 @@ describe("scheduler: a call outside a job is turn work", () => {
 
   test("a turn call runs even while background fills the model", async () => {
     const scheduler = createScheduler();
-    const own = ollamaModel("query-writer");
+    const own = fakeModel("query-writer");
     const started: string[] = [];
     const step = backgroundStep(scheduler, own, "bg", started);
     await flush();
@@ -315,7 +315,7 @@ describe("scheduler: a call outside a job is turn work", () => {
 describe("scheduler: failures and stop", () => {
   test("a failing step frees its slot, ends its job, and the others go on", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const failing = scheduler.job({ job: "titles:title", urgency: "soon" }, () =>
       scheduler.call(model, async () => {
@@ -332,7 +332,7 @@ describe("scheduler: failures and stop", () => {
 
   test("stop drops the steps still waiting and refuses new ones; the running one finishes", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const started: string[] = [];
     const running = backgroundStep(scheduler, model, "running", started);
     const waiting = backgroundStep(scheduler, model, "waiting", started);
@@ -348,7 +348,7 @@ describe("scheduler: failures and stop", () => {
 
   test("turn calls still run after stop", async () => {
     const scheduler = createScheduler();
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     scheduler.stop();
     expect(await scheduler.call(model, async () => "answered")).toBe("answered");
   });
@@ -359,8 +359,8 @@ describe("scheduler: the background.job event", () => {
     let clock = 0;
     const events: Array<Record<string, unknown>> = [];
     const scheduler = createScheduler({ now: () => clock, emit: (event) => events.push(event) });
-    const model = ollamaModel("qwen");
-    const embedding = ollamaEmbedding("nomic");
+    const model = fakeModel("qwen");
+    const embedding = fakeEmbedding("nomic");
     const release = scheduler.holdTurn(model);
     const job = scheduler.job({ job: "memory:capture", urgency: "idle" }, async () => {
       await scheduler.call(model, async () => {
@@ -382,7 +382,7 @@ describe("scheduler: the background.job event", () => {
   test("a plugin's job is reported under its own name", async () => {
     const events: Array<Record<string, unknown>> = [];
     const scheduler = createScheduler({ now: () => 0, emit: (event) => events.push(event) });
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     await scheduler.job({ job: "memo:index", urgency: "idle" }, () => scheduler.call(model, async () => {}));
     expect(events.map((e) => e.job)).toEqual(["memo:index"]);
   });
@@ -398,7 +398,7 @@ describe("scheduler: the background.job event", () => {
   test("failed and dropped jobs say so", async () => {
     const events: Array<Record<string, unknown>> = [];
     const scheduler = createScheduler({ now: () => 0, emit: (event) => events.push(event) });
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     await scheduler
       .job({ job: "titles:title", urgency: "soon" }, () =>
         scheduler.call(model, async () => {
@@ -421,7 +421,7 @@ describe("scheduler: the background.job event", () => {
   test("each dropped job gets a log line", async () => {
     const lines: string[] = [];
     const scheduler = createScheduler({ log: (line) => lines.push(line) });
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const release = scheduler.holdTurn(model);
     const job = scheduler.job({ job: "memory:capture", urgency: "idle" }, () => scheduler.call(model, async () => {})).catch(() => {});
     await flush();
@@ -434,7 +434,7 @@ describe("scheduler: the background.job event", () => {
   test("a job that swallowed a dropped step is still dropped", async () => {
     const events: Array<Record<string, unknown>> = [];
     const scheduler = createScheduler({ emit: (event) => events.push(event) });
-    const model = ollamaModel("qwen");
+    const model = fakeModel("qwen");
     const release = scheduler.holdTurn(model);
     const job = scheduler.job({ job: "memory:capture", urgency: "idle" }, async () => {
       await scheduler.call(model, async () => {}).catch(() => {});
@@ -447,10 +447,10 @@ describe("scheduler: the background.job event", () => {
   });
 });
 
-describe("scheduler: a handle that didn't come from ollamaModel", () => {
-  test("its capacity and background slots are checked where its queue is made", () => {
+describe("scheduler: a handle whatever provider made it", () => {
+  test("its capacity and background slots are checked where its queue is made: the one check every provider goes through", () => {
     const scheduler = createScheduler();
-    const bad = { provider: "ollama", kind: "language", name: "x", settings: {}, capacity: 0, backgroundSlots: 1 } as const;
+    const bad = fakeModel("x", { capacity: 0 });
     expect(() => scheduler.holdTurn(bad)).toThrow('model "x": capacity must be a whole number from 1 up, got 0');
     const tooMany = { ...bad, capacity: 4, backgroundSlots: 4 };
     expect(() => scheduler.holdTurn(tooMany)).toThrow('model "x": backgroundSlots must be below capacity (4), got 4');
@@ -462,7 +462,7 @@ describe("scheduler: wrapped models", () => {
 
   test("a wrapped model's call inside a job is a step: it waits for the turn", async () => {
     const scheduler = createScheduler();
-    const handle = ollamaModel("qwen");
+    const handle = fakeModel("qwen");
     const calls: string[] = [];
     const raw = new MockLanguageModelV4({
       doGenerate: async () => {
@@ -482,7 +482,7 @@ describe("scheduler: wrapped models", () => {
 
   test("a streamed step keeps its slot until its stream ends", async () => {
     const scheduler = createScheduler();
-    const handle = ollamaModel("qwen");
+    const handle = fakeModel("qwen");
     const started: string[] = [];
     const raw = new MockLanguageModelV4({
       doStream: async () => ({ stream: convertArrayToReadableStream(["a", "b"]) }) as never,
@@ -501,7 +501,7 @@ describe("scheduler: wrapped models", () => {
 
   test("a streamed step cancelled early frees its slot", async () => {
     const scheduler = createScheduler();
-    const handle = ollamaModel("qwen");
+    const handle = fakeModel("qwen");
     const started: string[] = [];
     const raw = new MockLanguageModelV4({
       doStream: async () => ({ stream: convertArrayToReadableStream(["a", "b"]) }) as never,
@@ -518,7 +518,7 @@ describe("scheduler: wrapped models", () => {
 
   test("a wrapped embedding model's call inside a job is a step on its own queue", async () => {
     const scheduler = createScheduler();
-    const handle = ollamaEmbedding("nomic");
+    const handle = fakeEmbedding("nomic");
     const raw = new MockEmbeddingModelV4({ doEmbed: async () => ({ embeddings: [[1, 2]] }) as never });
     const wrapped = scheduler.embeddingModel(handle, raw) as unknown as { doEmbed: (o: unknown) => Promise<unknown> };
     const release = scheduler.holdTurn(handle);

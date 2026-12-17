@@ -9,7 +9,8 @@ sidebar:
 `defineMercuryConfig`, which does nothing at runtime: it's there so your editor and `tsc` check every field.
 
 ```ts title="mercury.config.ts"
-import { defineMercuryConfig, envBoolean, envNumber, ollamaEmbedding, ollamaModel } from "@mercury-fw/core";
+import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";
+import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
 import { httpChannel } from "@mercury-fw/channel-http";
 import { oidcAuth } from "@mercury-fw/auth-oidc";
 import { staticDirectory } from "@mercury-fw/directory-static";
@@ -197,7 +198,7 @@ The models the agent runs on, each given the job the core has for it, its role:
 | `background` | The model for the work nobody is waiting on: a conversation's title, what the memory keeps of a conversation, the corrections it learns, the wiki's nightly review. Left out, it's the `turn` model. |
 | `embedding` | The model that turns text into numbers for the memory found by meaning (see [`vectorIndex`](#vectorindex)). Needed with a vector index: an agent with one and no `embedding` model stops at startup and says so. Without a vector index nothing is embedded, and none is needed. |
 
-A model is declared once, with `ollamaModel(name, settings)` for one that writes or `ollamaEmbedding(name, { capacity })` for an embedding model, and then given to its roles. The name is the model's name on the Ollama server (`OLLAMA_HOST`). The same declaration in two roles is one model; two declarations with the same name are two.
+A model is declared once, with a provider package's factory, and then given to its roles. For a model on an Ollama server that's [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/), which every app `mfw create` makes has: `ollamaModel(name, settings)` for one that writes, `ollamaEmbedding(name, { capacity, host })` for an embedding model. The name is the model's name on the server, and the server is the one its `host` names, `OLLAMA_HOST` when it names none (with neither, the agent stops at startup). The same declaration in two roles is one model; two declarations with the same name are two.
 
 The settings of `ollamaModel` say how the model generates, for every call on it. Every field is optional: a field left out isn't sent to Ollama, so the model's own value applies, the one in its Modelfile.
 
@@ -208,14 +209,15 @@ The settings of `ollamaModel` say how the model generates, for every call on it.
 | `topP` | Before each word is picked, only the most likely ones whose probabilities add up to this are kept. Above 0, at most 1. |
 | `topK` | Before each word is picked, only this many of the most likely ones are kept. A whole number from 1 up. |
 | `capacity` | How many requests the model's server answers at the same time: a whole number from 1 up, 1 when left out. Ollama answers one at a time unless its own `OLLAMA_NUM_PARALLEL` says otherwise, and some models only ever one at a time. `ollamaEmbedding` takes it too. |
+| `host` | The Ollama server the model runs on, `http://gpu.example:11434`; `OLLAMA_HOST` when left out. Two models on two servers each name their own. `ollamaEmbedding` takes it too. |
 | `backgroundSlots` | How many of those requests the work nobody is waiting on may take at once (see [Work nobody waits on](#work-nobody-waits-on)): a whole number from 1 up, 1 when left out, below `capacity` when that's above 1 and only 1 with capacity 1 (anything else stops the agent at startup). With `capacity: 8, backgroundSlots: 2`, six requests are always free for the people talking to the agent. |
 
 An empty name, or a value out of its range, stops the agent at startup, and the log says which model and which field. At startup the log also says what each role runs on:
 
 ```
-[model] turn qwen3.8:27b: think on, temperature 0.2, capacity 1
+[model] turn qwen3.8:27b on ollama http://host.docker.internal:11434: think on, temperature 0.2, capacity 1
 [model] background: the turn's model
-[model] embedding nomic-embed-text: capacity 1
+[model] embedding nomic-embed-text on ollama: capacity 1
 ```
 
 `server defaults` takes the place of the settings when none is set.
@@ -223,7 +225,8 @@ An empty name, or a value out of its range, stops the agent at startup, and the 
 Each value usually comes from `.env`, so the same app can run another model somewhere else with other values. A scaffolded app declares its model above the config and gives it its roles:
 
 ```ts
-import { defineMercuryConfig, envBoolean, envNumber, ollamaEmbedding, ollamaModel } from "@mercury-fw/core";
+import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";
+import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
 
 const main = ollamaModel(process.env.OLLAMA_MODEL, {
   think: envBoolean("OLLAMA_THINK", true),

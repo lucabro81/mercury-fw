@@ -19,17 +19,21 @@ export type RunConditions = {
   clean: boolean;
   /** The suite's name. */
   suite: string;
-  /** The model's key in models.yaml: a name only, what it points to is what counts. */
+  /** The model's key in models.ts: a name only, what it points to is what counts. */
   modelKey: string;
-  /** The model's name on its Ollama. */
+  /** The model's name on its server. */
   model: string;
-  /** The model's Ollama endpoint. */
-  host: string;
+  /** The model's provider (`ollama`). Missing in a run recorded before providers, all of them on an Ollama. */
+  provider?: string;
+  /** Where the model ran, as its provider names it. */
+  endpoint?: string;
+  /** Where the model ran, in a run recorded before providers: its Ollama's address, read as its endpoint. */
+  host?: string;
   /** The model's settings (think, temperature, top_p, top_k), only those set. Missing in a run recorded before they were. */
   settings?: MercuryModel;
-  /** The model's quantization, as its Ollama reports it. */
+  /** The model's quantization, as its provider reports it; empty when it doesn't. */
   quantization: string;
-  /** What the model can do (tools, thinking…), as its Ollama reports it. */
+  /** What the model can do (tools, thinking…), as its provider reports it; empty when it doesn't. */
   capabilities: string[];
   /** Each skill of the suite, by name: `off`, or the sha256 of the body that ran. */
   skills: Record<string, string>;
@@ -97,7 +101,8 @@ export async function collectConditions(skills: SkillsRan, dataDir: string, deps
     suite: deps.suite,
     modelKey: deps.model.key,
     model: deps.model.model,
-    host: deps.model.host,
+    provider: deps.model.provider,
+    endpoint: deps.model.endpoint,
     settings: deps.model.settings,
     quantization: deps.model.quantization,
     capabilities: deps.model.capabilities,
@@ -113,6 +118,12 @@ function sameSettings(a: MercuryModel | undefined, b: MercuryModel | undefined):
   return keys.every((key) => a[key] === b[key]);
 }
 
+/** The provider a run's model ran on: an Ollama for a run recorded before providers. */
+const providerOf = (c: RunConditions) => c.provider ?? "ollama";
+
+/** Where a run's model ran: its endpoint, or its Ollama's address in a run recorded before providers. */
+const endpointOf = (c: RunConditions) => c.endpoint ?? c.host ?? "";
+
 /** The conditions in which `a` and `b` differ, the skills and the model's key aside; a tree with changes, or settings a run didn't record, always count as one. */
 export function conditionsDiffer(a: RunConditions, b: RunConditions): Array<keyof RunConditions> {
   const differ: Array<keyof RunConditions> = [];
@@ -120,7 +131,8 @@ export function conditionsDiffer(a: RunConditions, b: RunConditions): Array<keyo
   if (!a.clean || !b.clean) differ.push("clean");
   if (a.suite !== b.suite) differ.push("suite");
   if (a.model !== b.model) differ.push("model");
-  if (a.host !== b.host) differ.push("host");
+  if (providerOf(a) !== providerOf(b)) differ.push("provider");
+  if (endpointOf(a) !== endpointOf(b)) differ.push("endpoint");
   if (!sameSettings(a.settings, b.settings)) differ.push("settings");
   if (a.quantization !== b.quantization) differ.push("quantization");
   if (a.data !== b.data) differ.push("data");

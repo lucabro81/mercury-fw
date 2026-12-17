@@ -47,7 +47,7 @@ describe("findSuites", () => {
 
   test("a folder without an index.ts isn't a suite (the results), nor is a file", () => {
     write("bench/results/jira/x.json", "{}");
-    write("bench/models.yaml", "");
+    write("bench/models.ts", "export default {};");
     expect(findSuites(app).suites).toEqual([]);
   });
 
