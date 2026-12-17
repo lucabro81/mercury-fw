@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { archivedMessages, type TurnRecord } from "./index.ts";
+import type { EmbeddingModel, LanguageModel } from "ai";
+import { archivedMessages, type MercuryEmbeddingHandle, type MercuryModelHandle, type ModelProvider, type TurnRecord } from "./index.ts";
 
 const who = { sessionKey: "s1", person: { key: "u:alice" }, operator: false, as: "anyone" as const };
 const turn = {
@@ -92,5 +93,33 @@ describe("archivedMessages (#393)", () => {
         timestamp: "2026-11-13T10:01:00.000Z",
       },
     ]);
+  });
+});
+
+describe("model handles carry their provider (#456)", () => {
+  // A stand-in provider: the contract is what the core calls, whatever server is behind it.
+  const provider: ModelProvider = {
+    name: "fake",
+    language: () => ({}) as LanguageModel,
+    embedding: () => ({}) as EmbeddingModel,
+    describe: (handle) => `[model] ${handle.name}`,
+    health: async () => ({ ok: true }),
+  };
+
+  it("a language handle names the provider object, which builds and describes it", () => {
+    const handle: MercuryModelHandle = { provider, kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 };
+    expect(handle.provider.describe(handle)).toBe("[model] m");
+    expect(handle.provider.name).toBe("fake");
+  });
+
+  it("an embedding handle names the provider object too", async () => {
+    const handle: MercuryEmbeddingHandle = { provider, kind: "embedding", name: "e", capacity: 1 };
+    expect(await handle.provider.health(handle)).toEqual({ ok: true });
+  });
+
+  it("a provider's name alone is no longer a handle's provider", () => {
+    // @ts-expect-error: the provider is the object the core calls, not its name
+    const handle: MercuryModelHandle = { provider: "ollama", kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 };
+    expect(handle.name).toBe("m");
   });
 });
