@@ -22,6 +22,7 @@
     "@mercury-fw/memory": "^0.1.0",
     "@mercury-fw/plugin-web-search": "^0.1.0",
     "@mercury-fw/profile": "^0.1.0",
+    "@mercury-fw/provider-ollama": "^0.1.0",
     "@mercury-fw/store-qdrant": "^0.1.0",
     "@mercury-fw/titles": "^0.1.0",
     "@mercury-fw/trace-jsonl": "^0.1.0",

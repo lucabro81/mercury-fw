@@ -9,7 +9,8 @@
  *
  * Every tool plugin and channel declared here is active.
  */
-import { defineMercuryConfig, envBoolean, envNumber, ollamaModel } from "@mercury-fw/core";
+import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";
+import { ollamaModel } from "@mercury-fw/provider-ollama";
 import en from "./locales/en.json";
 import pkg from "./package.json";
 import { httpChannel } from "@mercury-fw/channel-http";

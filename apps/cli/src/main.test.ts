@@ -334,6 +334,8 @@ describe("mfw create --local-packages", () => {
       "@mercury-fw/auth-static": "^0.0.0",
       "@mercury-fw/channel-http": "^0.3.0",
       "@mercury-fw/core": "^0.35.0",
+      // Not packed here: the framework's, at the CLI's version.
+      "@mercury-fw/provider-ollama": `^${cliVersion()}`,
     });
     // Named after their content in the app (#169).
     const named = (file: string) => file.replace(/\.tgz$/, `-${createHash("sha256").update(readFileSync(join(packs, file))).digest("hex").slice(0, 8)}.tgz`);

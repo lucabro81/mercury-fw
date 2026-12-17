@@ -114,7 +114,20 @@ describe("CATALOG", () => {
         owners.set(v.name, String(pkg.name));
       }
     }
-    for (const v of CORE_ENV) expect(owners.get(v.name), `${v.name} is the core's`).toBeUndefined();
+    // provider-ollama is every app's, never a choice of the catalog: its variable is written in the model's lines, not as a section.
+    for (const v of CORE_ENV) {
+      if (owners.get(v.name) === "@mercury-fw/provider-ollama") continue;
+      expect(owners.get(v.name), `${v.name} is the core's`).toBeUndefined();
+    }
+  });
+
+  // #456: the env example's model server line is the one provider-ollama declares, so the two can't drift apart.
+  test("the model server's line in the env example is provider-ollama's own declaration", () => {
+    const provider = repoPackages().find((p) => p.pkg.name === "@mercury-fw/provider-ollama")!;
+    const declared = readPackageEnv(provider.pkg).find((v) => v.name === "OLLAMA_HOST")!;
+    const line = CORE_ENV.find((v) => v.name === "OLLAMA_HOST")!;
+    expect(line.value).toBe(declared.example);
+    expect(line.comment).toBe(declared.description);
   });
 });
 

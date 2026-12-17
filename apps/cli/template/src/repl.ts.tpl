@@ -11,8 +11,7 @@ const app = await composeMercury(mercuryConfig);
 
 await createTerminalProvider({
   confirmDeps: app.confirmDeps,
-  ollamaHost: app.ollamaHost,
-  ollamaModel: app.ollamaModel,
+  contextWindow: app.contextWindow,
   texts: app.texts,
 }).start(app.handleTurn);
 

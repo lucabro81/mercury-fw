@@ -43,7 +43,7 @@
     "env": [
       {
         "name": "OLLAMA_HOST",
-        "description": "The Ollama server the models run on (an Ollama on the Docker host is host.docker.internal)",
+        "description": "The Ollama server the models run on. Ollama running on the Docker host is host.docker.internal.",
         "example": "http://host.docker.internal:11434"
       }
     ]

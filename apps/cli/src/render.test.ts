@@ -32,7 +32,7 @@ function repoManifests(): Map<string, PackageManifest> {
 }
 
 const manifests = repoManifests();
-const versions = { "@mercury-fw/cli": "0.1.0", "@mercury-fw/core": "0.1.0", "@mercury-fw/formatter": "0.1.0" };
+const versions = { "@mercury-fw/cli": "0.1.0", "@mercury-fw/core": "0.1.0", "@mercury-fw/formatter": "0.1.0", "@mercury-fw/provider-ollama": "0.1.0" };
 
 const input = (over: Partial<RenderInput> = {}): RenderInput => ({
   name: "demo",
@@ -128,7 +128,7 @@ describe("renderApp: Dockerfile", () => {
     expect(packs).toBeGreaterThan(-1);
     expect(packs).toBeLessThan(dockerfile.indexOf("RUN bun install --production"));
     const gitignore = renderApp(MINIMAL).get(".gitignore") ?? "";
-    expect(gitignore.split("\n")).toEqual(expect.arrayContaining([".packs/", "e2e/results/", "bench/models.yaml"]));
+    expect(gitignore.split("\n")).toEqual(expect.arrayContaining([".packs/", "e2e/results/", "bench/models.ts"]));
   });
 
   // #147: a local plugin is a workspace under plugins/, there before bun install.
@@ -196,6 +196,13 @@ describe("renderApp: languages", () => {
   test("the terminal gets the app's texts", () => {
     expect(renderApp(MINIMAL).get("src/repl.ts")).toContain("  texts: app.texts,\n");
   });
+
+  // #456: the terminal's context indicator asks the app, which asks the turn model's provider: no Ollama address in the app's code.
+  test("the terminal gets the turn model's context window from the app", () => {
+    const repl = renderApp(MINIMAL).get("src/repl.ts")!;
+    expect(repl).toContain("  contextWindow: app.contextWindow,\n");
+    expect(repl).not.toContain("ollama");
+  });
 });
 
 describe("renderApp: mercury.config.ts", () => {
@@ -242,9 +249,11 @@ describe("renderApp: mercury.config.ts", () => {
   test("an embedding model only when a package needs one", () => {
     const minimal = renderApp(MINIMAL);
     expect(minimal.get("mercury.config.ts")).toContain("  models: { turn: main },\n");
-    expect(minimal.get("mercury.config.ts")).toContain('import { defineMercuryConfig, envBoolean, envNumber, ollamaModel } from "@mercury-fw/core";\n');
+    expect(minimal.get("mercury.config.ts")).toContain('import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";\n');
+    expect(minimal.get("mercury.config.ts")).toContain('import { ollamaModel } from "@mercury-fw/provider-ollama";\n');
     expect(minimal.get(".env.example")).not.toContain("OLLAMA_EMBEDDING_MODEL");
     const complete = renderApp(COMPLETE);
+    expect(complete.get("mercury.config.ts")).toContain('import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";\n');
     expect(complete.get("mercury.config.ts")).toContain('    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),\n');
     expect(complete.get(".env.example")).toContain("\nOLLAMA_EMBEDDING_MODEL=nomic-embed-text\n");
   });
@@ -353,16 +362,17 @@ describe("renderApp: package.json", () => {
     }
   });
 
-  test("nothing chosen: only the core, no trustedDependencies", () => {
+  // #456: the models are declared with provider-ollama's factories, so every app depends on it.
+  test("nothing chosen: only the core and the Ollama provider, no trustedDependencies", () => {
     const pkg = JSON.parse(renderApp(EMPTY).get("package.json") ?? "");
-    expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0" });
+    expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0", "@mercury-fw/provider-ollama": "^0.1.0" });
     expect(pkg.trustedDependencies).toBeUndefined();
   });
 
   test("what only the development uses goes in devDependencies, out of the config and the image's install", () => {
     const files = renderApp(input({ packages: ["model-bench", "bench-jira"] }));
     const pkg = JSON.parse(files.get("package.json") ?? "");
-    expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0" });
+    expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0", "@mercury-fw/provider-ollama": "^0.1.0" });
     expect(pkg.devDependencies).toMatchObject({ "@mercury-fw/bench-jira": "^0.1.0", "@mercury-fw/cli": "^0.1.0", "@mercury-fw/model-bench": "^0.1.0" });
     expect(Object.keys(pkg.devDependencies)).toEqual([...Object.keys(pkg.devDependencies)].sort());
     expect(pkg.trustedDependencies).toBeUndefined();

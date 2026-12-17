@@ -45,11 +45,11 @@ export type EnvVar = { name: string; comment: string; value?: string };
 const APP_NAME = /^[a-z0-9][a-z0-9._-]*$/;
 const APP_NAME_MAX = 214;
 
-/** The variables the core reads, first in every app's env example. */
+/** The variables first in every app's env example: the model's (its server, read by `@mercury-fw/provider-ollama`, then what the config reads), then the core's. */
 export const CORE_ENV: EnvVar[] = [
   {
     name: "OLLAMA_HOST",
-    comment: "Model endpoint (Ollama-compatible). Ollama running on the Docker host is host.docker.internal.",
+    comment: "The Ollama server the models run on. Ollama running on the Docker host is host.docker.internal.",
     value: "http://host.docker.internal:11434",
   },
   { name: "OLLAMA_MODEL", comment: "Chat model the assistant runs on" },
@@ -315,9 +315,10 @@ function importLines(parts: Array<{ entry: CatalogEntry; part: ConfigPart }>): s
 function renderConfig(assistantName: string, role: string, chosen: CatalogEntry[], has: (id: string) => boolean, embedding: boolean): string {
   const parts = chosen.map((entry) => ({ entry, part: entry.config(has) }));
   const withRules = chosen.filter((t) => t.formatter);
-  const core = ["defineMercuryConfig", "envBoolean", "envNumber", ...(embedding ? ["ollamaEmbedding"] : []), "ollamaModel"];
+  const models = [...(embedding ? ["ollamaEmbedding"] : []), "ollamaModel"];
   const imports = [
-    `import { ${core.join(", ")} } from "@mercury-fw/core";`,
+    'import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";',
+    `import { ${models.join(", ")} } from "@mercury-fw/provider-ollama";`,
     'import en from "./locales/en.json";',
     'import pkg from "./package.json";',
     ...(withRules.length > 0 ? ['import { formatterPlugin, formatter } from "@mercury-fw/formatter";'] : []),
@@ -409,7 +410,7 @@ function renderPluginEntry(entry: CatalogEntry, value: string): string {
   ].join("\n");
 }
 
-/** `package.json`: the core, each chosen package at its manifest's version,
+/** `package.json`: the core and the Ollama provider its models are declared with, each chosen package at its manifest's version,
  * the formatter when a plugin is wrapped in it, and the packages trusted to
  * run their install scripts (a CLI plugin downloads its CLI). */
 function renderPackageJson(name: string, chosen: CatalogEntry[], manifests: Map<string, PackageManifest>, versions: Record<string, string>): string {
@@ -418,7 +419,7 @@ function renderPackageJson(name: string, chosen: CatalogEntry[], manifests: Map<
     if (version === undefined) throw new Error(`No version known for ${pkg}`);
     return version;
   };
-  const packages = [...new Set(["@mercury-fw/core", ...chosen.filter((e) => !e.dev).map((e) => e.package), ...(chosen.some((e) => e.formatter) ? ["@mercury-fw/formatter"] : [])])];
+  const packages = [...new Set(["@mercury-fw/core", "@mercury-fw/provider-ollama", ...chosen.filter((e) => !e.dev).map((e) => e.package), ...(chosen.some((e) => e.formatter) ? ["@mercury-fw/formatter"] : [])])];
   const dependencies: Record<string, string> = {};
   for (const pkg of packages.sort()) dependencies[pkg] = `^${known(pkg)}`;
   // The CLI in the app itself, at the framework's version: a global `mfw`
