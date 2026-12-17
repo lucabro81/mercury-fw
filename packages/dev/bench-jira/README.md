@@ -19,7 +19,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 bun add -d @mercury-fw/model-bench @mercury-fw/bench-jira
 ```
 
-Then list your models in `bench/models.yaml` ([how](../model-bench#adding-it)) and run it:
+Then export your models from `bench/models.ts` ([how](../model-bench#adding-it)) and run it:
 
 ```bash
 bunx mfw bench run jira --models qwen3.8

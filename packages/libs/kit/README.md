@@ -100,7 +100,7 @@ The assistant has the name the app gives it (`persona.name`), so a plugin never 
 
 ## Models
 
-A plugin that calls a model of its own doesn't pick or build it: it takes a `MercuryModelHandle` in its own configuration, which the app declares with `ollamaModel(name, settings)` from `@mercury-fw/core` (`myPlugin({ model: ollamaModel("<its-model>") })`), and in `build()` turns it into the model with `ctx.modelFor(handle)`, the same model for the same handle, queued like the app's own (a call during a turn never waits, and counts against the background work on that model). `ctx.model` is the app's turn model, for a check on an answer, queued the same way. `modelFor` is absent with a core older than 0.73.
+A plugin that calls a model of its own doesn't pick or build it: it takes a `MercuryModelHandle` in its own configuration, which the app declares with a provider package's factory, `ollamaModel(name, settings)` from `@mercury-fw/provider-ollama` (`myPlugin({ model: ollamaModel("<its-model>") })`), and in `build()` turns it into the model with `ctx.modelFor(handle)`, the same model for the same handle, queued like the app's own (a call during a turn never waits, and counts against the background work on that model). `ctx.model` is the app's turn model, for a check on an answer, queued the same way. `modelFor` is absent with a core older than 0.73.
 
 ## Context layers
 

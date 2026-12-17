@@ -213,7 +213,7 @@ All `GET`, all JSON, all reporting state already held in-process. `/conversation
 | `GET /confirmations` | `{ pending: [{ sessionKey, summary, expiresAt }] }`: your pending confirmations; tokens are deliberately never included |
 | `GET /me` | `{ name, language, timeZone }`: how you asked the assistant to call you, the language you asked it to use and the time zone you saved, `null` when you never said; `language` and `timeZone` are missing on a core that doesn't know them, and the route isn't there on a core older than this channel |
 | `GET /tool-log` | `{ entries: [...] }`: the tool calls of your recent turns |
-| `GET /health` | `{ uptimeSeconds, memory, conversationStoreReachable, vectorIndexReachable, ollamaReachable }`: whether each answers, `null` for one the agent doesn't declare |
+| `GET /health` | `{ uptimeSeconds, memory, conversationStoreReachable, vectorIndexReachable, modelsReachable }`: whether each answers, `null` for a store or an index the agent doesn't declare; `modelsReachable` only when every declared model answers |
 | `GET /memory/scroll?collection=<name>&limit=<n>&offset=<cursor>` | one page of your points in a space of the vector index kept per person (`verbatim_archive`, `episodic_memory`, `semantic_facts`), each with its whole payload (a verbatim answer's `displays` and `calls` included, and an interrupted answer's `interrupted: true` with the note the model gets in its `content`); `400` for any other |
 | `GET /openapi.yaml` | the OpenAPI document for this surface (`text/yaml`) |
 

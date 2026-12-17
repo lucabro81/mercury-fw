@@ -9,13 +9,13 @@ An app reads its settings from `.env`, at the root of the app, which is never co
 one machine to another and every secret. `mfw create` writes `.env.example` with every variable the chosen pieces
 read; copy it to `.env` and fill it in. After changing it, `mfw start` applies the change.
 
-These are the core's. Each plugin's are on [its page](../../plugins/).
+These are the ones every app has: the core's, and the model's, which the app's config and `@mercury-fw/provider-ollama` read. Each plugin's are on [its page](../../plugins/).
 
 ## The model
 
 | Variable | |
 |---|---|
-| `OLLAMA_HOST` | **Required.** The Ollama server. Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
+| `OLLAMA_HOST` | **Required** unless every model names its own `host`. The Ollama server, read by [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/). Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
 | `OLLAMA_MODEL` | **Required.** The chat model. It must support tool calling. |
 | `OLLAMA_EMBEDDING_MODEL` | The model that turns text into numbers for the long-term memory (`nomic-embed-text` when unset). |
 | `TURN_STALL_TIMEOUT_MS` | How long an answer on a streaming channel (HTTP) waits for the model's next word before it stops with an error (default `120000`, two minutes; `0` turns it off). Time spent in a tool doesn't count. |

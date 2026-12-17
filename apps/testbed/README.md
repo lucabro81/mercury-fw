@@ -18,7 +18,7 @@ What it isn't: CI. The apps it creates, the tests you write for them and their r
 ## Before you start
 
 - Docker running.
-- An Ollama-compatible endpoint the containers can reach, with the model you want to test pulled.
+- An Ollama server the containers can reach, with the model you want to test pulled.
 - The credentials of the services the app's plugins use, as their CLIs keep them (see [Its env file and credentials](#its-env-file-and-credentials)).
 - `bun install` done at the repo's root.
 

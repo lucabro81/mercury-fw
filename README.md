@@ -15,13 +15,13 @@ The documentation, from a first agent to the reference, is at [lucabro81.github.
 
 An agent built on Mercury can do what its plugins let it do and nothing else: each plugin contributes tools to the model, a prompt fragment, skills it loads on demand, and the core composes whatever the app declares. Some plugins work through a command-line tool, and those build on a dedicated library (`@mercury-fw/cli-engine`) that runs the command without a shell and only when it matches what the plugin allows. Channels are plugins as well (Google Chat, HTTP), so the core doesn't know where a message comes from either.
 
-The orchestration sits directly on the AI SDK, with no agent framework in between, and the model is whatever an Ollama-compatible endpoint serves (`OLLAMA_HOST`, `OLLAMA_MODEL`). An action a plugin marks as irreversible never runs on the model's word: Mercury stages it and hands back a one-time token, and it runs only when that token comes back (a button click on Google Chat, the pasted token in the terminal).
+The orchestration sits directly on the AI SDK, with no agent framework in between, and the models come from a provider package the app declares them with, so the core knows no model server: today `@mercury-fw/provider-ollama`, for an Ollama server (`OLLAMA_HOST`, `OLLAMA_MODEL`). An action a plugin marks as irreversible never runs on the model's word: Mercury stages it and hands back a one-time token, and it runs only when that token comes back (a button click on Google Chat, the pasted token in the terminal).
 
 Memory is plugins the app declares, like the rest: the conversation (`@mercury-fw/conversation-window`), the wiki the agent reads and writes (`@mercury-fw/wiki`), the archive of every conversation and its titles (`@mercury-fw/archive`, `@mercury-fw/titles`), what each person says about themselves (`@mercury-fw/profile`), the long-term memory in the vector index the app declares (`@mercury-fw/memory`, Qdrant in an app from the `complete` template) and what the agent learns about using a tool (`@mercury-fw/corrections`). The core runs each turn and hands the plugins what it left (`onTurnRecord`, `afterTurn`, `onSessionClose`), and keeps no memory of its own; the `complete` template declares them all, and each one fails soft when its store is unreachable. Every person gets their own: the wiki has a common area the whole team reads and an area per person, and memory, conversations and pending confirmations are theirs alone (the [core README](packages/libs/core/README.md) has the details).
 
 ## Quick start
 
-You need Bun, Docker and an Ollama-compatible endpoint the containers can reach.
+You need Bun, Docker and an Ollama server the containers can reach.
 
 ```bash
 bun add -g @mercury-fw/cli
@@ -113,6 +113,7 @@ The framework, released together under one version:
 | [`@mercury-fw/core`](packages/libs/core) | The runtime: `composeMercury(config)`, the loaders, the turn loop, memory. What an app depends on. |
 | [`@mercury-fw/cli`](apps/cli) | The `mfw` command: `mfw create` scaffolds an app, the other commands run it. |
 | [`create-mercury-agent`](apps/create-mercury-agent) | What `bun create mercury-agent` runs. |
+| [`@mercury-fw/provider-ollama`](packages/providers/provider-ollama) | The models on an Ollama server, `ollamaModel` and `ollamaEmbedding`: every template declares its models with it. |
 | [`@mercury-fw/formatter`](packages/formatters/formatter) | Applies an app's rules to the lists a plugin hands over. |
 | [`@mercury-fw/trace-jsonl`](packages/traces/trace-jsonl) | The trace sink the `complete` template declares: the events of what the agent does, a JSONL file per day, the last days with activity kept. |
 | [`@mercury-fw/store-qdrant`](packages/stores/store-qdrant) | Qdrant as the vector index and the conversation store the `complete` template declares: where the agent's memory is found by meaning, and where every conversation is kept. |
