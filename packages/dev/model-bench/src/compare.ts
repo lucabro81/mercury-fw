@@ -74,7 +74,7 @@ function scores(results: RunResult[]): Map<string, TaskScore> {
 }
 
 const CODE = ["commit", "clean", "suite", "data"];
-const MODEL = ["model", "host", "settings", "quantization"];
+const MODEL = ["model", "provider", "endpoint", "settings", "quantization"];
 
 /** The model as a label: its key, its name and quantization. */
 const modelLabel = (c: RunConditions) => `${c.modelKey} (${[c.model, c.quantization].filter((x) => x !== "").join(", ")})`;

@@ -50,10 +50,13 @@ describe("applySuiteEnv", () => {
 describe("the bench in an app", () => {
   test("a suite sees its own values and none of the variables it was run with", async () => {
     const app = mkdtempSync(join(tmpdir(), "model-bench-env-"));
-    const server = Bun.serve({ port: 0, fetch: () => Response.json({ details: {}, capabilities: [] }) });
     try {
       mkdirSync(join(app, "bench/probe"), { recursive: true });
-      writeFileSync(join(app, "bench/models.yaml"), `m:\n  model: m\n  host: http://localhost:${server.port}\n`);
+      writeFileSync(
+        join(app, "bench/models.ts"),
+        `const provider = { name: "stand-in", language: () => ({}), embedding: () => ({}), describe: (h) => h.name, health: async () => ({ ok: true }) };
+export default { m: { provider, kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 } };`,
+      );
       writeFileSync(
         join(app, "bench/probe/index.ts"),
         `const atLoad = process.env.PROBE_KEY ?? "none";
@@ -73,7 +76,6 @@ export default {
       expect(err).toContain("key at load: none, key: none, url: http://stand-in");
       expect(code).toBe(1);
     } finally {
-      await server.stop(true);
       rmSync(app, { recursive: true, force: true });
     }
   });

@@ -1,6 +1,6 @@
 /**
  * What the commands do. The real pieces (the suites of the app and of its
- * packages, the models from its bench/models.yaml, conversations with a composed Mercury,
+ * packages, the models from its bench/models.ts, conversations with a composed Mercury,
  * a throwaway folder per task) are the default dependencies; a test hands in
  * its own.
  */
@@ -25,7 +25,7 @@ import { writeSkillOptRollout } from "./skillopt-out.ts";
 
 export type CommandDeps = {
   loadSuite: (name: string) => Promise<Suite>;
-  /** The entries of models.yaml, by key. */
+  /** The models of models.ts, by key. */
   loadModels: () => Promise<Record<string, ModelEntry>>;
   /** What a model's Ollama says of it; throws when it can't. */
   showModel: (entry: ModelEntry) => Promise<ModelShown>;

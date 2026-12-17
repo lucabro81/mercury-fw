@@ -14,7 +14,16 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const MODEL = { key: "qwen3.8", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true }, quantization: "Q4_K_M", capabilities: ["completion", "tools"] };
+const MODEL = {
+  key: "qwen3.8",
+  handle: {} as never,
+  model: "qwen3.8:27b",
+  settings: { think: true },
+  provider: "ollama",
+  endpoint: "http://ollama.example:11434",
+  quantization: "Q4_K_M",
+  capabilities: ["completion", "tools"],
+};
 
 /** Deps with a clean tree at `abc123` and the model above. */
 const deps = (over: Partial<ConditionsDeps> = {}): ConditionsDeps => ({
@@ -25,7 +34,7 @@ const deps = (over: Partial<ConditionsDeps> = {}): ConditionsDeps => ({
 });
 
 describe("collectConditions", () => {
-  test("the commit, a clean tree, the model as its entry and Ollama describe it, each skill's state and the data's hash", async () => {
+  test("the commit, a clean tree, the model as its entry and its provider describe it, each skill's state and the data's hash", async () => {
     const conditions = await collectConditions({ jira: { body: "the skill body" }, confluence: "off" }, dir, deps());
     expect(conditions).toEqual({
       commit: "abc123",
@@ -33,7 +42,8 @@ describe("collectConditions", () => {
       suite: "jira",
       modelKey: "qwen3.8",
       model: "qwen3.8:27b",
-      host: "http://ollama.example:11434",
+      provider: "ollama",
+      endpoint: "http://ollama.example:11434",
       settings: { think: true },
       quantization: "Q4_K_M",
       capabilities: ["completion", "tools"],
@@ -112,7 +122,7 @@ describe("collectConditions", () => {
 });
 
 describe("conditionsDiffer", () => {
-  const base: RunConditions = { commit: "c1", clean: true, suite: "jira", modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "Q4_K_M", capabilities: [], skills: { jira: "s1" }, data: "d1" };
+  const base: RunConditions = { commit: "c1", clean: true, suite: "jira", modelKey: "k", model: "m", provider: "ollama", endpoint: "h", settings: { think: true }, quantization: "Q4_K_M", capabilities: [], skills: { jira: "s1" }, data: "d1" };
 
   test("two runs that differ only in the skill compare", () => {
     expect(conditionsDiffer(base, { ...base, skills: { jira: "off" } })).toEqual([]);
@@ -132,6 +142,22 @@ describe("conditionsDiffer", () => {
 
   test("every other difference is named", () => {
     expect(conditionsDiffer(base, { ...base, commit: "c2", model: "m2", data: "d2" })).toEqual(["commit", "model", "data"]);
+  });
+
+  // #456: the same model name on another server (vLLM instead of Ollama, another machine) isn't the same model.
+  test("another provider or another endpoint is a difference", () => {
+    expect(conditionsDiffer(base, { ...base, provider: "vllm" })).toEqual(["provider"]);
+    expect(conditionsDiffer(base, { ...base, endpoint: "h2" })).toEqual(["endpoint"]);
+  });
+
+  // Regression (#456): runs recorded before providers have the Ollama's address as `host` and no provider; read as
+  // an Ollama's endpoint, they still compare with a run on the same Ollama, instead of always differing.
+  test("a run recorded before providers reads as one on Ollama, its host as the endpoint", () => {
+    const { provider: _provider, endpoint: _endpoint, ...rest } = base;
+    const older: RunConditions = { ...rest, host: "h" };
+    expect(conditionsDiffer(older, base)).toEqual([]);
+    expect(conditionsDiffer(older, { ...base, endpoint: "h2" })).toEqual(["endpoint"]);
+    expect(conditionsDiffer(older, { ...base, provider: "vllm" })).toEqual(["provider"]);
   });
 
   // #355: two runs at different temperatures don't compare as if only the skill had changed.

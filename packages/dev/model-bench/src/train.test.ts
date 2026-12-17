@@ -57,8 +57,8 @@ describe("trainConfig", () => {
   const defaults = { train: { num_epochs: 2, batch_size: 8 }, model: { backend: "openai_compatible", openai_compatible_max_tokens: 32000 } };
   const env = { name: "mercury", skill_init: "/out/skill_init.md", split_mode: "split_dir", split_dir: "/out/splits", out_root: "/out/skillopt", mercury_command: ["bun", "/repo/bin.ts"], mercury_suite: "jira" };
 
-  test("the model is the one the skill runs on, Ollama's OpenAI-compatible endpoint, for the optimizer and the target", () => {
-    const cfg = trainConfig(defaults, {}, env, { host: "http://192.168.90.217:11434/", model: "qwen3.8:27b" });
+  test("the model is the one the skill runs on, its provider's OpenAI-style endpoint, for the optimizer and the target", () => {
+    const cfg = trainConfig(defaults, {}, env, { name: "qwen3.8:27b", openAI: { baseURL: "http://192.168.90.217:11434/v1", apiKey: "ollama", model: "qwen3.8:27b" } });
     expect(cfg.model).toEqual({
       backend: "openai_compatible",
       openai_compatible_max_tokens: 32000,
@@ -74,26 +74,38 @@ describe("trainConfig", () => {
 
   // The placeholder key went to whatever endpoint the run's config chose, a hosted one included.
   test("a run's config that moves the endpoint gets no placeholder key: its own, or none", () => {
-    const vars = { host: "http://h:11434", model: "m" };
+    const vars = { name: "m", openAI: { baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" } };
     expect(trainConfig(defaults, { model: { openai_compatible_base_url: "https://api.example.com/v1" } }, env, vars).model).not.toHaveProperty("openai_compatible_api_key");
     expect(trainConfig(defaults, { model: { openai_compatible_base_url: "https://api.example.com/v1", openai_compatible_api_key: "sk-x" } }, env, vars).model).toMatchObject({ openai_compatible_api_key: "sk-x" });
   });
 
   test("the run's config goes over the defaults and the model, a hosted optimizer with its key included", () => {
     const user = { train: { num_epochs: 4 }, model: { optimizer: "gpt-5.5", optimizer_openai_compatible_base_url: "https://api.example.com/v1", optimizer_openai_compatible_api_key: "sk-test", optimizer_openai_compatible_model: "gpt-5.5" } };
-    const cfg = trainConfig(defaults, user, env, { host: "http://h:11434", model: "m" });
+    const cfg = trainConfig(defaults, user, env, { name: "m", openAI: { baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" } });
     expect(cfg.train).toEqual({ num_epochs: 4, batch_size: 8 });
     expect(cfg.model).toMatchObject({ optimizer: "gpt-5.5", target: "m", optimizer_openai_compatible_base_url: "https://api.example.com/v1", openai_compatible_base_url: "http://h:11434/v1" });
   });
 
+  // #456: a provider with no OpenAI-style endpoint leaves the endpoint to the run's config.
+  test("a model whose provider gives no OpenAI-style endpoint needs one from the run's config", () => {
+    const silent = { name: "m" };
+    expect(() => trainConfig(defaults, {}, env, silent)).toThrow("no model endpoint: the --model entry's provider gives none, so give model.openai_compatible_base_url in --config");
+    expect(trainConfig(defaults, { model: { openai_compatible_base_url: "https://api.example.com/v1" } }, env, silent).model).toMatchObject({
+      openai_compatible_base_url: "https://api.example.com/v1",
+      optimizer: "m",
+      target: "m",
+      openai_compatible_model: "m",
+    });
+  });
+
   test("the env section is the bench's: a run's config can't point SkillOpt at other tasks or another harness", () => {
-    const cfg = trainConfig(defaults, { env: { split_dir: "/elsewhere", mercury_command: ["rm"] } }, env, { host: "http://h:11434", model: "m" });
+    const cfg = trainConfig(defaults, { env: { split_dir: "/elsewhere", mercury_command: ["rm"] } }, env, { name: "m", openAI: { baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" } });
     expect(cfg.env).toEqual(env);
   });
 
   test("a run's config that empties the endpoint or the model leaves no model to train with, and says where they come from", () => {
-    const entry = { host: "http://h:11434", model: "m" };
-    expect(() => trainConfig(defaults, { model: { openai_compatible_base_url: "" } }, env, entry)).toThrow("no model endpoint: the --model entry's host, or model.openai_compatible_base_url in --config");
+    const entry = { name: "m", openAI: { baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" } };
+    expect(() => trainConfig(defaults, { model: { openai_compatible_base_url: "" } }, env, entry)).toThrow("no model endpoint: the --model entry's provider gives none, so give model.openai_compatible_base_url in --config");
     expect(() => trainConfig(defaults, { model: { optimizer: "" } }, env, entry)).toThrow("no model: the --model entry's model, or model.optimizer and model.openai_compatible_model in --config");
   });
 });
@@ -120,7 +132,14 @@ describe("trainCommand", () => {
     const d: TrainDeps = {
       resultsDir: join(dir, "results"),
       loadSuite: async () => suite,
-      loadModels: async () => ({ q: { key: "q", model: "m", host: "http://h:11434", settings: { think: true } } }),
+      loadModels: async () => ({
+        q: {
+          key: "q",
+          handle: { name: "m", provider: { name: "ollama", openAICompatible: () => ({ baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" }) } } as never,
+          model: "m",
+          settings: { think: true },
+        },
+      }),
       runSkillOpt: async (argv, env) => {
         ran.push(argv);
         secrets.push(env);
@@ -217,9 +236,9 @@ describe("trainCommand", () => {
 
   // The folder was made and filled before the config was built, so a run that failed on it left a
   // folder the next try with the same --out refused as not empty.
-  test("a model not in models.yaml, or a --config that can't be read, leaves no output folder behind", async () => {
+  test("a model not in models.ts, or a --config that can't be read, leaves no output folder behind", async () => {
     const out = join(dir, "out");
-    await expect(trainCommand({ suite: "jira", model: "llama", out }, deps().d)).rejects.toThrow('no model "llama" in models.yaml');
+    await expect(trainCommand({ suite: "jira", model: "llama", out }, deps().d)).rejects.toThrow('no model "llama" in models.ts');
     expect(existsSync(out)).toBe(false);
     await expect(trainCommand({ suite: "jira", model: "q", out, config: join(dir, "missing.yaml") }, deps().d)).rejects.toThrow();
     expect(existsSync(out)).toBe(false);

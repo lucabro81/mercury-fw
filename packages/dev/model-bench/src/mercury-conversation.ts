@@ -3,12 +3,12 @@
  * composes and nothing else, each turn sent as the
  * operator on the terminal's channel (no person to identify, no session
  * captured to memory), its steps collected as `/dump` writes them. The model
- * and its settings are the run's entry from models.yaml; everything else
- * comes from the environment, as for any app.
+ * is the run's entry from models.ts, as its provider package declared it;
+ * everything else comes from the environment, as for any app.
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { composeMercury, defineMercuryConfig, ollamaModel, OPERATOR_PRINCIPAL } from "@mercury-fw/core";
+import { composeMercury, defineMercuryConfig, OPERATOR_PRINCIPAL } from "@mercury-fw/core";
 import { watchBuild } from "./build-watch.ts";
 import type { Composition } from "./contract.ts";
 import type { Conversation } from "./harness.ts";
@@ -16,12 +16,10 @@ import type { ModelEntry } from "./models.ts";
 
 /** Opens a conversation with Mercury made of `composition` on `model`;
  * throws when one of its plugins didn't load. The core reads its data
- * folder's path and its Ollama's address from the environment when it's
- * composed, so this sets them first (the data folder inside `dir`, gone with
- * it): conversations are opened one at a time. */
+ * folder's path from the environment when it's composed, so this sets it
+ * first (inside `dir`, gone with it): conversations are opened one at a time. */
 export async function openMercuryConversation(composition: Composition, dir: string, model: ModelEntry): Promise<Conversation> {
   process.env.MERCURY_DATA_PATH = join(dir, ".mercury");
-  process.env.OLLAMA_HOST = model.host;
   const { plugins, conversation, embedding, vectorIndex, conversationStore } = composition;
   // The profile has to name the very plugin the config lists, so the
   // conversation's is watched once and used in both places.
@@ -30,7 +28,7 @@ export async function openMercuryConversation(composition: Composition, dir: str
   const app = await composeMercury(
     defineMercuryConfig({
       plugins: watched.map((w) => w.plugin),
-      models: { turn: ollamaModel(model.model, model.settings), ...(embedding === undefined ? {} : { embedding }) },
+      models: { turn: model.handle, ...(embedding === undefined ? {} : { embedding }) },
       ...(vectorIndex === undefined ? {} : { vectorIndex }),
       ...(conversationStore === undefined ? {} : { conversationStore }),
       ...(keeper === undefined ? {} : { context: { profiles: { default: { layers: [], budget: { maxChars: 0 }, conversation: keeper.plugin } } } }),

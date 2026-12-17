@@ -11,7 +11,7 @@ import type { TrainOptions } from "./train.ts";
 export type RunOptions = {
   /** The suites to run, in their order. */
   suites: string[];
-  /** The models.yaml keys of the models to run. */
+  /** The models.ts keys of the models to run. */
   models: string[];
   /** The `--setup` values: which skills are on, off or a candidate. */
   setups?: string[];
@@ -54,7 +54,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     .command("run")
     .description("Runs every combination of the suites and models given (or, on one suite, of the models and setups), each task once or --repeat times, and prints each combination's scorecard; a rerun on the same --out picks up where it stopped.")
     .argument("<suites>", "the suites, by name, comma-separated: the app's own (orders for bench/orders/) and its packages' (jira for @mercury-fw/bench-jira)", (value: string) => value.split(",").map((s) => s.trim()))
-    .requiredOption("--models <keys>", "the models to run, by their key in bench/models.yaml, comma-separated", (value: string) => value.split(",").map((k) => k.trim()))
+    .requiredOption("--models <keys>", "the models to run, by their key in bench/models.ts, comma-separated", (value: string) => value.split(",").map((k) => k.trim()))
     .option("--setup <skills>", "a setup: skill=on|off|<candidate file>, comma-separated; the skills not named are on (repeatable)", (value: string, previous: string[] = []) => [...previous, value])
     .addOption(new Option("--split <split>", "only the tasks of this split").choices(["train", "val", "test"]))
     .option("--task <ids...>", "only these tasks, in this order")
@@ -94,7 +94,7 @@ function buildProgram(handlers: ProgramHandlers, result: { code: number }): Comm
     )
     .argument("<suite>", "the suite, by name")
     .option("--skill <name>", "the skill to train, when the suite's plugins have more than one")
-    .requiredOption("--model <key>", "the model the skill runs on, by its key in bench/models.yaml: the rollouts' and, unless --config says otherwise, the optimizer")
+    .requiredOption("--model <key>", "the model the skill runs on, by its key in bench/models.ts: the rollouts' and, unless --config says otherwise, the optimizer")
     .option("--config <file>", "a YAML file of SkillOpt settings over the bench's defaults (epochs, batch size, gate, the optimizer model and its endpoint or API key)")
     .option("--out <dir>", "a new or empty output folder (default: bench/results/train-<suite>-<time>)")
     .addHelpText("after", "\nExamples:\n  mfw bench train jira --model qwen3.8\n  mfw bench train jira --model qwen3.8 --skill jira --config my-training.yaml --out bench/results/jira-try-1")

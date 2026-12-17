@@ -4,7 +4,7 @@ import type { Bench, Composition, Fixture, RunCli, Suite, Task } from "./contrac
 import { runBatch, selectTasks, type Conversation, type HarnessDeps } from "./harness.ts";
 import type { ModelEntry } from "./models.ts";
 
-const MODEL: ModelEntry = { key: "q", model: "qwen3.8:27b", host: "http://ollama.example:11434", settings: { think: true } };
+const MODEL: ModelEntry = { key: "q", handle: { name: "qwen3.8:27b" } as never, model: "qwen3.8:27b", settings: { think: true } };
 
 const ok = (data: unknown) => ({ ok: true as const, data });
 

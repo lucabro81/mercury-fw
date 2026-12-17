@@ -219,6 +219,7 @@
       },
       "devDependencies": {
         "@mercury-fw/conversation-window": "workspace:*",
+        "@mercury-fw/provider-ollama": "workspace:*",
         "@mercury-fw/typescript-config": "*",
         "@mercury-fw/wiki": "workspace:*",
         "@types/bun": "^1.4.2",

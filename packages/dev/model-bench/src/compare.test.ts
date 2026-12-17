@@ -4,7 +4,7 @@ import type { RunConditions } from "./conditions.ts";
 import type { Split } from "./contract.ts";
 import type { RunFile, RunResult } from "./main.ts";
 
-const CONDITIONS: RunConditions = { commit: "c1", clean: true, suite: "jira", modelKey: "k", model: "m", host: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s1" }, data: "d1" };
+const CONDITIONS: RunConditions = { commit: "c1", clean: true, suite: "jira", modelKey: "k", model: "m", provider: "ollama", endpoint: "h", settings: { think: true }, quantization: "q", capabilities: [], skills: { jira: "s1" }, data: "d1" };
 
 /** Another skill body: the variable of a skill comparison. */
 const OTHER_SKILL = { skills: { jira: "s2" } };
@@ -59,9 +59,9 @@ describe("compareRuns", () => {
     expect(compareRuns(a, b).verdict).toBe("fewer");
   });
 
-  test("the model as the variable: another model, host, settings or quantization, the same skills", () => {
+  test("the model as the variable: another model, provider, endpoint, settings or quantization, the same skills", () => {
     const a = run(tasks("count", 2, 1, true));
-    for (const other of [{ modelKey: "g", model: "gemma4:31b" }, { host: "h2" }, { settings: { think: false } }, { quantization: "Q8_0" }]) {
+    for (const other of [{ modelKey: "g", model: "gemma4:31b" }, { provider: "vllm" }, { endpoint: "h2" }, { settings: { think: false } }, { quantization: "Q8_0" }]) {
       expect(compareRuns(a, run(tasks("count", 2, 1, true), other)).variable).toBe("model");
     }
   });

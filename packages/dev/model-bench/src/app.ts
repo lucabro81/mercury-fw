@@ -1,7 +1,7 @@
 /**
  * The app the bench works on, and what it keeps there: everything is in the
  * app's `bench/` folder, its own suites (`bench/<suite>/index.ts`, found by
- * `load.ts`), the models (`bench/models.yaml`, each person's own) and the
+ * `load.ts`), the models (`bench/models.ts`, each person's own) and the
  * results (`bench/results/`, kept out of git).
  */
 import { existsSync } from "node:fs";
@@ -12,7 +12,7 @@ import { isAbsolute, join, relative } from "node:path";
 export const appDir = (env: Record<string, string | undefined> = process.env, cwd: string = process.cwd()): string => env.MFW_APP_DIR || cwd;
 
 /** The models file of the app in `app`. */
-export const modelsPath = (app: string): string => join(app, "bench", "models.yaml");
+export const modelsPath = (app: string): string => join(app, "bench", "models.ts");
 
 /** Where the app's runs go when `--out` doesn't say. */
 export const resultsDir = (app: string): string => join(app, "bench", "results");
