@@ -9,6 +9,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
 - [Adding it](#adding-it)
 - [The server's address](#the-servers-address)
 - [What it tells the core](#what-it-tells-the-core)
+- [In production](#in-production)
 
 ## Adding it
 
@@ -58,3 +59,9 @@ Besides building the models, the provider answers what the core asks of a server
 - the context window the server holds the turn model with now, for the REPL's context indicator (Ollama's `/api/ps`, `null` until the model is loaded, since Ollama can load it with a smaller window than its architecture allows);
 - the model's quantization and capabilities, which [the model bench](../../dev/model-bench) records with a run (Ollama's `/api/show`);
 - the model on Ollama's OpenAI-style endpoint (`<host>/v1`), for SkillOpt in `mfw bench train`.
+
+## In production
+
+The server has to be reachable from inside the app's container, at the address the models name: on a server, the address of the machine serving them, never `host.docker.internal` unless Ollama runs on that same machine. Pull every model the config names there first (`ollama pull <model>`), since a model the server doesn't have fails the first turn that uses it, not the start.
+
+`capacity` should match what the server really serves at once: Ollama answers one request per model at a time unless its own `OLLAMA_NUM_PARALLEL` says otherwise. A capacity above it doesn't make the server faster, it only lets more work pile up behind the turns. Measure it on your own hardware before counting on it.
