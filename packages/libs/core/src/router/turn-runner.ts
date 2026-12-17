@@ -74,7 +74,7 @@ export const OPENING_NOTE = (savesName: boolean): string =>
 
 /**
  * What an opening turn hands the model as the person's message: the history
- * always opens with one (Ollama refuses a chat without). It stays out of the
+ * always opens with one (a model server may refuse a chat without, Ollama does). It stays out of the
  * verbatim archive, so no transcript shows it; the in-context history keeps it,
  * so a summary of the conversation may mention it was opened, which is true.
  */

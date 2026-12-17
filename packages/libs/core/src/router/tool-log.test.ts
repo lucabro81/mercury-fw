@@ -151,8 +151,8 @@ describe("formatContextUsage", () => {
   });
 
   // maxTokens is null before the model has been loaded at least once
-  // (src/model/context-size.ts's getLoadedContextLength can't find it
-  // yet) — show what we do know rather than a misleading "/~0k".
+  // (its provider's contextWindow can't tell yet) — show what we do know
+  // rather than a misleading "/~0k".
   it("omits the denominator when maxTokens isn't known yet", () => {
     expect(formatContextUsage(12_345, null)).toBe("[~12k tokens] ");
   });

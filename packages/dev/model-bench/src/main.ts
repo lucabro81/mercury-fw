@@ -27,7 +27,7 @@ export type CommandDeps = {
   loadSuite: (name: string) => Promise<Suite>;
   /** The models of models.ts, by key. */
   loadModels: () => Promise<Record<string, ModelEntry>>;
-  /** What a model's Ollama says of it; throws when it can't. */
+  /** What a model's provider says of it; throws when it can't reach the model. */
   showModel: (entry: ModelEntry) => Promise<ModelShown>;
   harness: HarnessDeps;
   /** The conditions of a run with `skills` on the suite `name`, on `model`. */
@@ -160,7 +160,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /**
  * `mfw bench run`: every combination (suites × models, or models × setups
  * on one suite), one after the other, each task `--repeat` times. Everything
- * that can fail on the input (suites, models, setups, the models' Ollama, the
+ * that can fail on the input (suites, models, setups, the models' servers, the
  * `--out` folder, the files a rerun resumes) fails before any task. Each
  * combination's results go to its file in `--out`, rewritten as each task
  * ends, and a rerun on the same folder runs only what's missing; its detail

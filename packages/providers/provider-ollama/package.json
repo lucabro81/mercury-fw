@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "@mercury-fw/plugin-types": "workspace:*",
-    "ai": "^7.0.126",
     "ai-sdk-ollama": "^4.4.0"
   },
   "devDependencies": {

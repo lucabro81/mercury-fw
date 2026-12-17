@@ -51,7 +51,8 @@ describe("entriesOf", () => {
   });
 
   test("an entry that isn't a language model is refused, naming the key and how to write one", () => {
-    for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, null]) {
+    // A provider without the contract's functions would fail only at the first turn, with an opaque error.
+    for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, { ...handle("q"), provider: { name: "ollama" } }, null]) {
       expect(() => entriesOf({ a: value }, "models.ts")).toThrow(
         "models.ts: a isn't a language model: declare it with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
       );

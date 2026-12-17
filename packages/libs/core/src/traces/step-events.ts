@@ -1,6 +1,6 @@
 /**
  * What one model step of a turn becomes in the traces: a `model.step` event
- * with what Ollama measured, a `tool.call` event per tool the step called, and
+ * with what the model's server measured, a `tool.call` event per tool the step called, and
  * a `confirmation.staged` event when a call was staged behind a token.
  *
  * At runtime a step is the AI SDK's full step result: besides the three fields

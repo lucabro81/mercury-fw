@@ -20,7 +20,7 @@ from skillopt.envs.base import EnvAdapter
 class MercuryAdapter(EnvAdapter):
     """The tasks of the suite `mercury_suite`, from the split folder
     `mfw bench train` writes, run by `mercury_command` (the argv that starts
-    the bench) on `mercury_model` (a bench/models.yaml key), the candidate in place
+    the bench) on `mercury_model` (a bench/models.ts key), the candidate in place
     of the skill `mercury_skill`."""
 
     def __init__(

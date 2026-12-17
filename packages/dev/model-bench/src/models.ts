@@ -27,9 +27,11 @@ export type RunModel = ModelEntry & ModelShown;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Whether `value` is a language model's handle, as a provider package makes it. */
+/** Whether `value` is a language model's handle, as a provider package makes it: its provider with the contract's functions. */
 function isLanguageHandle(value: unknown): value is MercuryModelHandle {
-  return isObject(value) && value.kind === "language" && typeof value.name === "string" && isObject(value.provider) && isObject(value.settings);
+  if (!isObject(value) || value.kind !== "language" || typeof value.name !== "string" || !isObject(value.settings)) return false;
+  const provider = value.provider;
+  return isObject(provider) && ["language", "describe", "health"].every((fn) => typeof provider[fn] === "function");
 }
 
 /** The models of `exported` (a models file's default export, read from `source`), by key, in the file's order. */
