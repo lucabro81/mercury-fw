@@ -1,5 +1,11 @@
 # @mercury-fw/channel-http
 
+## 0.21.0
+
+### Minor Changes
+
+- c966789: - **Breaking:** `GET /health` says `modelsReachable`, whether every model the agent declares answers, in place of `ollamaReachable`
+
 ## 0.20.4
 
 ### Patch Changes

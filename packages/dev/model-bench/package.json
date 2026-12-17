@@ -1,6 +1,6 @@
 {
   "name": "@mercury-fw/model-bench",
-  "version": "0.85.0",
+  "version": "0.86.0",
   "type": "module",
   "description": "Scores how a model copes with tasks on your plugins, with a skill or without it, and trains the skill.",
   "license": "MIT",
