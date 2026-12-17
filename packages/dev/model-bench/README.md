@@ -219,7 +219,7 @@ It returns what Mercury is made of, and nothing is added to it:
 
 - `plugins`, wrapped as the app's config wraps them, since a formatter changes what the model gets.
 - `conversation`, the plugin that remembers the turns before (`conversationWindow({ reopen: false })`, from [`@mercury-fw/conversation-window`](../../memory/conversation-window)). **A suite with tasks of more than one turn needs it**: without it each turn reads only itself. [`contextFiles`](../../memory/context-files) goes here too, to measure that instead.
-- `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. An embedding model runs on the endpoint of the model being scored.
+- `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. The suite declares the embedding model itself, with its server's address in its `host` or as `OLLAMA_HOST` in the suite's `env`: the app's environment doesn't reach a run.
 
 **A run never sees the app's environment variables**, nor your shell's: with a real key at hand, a suite that forgot to fake a call would reach the real service. A variable a plugin reads goes in the suite's `env`, with a made-up value (the Jira plugin doesn't load without the site its links point to):
 

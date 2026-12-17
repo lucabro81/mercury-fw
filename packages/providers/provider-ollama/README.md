@@ -39,6 +39,8 @@ models: {
 
 `ollamaEmbedding(name, { capacity, host })` takes the same two of them. A missing name, a value out of its range or no address stops the start, naming the model.
 
+The package itself reads one variable, `OLLAMA_HOST`. The others an app made by `mfw create` has in its environment file (`OLLAMA_MODEL`, `OLLAMA_THINK`, `OLLAMA_TEMPERATURE`, `OLLAMA_TOP_P`, `OLLAMA_TOP_K`, `OLLAMA_CAPACITY`, `OLLAMA_BACKGROUND_SLOTS`, `OLLAMA_EMBEDDING_MODEL`) are read by its `mercury.config.ts`, as above, and named after Ollama by convention only.
+
 ## The server's address
 
 A model runs on the server its `host` names, or on `OLLAMA_HOST` when it names none, without a trailing slash either way. There's no default: with neither, the start stops, since which server answers is a deployment's decision and a guess (`localhost`) would only move the error to the first turn. An Ollama on the Docker host is `http://host.docker.internal:11434` from inside the app's container.
