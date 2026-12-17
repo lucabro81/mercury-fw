@@ -1,11 +1,10 @@
 /**
- * Tests for the main model's generation settings (#355): the config's `model`
- * section turned into what `ai-sdk-ollama` takes, and the startup line. What
+ * Tests for a model's generation settings (#355) as Ollama takes them: what
  * isn't set must not reach Ollama at all, so the model's own values (its
- * Modelfile) apply and an instance that sets nothing behaves as before.
+ * Modelfile) apply, and the line the start prints.
  */
 import { describe, expect, test } from "bun:test";
-import { describeModelSettings, ollamaSettings } from "./generation-settings.ts";
+import { describeSettings, ollamaSettings } from "./settings.ts";
 
 describe("ollamaSettings", () => {
   test("no section: think on, no options at all", () => {
@@ -52,21 +51,19 @@ describe("ollamaSettings", () => {
   });
 });
 
-describe("describeModelSettings", () => {
+describe("describeSettings", () => {
   test("nothing set: the server's defaults", () => {
-    expect(describeModelSettings("qwen3.8:27b", ollamaSettings(undefined))).toBe("[model] qwen3.8:27b: think on, server defaults");
+    expect(describeSettings(ollamaSettings(undefined))).toBe("think on, server defaults");
   });
 
   test("think off, nothing else", () => {
-    expect(describeModelSettings("gemma4:12b", ollamaSettings({ think: false }))).toBe("[model] gemma4:12b: think off, server defaults");
+    expect(describeSettings(ollamaSettings({ think: false }))).toBe("think off, server defaults");
   });
 
   test("the settings that are set, in a fixed order", () => {
-    expect(describeModelSettings("qwen3.8:27b", ollamaSettings({ topK: 20, temperature: 0.2 }))).toBe(
-      "[model] qwen3.8:27b: think on, temperature 0.2, top_k 20",
-    );
-    expect(describeModelSettings("qwen3.8:27b", ollamaSettings({ think: false, temperature: 0.2, topP: 0.8, topK: 20 }))).toBe(
-      "[model] qwen3.8:27b: think off, temperature 0.2, top_p 0.8, top_k 20",
+    expect(describeSettings(ollamaSettings({ topK: 20, temperature: 0.2 }))).toBe("think on, temperature 0.2, top_k 20");
+    expect(describeSettings(ollamaSettings({ think: false, temperature: 0.2, topP: 0.8, topK: 20 }))).toBe(
+      "think off, temperature 0.2, top_p 0.8, top_k 20",
     );
   });
 });

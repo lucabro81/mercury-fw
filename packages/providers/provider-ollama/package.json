@@ -1,0 +1,51 @@
+{
+  "name": "@mercury-fw/provider-ollama",
+  "version": "0.85.0",
+  "description": "Models on an Ollama server.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucabro81/mercury-fw.git",
+    "directory": "packages/providers/provider-ollama"
+  },
+  "files": [
+    "*.ts",
+    "dist",
+    "CHANGELOG.md",
+    "!**/*.test.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "mercury-fw-source": "./index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./index.ts"
+    }
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mercury-fw/plugin-types": "workspace:*",
+    "ai": "^7.0.126",
+    "ai-sdk-ollama": "^4.4.0"
+  },
+  "devDependencies": {
+    "@mercury-fw/typescript-config": "*",
+    "@types/bun": "^1.4.2",
+    "typescript": "^6.0.3"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "OLLAMA_HOST",
+        "description": "The Ollama server the models run on (an Ollama on the Docker host is host.docker.internal)",
+        "example": "http://host.docker.internal:11434"
+      }
+    ]
+  }
+}

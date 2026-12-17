@@ -1,14 +1,15 @@
 /**
- * A declared model's generation settings (#355): what `ollamaModel(name,
- * settings)` was given (its values usually from the environment, through
- * `envNumber`/`envBoolean`) turned into the settings `ai-sdk-ollama` takes when
- * the model is built, so they apply to every call on it. An entry that isn't set never reaches
- * Ollama, so the model's own values (its Modelfile) apply; `think` stays on
- * unless the config turns it off.
+ * A model's generation settings (#355) as Ollama takes them: what
+ * `ollamaModel(name, settings)` was given (its values usually from the
+ * environment, through `envNumber`/`envBoolean`) turned into the settings
+ * `ai-sdk-ollama` takes when the model is built, so they apply to every call
+ * on it. An entry that isn't set never reaches Ollama, so the model's own
+ * values (its Modelfile) apply; `think` stays on unless the config turns it
+ * off.
  */
-import type { MercuryModel } from "../config/define-config.ts";
+import type { ModelSettings } from "@mercury-fw/plugin-types";
 
-/** What the core hands `ai-sdk-ollama` for a model: `think`, and `options` only when one is set. */
+/** What `ai-sdk-ollama` is handed for a model: `think`, and `options` only when one is set. */
 export type OllamaModelSettings = {
   think: boolean;
   options?: { temperature?: number; top_p?: number; top_k?: number };
@@ -20,7 +21,7 @@ function check(value: number | undefined, entry: string, ok: (v: number) => bool
 }
 
 /** A model's settings as `ai-sdk-ollama`'s. Throws on a value out of its range. */
-export function ollamaSettings(model: MercuryModel | undefined): OllamaModelSettings {
+export function ollamaSettings(model: ModelSettings | undefined): OllamaModelSettings {
   const { think, temperature, topP, topK } = model ?? {};
   check(temperature, "temperature", (v) => v >= 0, "a number from 0 up");
   check(topP, "topP", (v) => v > 0 && v <= 1, "a number above 0 and at most 1");
@@ -33,8 +34,8 @@ export function ollamaSettings(model: MercuryModel | undefined): OllamaModelSett
   return { think: think ?? true, ...(Object.keys(options).length === 0 ? {} : { options }) };
 }
 
-/** The startup line naming the model and its settings: `[model] <name>: think on, temperature 0.2`. */
-export function describeModelSettings(name: string, settings: OllamaModelSettings): string {
+/** The settings as the startup line says them: `think on, temperature 0.2`, or the server's defaults when none is set. */
+export function describeSettings(settings: OllamaModelSettings): string {
   const set = Object.entries(settings.options ?? {}).map(([key, value]) => `${key} ${value}`);
-  return `[model] ${name}: think ${settings.think ? "on" : "off"}, ${set.length === 0 ? "server defaults" : set.join(", ")}`;
+  return `think ${settings.think ? "on" : "off"}, ${set.length === 0 ? "server defaults" : set.join(", ")}`;
 }
