@@ -5,10 +5,9 @@
  * return it.
  *
  * This is the one place that calls `generateText` for the main agent
- * loop (as opposed to `src/session/summarizer.ts`, which calls it for
- * summarization) — see `buildGenerateTextParams` below for why it's
- * `ai-sdk-ollama`'s enhanced version, not the plain `ai` one. The real
- * call is injected as
+ * loop (as opposed to the conversation's summarizer, which calls it for
+ * summarization), the AI SDK's own, whatever server the model runs on.
+ * The real call is injected as
  * `generateTextFn` so tests can exercise the sequencing/wiring logic
  * here without needing a real model — see the test file for what that
  * does and doesn't cover.
@@ -48,9 +47,8 @@
  * since it's a live UI-only surface, not something the model should ever
  * see reflected back at it on a later turn.
  */
-import { generateText as generatePlainText, isStepCount, NoObjectGeneratedError, Output, type FlexibleSchema, type JSONValue, type LanguageModel, type ModelMessage, type StopCondition, type Tool } from "ai";
+import { generateText, isStepCount, NoObjectGeneratedError, Output, type FlexibleSchema, type JSONValue, type LanguageModel, type ModelMessage, type StopCondition, type Tool, streamText } from "ai";
 import type { ResumedAction } from "@mercury-fw/confirm-engine";
-import { generateText, streamText } from "ai-sdk-ollama";
 import type { Message, SessionHistory } from "./history.ts";
 import { callMessages, callRecords, errorText, reducedResult, type CallRecord } from "./call-record.ts";
 import { restoreStep, viewOf, withToolOutputView, type ToolOutputView, type ViewFailed } from "./tool-output-view.ts";
@@ -212,13 +210,11 @@ type GenerateTextFn = (params: {
   stopWhen?: StopCondition<any>[];
   /** How many steps the tool loop takes at most; `false`, no limit; `DEFAULT_MAX_STEPS` when absent. */
   maxSteps?: number | false;
-  /** `false` turns off ai-sdk-ollama's synthesis of text after tool calls: a turn with an output wants none. */
-  synthesis?: false;
 }) => Promise<{ text: string; usage?: { inputTokens: number | undefined }; finishReason?: string }>;
 
 /**
  * One constrained call for `output: { schema }`: no tools, the generation
- * bound to `schema` (Ollama's `format`), the value parsed against it. A
+ * bound to `schema` (the server's structured output), the value parsed against it. A
  * value that doesn't parse or match is `ok: false` with the error, never a
  * throw; `text` is what the model wrote either way.
  */
@@ -233,7 +229,7 @@ type GenerateObjectFn = (params: {
 /** The constrained call on the real AI SDK: `generateText` with `Output.object`. */
 const defaultGenerateObjectFn: GenerateObjectFn = async ({ schema, ...params }) => {
   try {
-    const result = await generatePlainText({ ...params, output: Output.object({ schema }) });
+    const result = await generateText({ ...params, output: Output.object({ schema }) });
     return { ok: true, value: result.output, text: result.text };
   } catch (err) {
     if (NoObjectGeneratedError.isInstance(err)) return { ok: false, error: err.message, text: err.text ?? "" };
@@ -258,8 +254,8 @@ export type RunOutput =
  * that field is itself unstable: `ai`'s own `.d.ts` declares this part
  * shape twice with different field names for the same `type` value
  * (`node_modules/ai/dist/index.d.ts:2103-2107` uses `delta`, `2555-2558`
- * uses `text`) — confirmed live against the real `ai-sdk-ollama` stream
- * that the installed version actually emits `text`, not `delta`. Reading
+ * uses `text`) — confirmed live against the real stream that the
+ * installed version actually emits `text`, not `delta`. Reading
  * both defensively (see the loop below) survives either shape rather than
  * silently reading `undefined` and going empty if a future upgrade flips
  * it back.
@@ -288,8 +284,6 @@ type StreamTextFn = (params: {
   stopWhen?: StopCondition<any>[];
   /** How many steps the tool loop takes at most; `false`, no limit; `DEFAULT_MAX_STEPS` when absent. */
   maxSteps?: number | false;
-  /** `false` turns off ai-sdk-ollama's synthesis of text after tool calls: a turn with an output wants none. */
-  synthesis?: false;
 }) => Promise<{
   stream: AsyncIterable<StreamPart>;
   usage?: PromiseLike<{ inputTokens: number | undefined }>;
@@ -324,16 +318,6 @@ type StreamTextFn = (params: {
  * specific number. A profile sets it (`maxSteps`), `false` meaning no limit
  * at all: then only the confirmation and login stops, the caller's abort
  * signal and the stall watchdog end the loop.
- *
- * `generateText` itself is imported from `ai-sdk-ollama`, not the plain
- * `ai` package — confirmed by a real run: with the standard SDK's
- * version, Ollama executed the tool call but `text` still came back
- * empty even with multi-step enabled. `ai-sdk-ollama`'s enhanced
- * `generateText` is a drop-in replacement (same params/return shape)
- * that specifically synthesizes a real response when this happens —
- * documented as a known Ollama-provider quirk, not something to patch
- * around here by hand. `synthesis: false` turns it off, for a turn with an
- * output, whose loop stops on tool calls and has no use for that text.
  */
 export function buildGenerateTextParams(params: {
   model: LanguageModel;
@@ -344,13 +328,11 @@ export function buildGenerateTextParams(params: {
   abortSignal?: AbortSignal;
   stopWhen?: StopCondition<any>[];
   maxSteps?: number | false;
-  synthesis?: false;
 }) {
-  const { stopWhen = [], synthesis, maxSteps, ...rest } = params;
+  const { stopWhen = [], maxSteps, ...rest } = params;
   return {
     ...rest,
     stopWhen: [...stepLimit(maxSteps), pendingConfirmationStop(), loginRequiredStop(), ...stopWhen],
-    ...(synthesis === false ? { enhancedOptions: { enableSynthesis: false } } : {}),
   };
 }
 
@@ -361,12 +343,7 @@ const defaultGenerateTextFn: GenerateTextFn = (params) =>
 /**
  * Builds the params object passed to the real `streamText`. Same
  * `stopWhen` reasoning as `buildGenerateTextParams` — a tool-call-only
- * first step must not be the stream's last step either. `ai-sdk-ollama`'s
- * `streamText` carries its own equivalent of the empty-text-after-
- * tool-call fix (`enableStreamingSynthesis`, on by default) — verified by
- * reading its source before relying on it, not assumed from the
- * non-streaming behavior. `synthesis: false` turns it off, as for
- * `buildGenerateTextParams`.
+ * first step must not be the stream's last step either.
  */
 export function buildStreamTextParams(params: {
   model: LanguageModel;
@@ -377,18 +354,16 @@ export function buildStreamTextParams(params: {
   abortSignal?: AbortSignal;
   stopWhen?: StopCondition<any>[];
   maxSteps?: number | false;
-  synthesis?: false;
 }) {
-  const { stopWhen = [], synthesis, maxSteps, ...rest } = params;
+  const { stopWhen = [], maxSteps, ...rest } = params;
   return {
     ...rest,
     stopWhen: [...stepLimit(maxSteps), pendingConfirmationStop(), loginRequiredStop(), ...stopWhen],
-    ...(synthesis === false ? { enhancedOptions: { enableStreamingSynthesis: false } } : {}),
   };
 }
 
-/** Default production implementation: calls the real `streamText` from `ai-sdk-ollama`. */
-const defaultStreamTextFn: StreamTextFn = (params) => streamText(buildStreamTextParams(params));
+/** Default production implementation: calls the real `streamText` from `ai`. */
+const defaultStreamTextFn: StreamTextFn = async (params) => streamText(buildStreamTextParams(params));
 
 /**
  * The confirmed action as the model sees it in a resumed turn: its own call to
@@ -448,8 +423,8 @@ function resumedMessages(resumed: ResumedAction, forModel?: { toolCallId: string
  * @param deps.onReasoningChunk - Optional. Also switches this turn onto
  *   `streamText` (see `onTextChunk`). Called once per reasoning-token
  *   delta as it streams, tagged with the SDK's own id for that reasoning
- *   block — only ever fires for a model that actually supports Ollama's
- *   native extended thinking (the config's `model.think`);
+ *   block — only ever fires for a model that reasons (its `think`
+ *   setting, on a server that supports it);
  *   otherwise no reasoning parts ever arrive and this is simply never
  *   called. This content is UI-only: it never touches the returned text
  *   or `SessionHistory`. A single turn can reason more than once (e.g.
@@ -622,8 +597,6 @@ async function callModel(
     abortSignal: deps.abortSignal,
     ...(stopWhen.length > 0 ? { stopWhen } : {}),
     ...(deps.maxSteps === undefined ? {} : { maxSteps: deps.maxSteps }),
-    // The tool loop of a turn with an output stops on tool calls: text synthesized after them is thrown away.
-    ...(deps.output === undefined ? {} : { synthesis: false as const }),
     onStepEnd: (modelStep: StepInfo) => {
       const step = deps.restoreStep?.(modelStep) ?? modelStep;
       lastStep = step;

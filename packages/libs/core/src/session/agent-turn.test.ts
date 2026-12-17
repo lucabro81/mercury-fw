@@ -1623,8 +1623,6 @@ describe("runTurn: the turn's context", () => {
   });
 });
 
-// Regression (#406): ai-sdk-ollama's synthesis made one more model call after a turn's output, its text thrown away
-// (about 7 s live) and its own tool calls never run; a turn with an output turns it off, a text turn keeps it.
 describe("runTurn: the conversation's index in front of the message (#414)", () => {
   const deps = { model: "fake-model" as never, tools: {}, system: SYSTEM };
   const reading = (seen: { messages: ModelMessage[] }) => (async (p: { messages: ModelMessage[] }) => ((seen.messages = p.messages), { text: "ok" })) as never;
@@ -1654,18 +1652,17 @@ describe("runTurn: the conversation's index in front of the message (#414)", () 
   });
 });
 
-describe("synthesis in the param builders (#406)", () => {
+// Regression (#406, #456): ai-sdk-ollama's synthesis made one more model call after a turn's tool calls, its
+// text thrown away on a turn with an output (about 7 s live); the turn now runs on the AI SDK's own calls, which
+// make no such call, so neither builder passes a synthesis option of any kind.
+describe("the param builders pass no synthesis option (#406, #456)", () => {
   const base = { model: "fake-model" as never, messages: [], tools: {}, instructions: SYSTEM };
 
-  it("synthesis: false turns ai-sdk-ollama's synthesis off, on both paths", () => {
-    expect(buildStreamTextParams({ ...base, synthesis: false })).toMatchObject({ enhancedOptions: { enableStreamingSynthesis: false } });
-    expect(buildGenerateTextParams({ ...base, synthesis: false })).toMatchObject({ enhancedOptions: { enableSynthesis: false } });
-    expect("synthesis" in buildStreamTextParams({ ...base, synthesis: false })).toBe(false);
-  });
-
-  it("left out, the builders pass no enhancedOptions: ai-sdk-ollama's defaults", () => {
-    expect("enhancedOptions" in buildStreamTextParams(base)).toBe(false);
-    expect("enhancedOptions" in buildGenerateTextParams(base)).toBe(false);
+  it("neither builder passes enhancedOptions or synthesis", () => {
+    for (const params of [buildStreamTextParams(base), buildGenerateTextParams(base)]) {
+      expect("enhancedOptions" in params).toBe(false);
+      expect("synthesis" in params).toBe(false);
+    }
   });
 });
 
