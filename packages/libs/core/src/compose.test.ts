@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "bun:test";
+import { describe, it, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import { keptHistory } from "./session/__fixtures__/kept-history.ts";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -313,6 +313,30 @@ describe("composeMercury", () => {
     expect((seen?.model as { modelId: string }).modelId).toBe("big");
     expect((seen?.first as { modelId: string }).modelId).toBe("query-writer");
     expect(seen?.again).toBe(seen?.first);
+  });
+
+  // #458: a plugin's own server is one the agent depends on, like the roles' own.
+  it("says a plugin's own server at startup, once, and asks it in /health", async () => {
+    const box = fakeServer({ name: "box", endpoint: "http://box.example", ok: false });
+    const plugin = {
+      apiVersion: PLUGIN_API_VERSION,
+      name: "own-model",
+      description: "Answers with models of its own.",
+      build: (ctx: PluginRuntimeContext) => {
+        ctx.modelFor?.(fakeModel("one", { server: box }));
+        ctx.modelFor?.(fakeModel("two", { server: box }));
+        return {};
+      },
+    };
+    const lines: string[] = [];
+    const log = spyOn(console, "error").mockImplementation((line: unknown) => void lines.push(String(line)));
+    try {
+      const app = await composeMercury({ plugins: [plugin], models: MODELS });
+      expect(lines.filter((l) => l.startsWith("[server] box"))).toEqual(["[server] box: fake at http://box.example, capacity 1"]);
+      expect((await app.channelRuntime.reads?.health())).toMatchObject({ modelsReachable: false });
+    } finally {
+      log.mockRestore();
+    }
   });
 
   // #383: the turn runs on `turn`, a plugin's work on `background` (as the

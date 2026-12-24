@@ -28,7 +28,7 @@ export type ResolvedModels = {
   embedding?: EmbeddingModel;
   /** The model of `handle`: a role's own when it's one of theirs, built on first ask otherwise. */
   modelFor: (handle: MercuryModelHandle) => LanguageModel;
-  /** The servers the roles run on, each once. */
+  /** The servers the roles run on, each once; the core adds a plugin's own (see `compose.ts`). */
   servers: ModelServer[];
   /** Each role's model name, server and capacity, for the startup event. */
   report: Partial<Record<"turn" | "background" | "embedding", { name: string; server: string; capacity: number }>>;
@@ -37,7 +37,7 @@ export type ResolvedModels = {
 };
 
 /** A server's startup line: where it is and what it limits. */
-function serverLine({ name, provider, endpoint, capacity, backgroundSlots, limits }: ModelServer): string {
+export function serverLine({ name, provider, endpoint, capacity, backgroundSlots, limits }: ModelServer): string {
   const parts = [
     `capacity ${capacity}${capacity === 1 ? "" : ` (${backgroundSlots} for background work)`}`,
     ...(limits?.requestsPerMinute === undefined ? [] : [`${limits.requestsPerMinute} requests a minute`]),

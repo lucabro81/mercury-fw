@@ -410,6 +410,19 @@ describe("scheduler: per-minute limits (#458)", () => {
         },
       ],
       [
+        "a turn's generation",
+        (s, server) =>
+          (s.turnModel(fakeModel("m", { server }), new MockLanguageModelV4({ doGenerate: async () => ({ usage: usage(100) }) as never })) as unknown as Callable).doGenerate({ prompt: [] }),
+      ],
+      [
+        "a turn's stream",
+        async (s, server) => {
+          const raw = new MockLanguageModelV4({ doStream: async () => ({ stream: convertArrayToReadableStream([{ type: "text-delta" }, { type: "finish", usage: usage(100) }]) }) as never });
+          const { stream } = await (s.turnModel(fakeModel("m", { server }), raw) as unknown as Callable).doStream({ prompt: [] });
+          await convertReadableStreamToArray(stream);
+        },
+      ],
+      [
         "an embedding",
         (s, server) =>
           (
@@ -547,6 +560,42 @@ describe("scheduler: a 429 pauses the server's background work (#458)", () => {
     await clock.advance(5000);
     expect(await job).toBe("title");
     expect(tries[1]! - tries[0]!).toBe(5000);
+  });
+
+  test("a job's stream refused with a 429 fails its caller, frees the slot and pauses the next step", async () => {
+    const clock = handClock();
+    const scheduler = createScheduler(clock);
+    const model = fakeModel("m", { server: fakeServer({ name: "api" }) });
+    const raw = new MockLanguageModelV4({ doStream: () => Promise.reject(tooMany({ "retry-after": "5" })) });
+    const wrapped = scheduler.languageModel(model, raw) as unknown as Callable;
+    await expect(scheduler.job({ job: "titles:title", urgency: "soon" }, () => wrapped.doStream({ prompt: [] }))).rejects.toThrow("slow down");
+    const started: string[] = [];
+    const step = backgroundStep(scheduler, model, "bg", started);
+    await clock.advance(4999);
+    expect(started).toEqual([]);
+    await clock.advance(1);
+    expect(started).toEqual(["bg"]);
+    step.finish();
+    await step.result;
+  });
+
+  // A timer longer than 2^31-1 ms fires at once: the queue would wake, find the pause and set it again, without end.
+  test("a wait longer than a timer can hold is waited in pieces", async () => {
+    const waits: number[] = [];
+    const clock = handClock();
+    const scheduler = createScheduler({ now: clock.now, wakeAfter: (fn, ms) => (waits.push(ms), clock.wakeAfter(fn, ms)) });
+    const model = fakeModel("m", { server: fakeServer({ name: "api" }) });
+    const days30 = 30 * 24 * 3600 * 1000;
+    await scheduler.call(model, () => Promise.reject(tooMany({ "retry-after-ms": String(days30) }))).catch(() => {});
+    const started: string[] = [];
+    const step = backgroundStep(scheduler, model, "bg", started);
+    await clock.advance(days30 - 1);
+    expect(started).toEqual([]);
+    await clock.advance(1);
+    expect(started).toEqual(["bg"]);
+    expect(waits).toEqual([2 ** 31 - 1, days30 - (2 ** 31 - 1)]);
+    step.finish();
+    await step.result;
   });
 
   test("a turn model's 429 pauses it too", async () => {

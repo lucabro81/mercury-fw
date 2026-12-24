@@ -35,6 +35,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { APICallError, wrapEmbeddingModel, wrapLanguageModel, type EmbeddingModel, type LanguageModel } from "ai";
 import type { MercuryEmbeddingHandle, MercuryModelHandle, ModelServer } from "@mercury-fw/plugin-types";
 import type { TraceInput } from "../traces/tracer.ts";
+import { createMinuteWindow, MINUTE_MS, type MinuteWindow } from "./minute-window.ts";
 
 /** How soon a job's work should run: `soon` (a correction, the archive's index, a title) goes before `idle` (captures, the nightly review). */
 export type Urgency = "soon" | "idle";
@@ -74,9 +75,6 @@ export type Scheduler = {
 
 type Waiting = { handle: QueuedHandle; urgency: Urgency; seq: number; start: () => void; drop: () => void };
 
-/** What a server spent at one moment: a request started, or the tokens an answer reported. */
-type Spent = { at: number; requests: number; tokens: number };
-
 type Queue = {
   server: ModelServer;
   turns: number;
@@ -84,8 +82,8 @@ type Queue = {
   /** Turns and running steps by model name: what a model's own cap is checked against. */
   perModel: Map<string, number>;
   waiting: Waiting[];
-  /** What was spent in the last minute, oldest first; kept only for a server with per-minute limits. */
-  spent: Spent[];
+  /** What was spent in the last minute, against the server's per-minute limits. */
+  lastMinute: MinuteWindow;
   /** Until when a 429 keeps the background work waiting. */
   pausedUntil: number;
   /** Cancels the wake-up set for when a pause or a per-minute limit ends. */
@@ -94,8 +92,8 @@ type Queue = {
 
 type JobState = { urgency: Urgency; models: string[]; steps: number; waitedMs: number; dropped: boolean };
 
-/** The window per-minute limits are counted over, and the pause after a 429 that doesn't say how long. */
-const MINUTE_MS = 60_000;
+/** The longest a timer can wait: past it `setTimeout` fires at once. A longer hold is waited in pieces. */
+const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
 const wholeFromOne = (value: number) => Number.isInteger(value) && value >= 1;
 
@@ -174,7 +172,7 @@ export function createScheduler(
     if (queue === undefined) {
       checkServer(server);
       for (const other of queues.keys()) checkDistinct(server, other);
-      queue = { server, turns: 0, running: 0, perModel: new Map(), waiting: [], spent: [], pausedUntil: 0 };
+      queue = { server, turns: 0, running: 0, perModel: new Map(), waiting: [], lastMinute: createMinuteWindow(server.limits, now), pausedUntil: 0 };
       queues.set(server, queue);
     }
     if (!checked.has(handle)) {
@@ -187,23 +185,8 @@ export function createScheduler(
   const countModel = (queue: Queue, handle: QueuedHandle, by: 1 | -1) =>
     void queue.perModel.set(handle.name, (queue.perModel.get(handle.name) ?? 0) + by);
 
-  /** Adds to what the server spent in the last minute, when it limits it. */
-  const spend = (queue: Queue, what: { requests?: number; tokens?: number }) => {
-    if (queue.server.limits !== undefined) queue.spent.push({ at: now(), requests: what.requests ?? 0, tokens: what.tokens ?? 0 });
-  };
-
   /** When the server's pause or per-minute limit may let a step through again; `undefined` when neither holds it now. */
-  const heldUntil = (queue: Queue): number | undefined => {
-    const time = now();
-    if (time < queue.pausedUntil) return queue.pausedUntil;
-    const { requestsPerMinute = Infinity, tokensPerMinute = Infinity } = queue.server.limits ?? {};
-    while (queue.spent[0] !== undefined && queue.spent[0].at <= time - MINUTE_MS) queue.spent.shift();
-    const oldest = queue.spent[0];
-    if (oldest === undefined) return undefined;
-    const requests = queue.spent.reduce((sum, s) => sum + s.requests, 0);
-    const tokens = queue.spent.reduce((sum, s) => sum + s.tokens, 0);
-    return requests >= requestsPerMinute || tokens >= tokensPerMinute ? oldest.at + MINUTE_MS : undefined;
-  };
+  const heldUntil = (queue: Queue): number | undefined => (now() < queue.pausedUntil ? queue.pausedUntil : queue.lastMinute.fullUntil());
 
   /** Starts the waiting steps that fit now, `soon` first; held by the clock alone, it comes back when that ends. */
   const pump = (queue: Queue) => {
@@ -215,7 +198,7 @@ export function createScheduler(
         queue.cancelWake = wakeAfter(() => {
           queue.cancelWake = undefined;
           pump(queue);
-        }, held - now());
+        }, Math.min(held - now(), LONGEST_TIMER_MS));
         return;
       }
       queue.waiting.sort((a, b) => (a.urgency === b.urgency ? a.seq - b.seq : a.urgency === "soon" ? -1 : 1));
@@ -225,7 +208,7 @@ export function createScheduler(
       queue.running++;
       countModel(queue, step!.handle, 1);
       // Counted here, not when the call goes out: the next step in line has to see it.
-      spend(queue, { requests: 1 });
+      queue.lastMinute.spend({ requests: 1 });
       step!.start();
     }
   };
@@ -269,7 +252,7 @@ export function createScheduler(
     const job = jobs.getStore();
     if (job === undefined) {
       const release = holdTurn(handle);
-      spend(queue, { requests: 1 });
+      queue.lastMinute.spend({ requests: 1 });
       try {
         return await request(queue, fn);
       } finally {
@@ -348,7 +331,7 @@ export function createScheduler(
           wrapEmbed: ({ doEmbed }) =>
             call(handle, async () => {
               const result = await doEmbed();
-              spend(queue, { tokens: result.usage?.tokens ?? 0 });
+              queue.lastMinute.spend({ tokens: result.usage?.tokens ?? 0 });
               return result;
             }),
         },
@@ -357,7 +340,7 @@ export function createScheduler(
     turnModel(handle, model) {
       const queue = queueOf(handle);
       const counted = <T>(fn: () => PromiseLike<T>): Promise<T> => {
-        spend(queue, { requests: 1 });
+        queue.lastMinute.spend({ requests: 1 });
         return request(queue, fn);
       };
       return wrapLanguageModel({
@@ -382,7 +365,7 @@ export function createScheduler(
   /** A generation, its tokens counted on `queue`'s server. */
   async function generated<R extends { usage?: unknown }>(queue: Queue, doGenerate: () => PromiseLike<R>): Promise<R> {
     const result = await doGenerate();
-    spend(queue, { tokens: tokensOf(result.usage) });
+    queue.lastMinute.spend({ tokens: tokensOf(result.usage) });
     return result;
   }
 
@@ -400,7 +383,7 @@ export function createScheduler(
             return;
           }
           const part = value as { type?: unknown; usage?: unknown } | undefined;
-          if (part?.type === "finish") spend(queue, { tokens: tokensOf(part.usage) });
+          if (part?.type === "finish") queue.lastMinute.spend({ tokens: tokensOf(part.usage) });
           controller.enqueue(value);
         } catch (err) {
           controller.error(err);

@@ -14,7 +14,7 @@
  * Mercury CLI (a separate monorepo app that scaffolds an instance) — that CLI
  * would reuse `composeMercury` to boot the app it built. Not built yet.
  */
-import { resolveModels } from "./model/models.ts";
+import { resolveModels, serverLine } from "./model/models.ts";
 import { createScheduler, type BackgroundJobName, type Urgency } from "./model/scheduler.ts";
 import { createConfirmationStore, createStageChoices, createStageConfirmation, type ConfirmationStore, type ResumedAction, type WriteConfirmationNote } from "@mercury-fw/confirm-engine";
 import { createDisplayStore } from "./tools/display-store.ts";
@@ -195,7 +195,8 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
   // The turn model as plugins get it, queued: a call during a turn is turn
   // work on it, never held back; one inside a plugin's job waits its turn.
   const pluginModel = scheduler.languageModel(turnHandle, models.turn);
-  // A plugin's own model, queued the same way.
+  // A plugin's own model, queued the same way; its server, when no role runs
+  // on it, is one more the startup log names and `/health` asks.
   const queuedOwn = new Map<MercuryModelHandle, LanguageModel>();
   const modelFor = (handle: MercuryModelHandle): LanguageModel => {
     if (handle === turnHandle) return pluginModel;
@@ -203,6 +204,10 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
     if (queued === undefined) {
       queued = scheduler.languageModel(handle, models.modelFor(handle));
       queuedOwn.set(handle, queued);
+      if (!models.servers.includes(handle.server)) {
+        models.servers.push(handle.server);
+        console.error(serverLine(handle.server));
+      }
     }
     return queued;
   };
