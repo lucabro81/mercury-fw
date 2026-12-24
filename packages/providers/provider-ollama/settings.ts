@@ -1,6 +1,6 @@
 /**
  * A model's generation settings (#355) as Ollama takes them: what
- * `ollamaModel(name, settings)` was given (its values usually from the
+ * `server.model(name, settings)` was given (its values usually from the
  * environment, through `envNumber`/`envBoolean`) turned into the settings
  * `ai-sdk-ollama` takes when the model is built, so they apply to every call
  * on it. An entry that isn't set never reaches Ollama, so the model's own
