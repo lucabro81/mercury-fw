@@ -10,7 +10,7 @@
  * Every tool plugin and channel declared here is active.
  */
 import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";
-import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
+import { ollama } from "@mercury-fw/provider-ollama";
 import en from "./locales/en.json";
 import pkg from "./package.json";
 import { httpChannel } from "@mercury-fw/channel-http";
@@ -29,18 +29,26 @@ import { jsonlTraces } from "@mercury-fw/trace-jsonl";
 const name = "Mercury";
 
 /**
- * The model the assistant runs on, from .env: a setting left empty is the
- * model's own (thinking stays on); capacity, how many requests its runtime
- * serves at once, is 1, and so is backgroundSlots, how many of them the work
- * nobody waits on may take.
+ * The Ollama server the models run on, at OLLAMA_HOST; its name is how the
+ * logs call it. capacity is how many requests it serves at once, every model
+ * on it counted, and backgroundSlots how many of them the work nobody waits
+ * on may take: 1 each when left empty in .env.
  */
-const main = ollamaModel(process.env.OLLAMA_MODEL, {
+const server = ollama({
+  name: "ollama",
+  capacity: envNumber("OLLAMA_CAPACITY"),
+  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),
+});
+
+/**
+ * The model the assistant runs on, from .env: a setting left empty is the
+ * model's own (thinking stays on).
+ */
+const main = server.model(process.env.OLLAMA_MODEL, {
   think: envBoolean("OLLAMA_THINK", true),
   temperature: envNumber("OLLAMA_TEMPERATURE"),
   topP: envNumber("OLLAMA_TOP_P"),
   topK: envNumber("OLLAMA_TOP_K"),
-  capacity: envNumber("OLLAMA_CAPACITY"),
-  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),
 });
 
 /**
@@ -122,7 +130,7 @@ export default defineMercuryConfig({
   // found by meaning is embedded with `embedding`.
   models: {
     turn: main,
-    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
+    embedding: server.embedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
   },
   // What the model reads besides each message: the conversation the profile
   // keeps (remove it here and from plugins to keep none, and each message is
