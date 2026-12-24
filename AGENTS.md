@@ -94,7 +94,7 @@ Mercury is a framework for building your own agent, published on npm as `@mercur
 
 - Runtime: Bun + TypeScript
 - Tool calling: Vercel AI SDK — no agent framework on top (no LangChain, LlamaIndex, Mastra, etc.)
-- LLM: models declared with a provider package (`@mercury-fw/provider-ollama` for an Ollama server, its address from `OLLAMA_HOST` or the model's `host`), never hardcoded; the core knows no model server
+- LLM: models declared with a provider package (`@mercury-fw/provider-ollama` for an Ollama server, its address from `OLLAMA_HOST` or the server's `host`), never hardcoded; the core knows no model server
 - Vector store: Qdrant
 - External integrations: plugins; the first-party ones wrap a pinned CLI binary per service (separate repo) through `@mercury-fw/cli-engine`
 - Container: Docker, single container, Debian base (`oven/bun:1`) — not Alpine, see Operational notes below

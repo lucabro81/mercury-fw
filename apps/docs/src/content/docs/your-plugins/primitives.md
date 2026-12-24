@@ -40,7 +40,7 @@ the log says why, and the agent starts without it.
 | `dataDir` | A folder of the plugin's own, on the agent's data volume, kept across restarts. |
 | `model` | The model the turns run on. A call from inside a turn is part of that turn. |
 | `backgroundModel` | The model for work nobody waits on: the app's `background` model, or its `turn` model when it declares none. |
-| `job` | Runs work nobody waits on, when the model is free (below). |
+| `job` | Runs work nobody waits on, when the model's server is free (below). |
 | `daily` | Runs work every day at a set time (below). |
 | `profiles` | What each person told the agent about themselves: their name, their language, their time zone. |
 | `toolLog` | The tool calls of the recent turns, per person: kept in memory, gone after a restart. |
@@ -48,7 +48,7 @@ the log says why, and the agent starts without it.
 `job` and `daily` deserve a word each.
 
 **`job(name, urgency, fn)`** runs `fn` through the agent's queue for the models: every model call inside it waits
-until the people talking to the agent leave the model a free slot. Use it for anything that calls a model after the
+until the people talking to the agent leave the model's server a free slot. Use it for anything that calls a model after the
 person already has their answer (a summary, a title). `"soon"` work goes before `"idle"` work, and the
 [traces](../../concepts/traces/) show each job as `<plugin>:<name>`.
 

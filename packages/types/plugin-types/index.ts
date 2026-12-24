@@ -457,10 +457,10 @@ export type PluginNeed = "vectorIndex" | "conversationStore" | "embedding";
 
 /**
  * Turns a text into its vector with the instance's embedding model
- * (`models.embedding`), through the core's queue: like every model call a
- * plugin makes, it waits while people are waiting on the model, so call it
- * inside `ctx.job` when nobody is waiting for it. Rejects when the model can't
- * be reached.
+ * (`models.embedding`), through the core's queue. Outside a job it's never
+ * held back, and background work on the model's server waits for it; call it
+ * inside `ctx.job` when nobody is waiting for the result, so it waits its
+ * turn. Rejects when the model can't be reached.
  */
 export type Embed = (text: string) => Promise<number[]>;
 
@@ -696,7 +696,7 @@ export type PluginRuntimeContext = {
   /**
    * Runs `fn` as work nobody is waiting on, through the core's queue for the
    * models: every model call inside it waits until the people talking to the
-   * agent leave the model a free slot, one call at a time. `name` says what
+   * agent leave the model's server a free slot, one call at a time. `name` says what
    * the work is (the traces show it as `<plugin>:<name>`); `urgency` puts
    * `"soon"` work before `"idle"` work. Resolves with what `fn` resolves with,
    * rejects with its error, or when the agent stops before it ran. Absent

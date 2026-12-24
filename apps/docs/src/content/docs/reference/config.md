@@ -272,8 +272,8 @@ export default defineMercuryConfig({
 ```
 
 `envNumber(name, fallback?)` reads a number from the variable, and `envBoolean(name, fallback)` reads `true` or `false`.
-An empty or missing variable gives the fallback: with none, as for the four numbers above, the field is left out and
-the model's own value applies (and the capacity and the background slots are 1). Write one to have a default of your own, `envNumber("OLLAMA_TEMPERATURE", 0.2)`. Text
+An empty or missing variable gives the fallback: with none, as for the numbers above, the field is left out: the
+model's own value applies to a setting, and the server's capacity and background slots are 1. Write one to have a default of your own, `envNumber("OLLAMA_TEMPERATURE", 0.2)`. Text
 that isn't a number, or isn't `true` or `false`, stops the agent at startup with the variable's name. The variables are
 listed in [Environment variables](../environment/#the-model).
 
@@ -295,7 +295,7 @@ const gpu = ollama({ name: "gpu-box", host: "http://gpu.example:11434", capacity
 models: { turn: gpu.model("<large-model>"), background: server.model("<smaller-model>") },
 ```
 
-A plugin that needs a model of its own takes one in its configuration, `somePlugin({ model: server.model("<its-model>") })`: the agent decides which model it is, and the plugin gets it from Mercury with `ctx.modelFor` in its `build()`.
+A plugin that needs a model of its own takes one in its configuration, `somePlugin({ model: server.model("<its-model>") })`: the agent decides which model it is, and the plugin gets it from Mercury with `ctx.modelFor` in its `build()`. When it runs on a server no role uses, that server has its `[server]` line in the log too, once the plugin asks for the model.
 
 ### What a server can take
 
@@ -324,7 +324,9 @@ A managed service limits something else: how many requests, or how many tokens (
 writes), a key may use per minute. A provider package for one declares those limits on its server; Ollama has none.
 There the answers count towards the minute and never wait, and the work nobody waits on starts only while there's room
 in the last 60 seconds. When a server answers "too many requests" (a `429`), that work stops for as long as the server
-asks, a minute if it doesn't say, while the request that was refused is tried again.
+asks, a minute if it doesn't say, while the request that was refused is tried again. That needs a provider package
+whose errors are the AI SDK's own (`APICallError`): `provider-ollama`'s aren't, so a `429` from a proxy in front of an
+Ollama server is a failed request like any other.
 
 ### Work nobody waits on
 

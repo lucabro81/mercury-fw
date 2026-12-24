@@ -48,7 +48,7 @@ models: {
 - `think`, `temperature`, `topP`, `topK`: how it generates, on every call (one left out isn't sent, so the model's own value from its Modelfile applies; `think` is on unless it says `false`, for a model that doesn't reason);
 - `capacity`: the model's own cap, how many of the server's requests it may take at once, at most the server's (which it is when left out).
 
-`server.embedding(name, { capacity })` takes the cap only. A missing name, a value out of its range or no address stops the start, naming the server and the model.
+`server.embedding(name, { capacity })` takes the cap only. A missing name, a value out of its range or no address stops the start, naming the server, and the model when the mistake is the model's.
 
 The package itself reads one variable, `OLLAMA_HOST`. The others an app made by `mfw create` has in its environment file (`OLLAMA_MODEL`, `OLLAMA_THINK`, `OLLAMA_TEMPERATURE`, `OLLAMA_TOP_P`, `OLLAMA_TOP_K`, `OLLAMA_CAPACITY`, `OLLAMA_BACKGROUND_SLOTS`, `OLLAMA_EMBEDDING_MODEL`) are read by its `mercury.config.ts`, as above, and named after Ollama by convention only.
 

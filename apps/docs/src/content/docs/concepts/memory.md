@@ -251,8 +251,8 @@ to `curated/standards/<tool>-<topic>.md`, which everyone reads. A summary or a c
 written in the log and doesn't stop the others; the messages of a summary that failed wait for the next one, except
 when the conversation has closed, where they're tried once more and then dropped.
 
-All this work (the summaries, the facts, the corrections, the title, the index of the messages) waits for the model to
-be free: it never makes someone who's waiting for an answer wait longer (see
+All this work (the summaries, the facts, the corrections, the title, the index of the messages) waits for the model's
+server to be free: it never makes someone who's waiting for an answer wait longer (see
 [Work nobody waits on](../../reference/config/#work-nobody-waits-on)). Both plugins need the vector index and the
 embedding model (`needs: ["vectorIndex", "embedding"]`): an app declaring them without one doesn't start.
 
