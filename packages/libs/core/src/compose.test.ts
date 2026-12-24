@@ -580,6 +580,24 @@ describe("composeMercury", () => {
     ).rejects.toThrow('two servers are named "fake"');
   });
 
+  // #458: a plugin's model is the config's too: a server that can't work isn't an outage that leaves the plugin out.
+  it("refuses to start when a plugin's own model is on a server declared twice, naming the plugin", async () => {
+    const twin = fakeModel("query-writer", { server: fakeServer({ name: "twin", endpoint: "http://fake.example" }) });
+    const writer = {
+      apiVersion: PLUGIN_API_VERSION,
+      name: "writer",
+      description: "Writes queries.",
+      actsAs: "anyone" as const,
+      build: (ctx: PluginRuntimeContext) => {
+        ctx.modelFor?.(twin);
+        return {};
+      },
+    };
+    await expect(composeMercury({ plugins: [writer], models: MODELS })).rejects.toThrow(
+      'plugin "writer": the fake server at http://fake.example is declared twice, as "fake" and "twin"',
+    );
+  });
+
   // A stale config (the old `model`, no `models`) is refused by tsc; without it, the start stops saying what's missing.
   it("refuses to start without models.turn, naming what to declare", async () => {
     await expect(composeMercury({ plugins: [] } as unknown as MercuryConfig)).rejects.toThrow(

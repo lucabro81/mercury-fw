@@ -175,6 +175,18 @@ function pluginDaily(plugin: string, daily: NonNullable<PluginLoadContext["daily
   };
 }
 
+/** `modelFor` as `plugin` gets it: a model the config declares on a server that can't work is kept in `errors`, so it stops the start. */
+function pluginModelFor(plugin: string, modelFor: NonNullable<PluginLoadContext["modelFor"]>, errors: string[]): NonNullable<PluginLoadContext["modelFor"]> {
+  return (handle) => {
+    try {
+      return modelFor(handle);
+    } catch (err) {
+      errors.push(`plugin "${plugin}": ${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  };
+}
+
 /** A plugin name usable as a folder name as is: the rule app names follow too. */
 const SAFE_FOLDER_NAME = /^[a-z0-9][a-z0-9._-]*$/;
 
@@ -345,7 +357,7 @@ export async function loadPlugins(plugins: Plugin[], ctx: PluginLoadContext): Pr
       const contributions = plugin.build
         ? await plugin.build({
             model: ctx.model,
-            ...(ctx.modelFor === undefined ? {} : { modelFor: ctx.modelFor }),
+            ...(ctx.modelFor === undefined ? {} : { modelFor: pluginModelFor(plugin.name, ctx.modelFor, configErrors) }),
             env: ctx.env,
             log: ctx.log,
             assistantName: ctx.assistantName,
