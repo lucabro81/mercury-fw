@@ -188,23 +188,46 @@ export type ModelSettings = {
 };
 
 /**
- * A kind of model server as the core uses it: what a provider package
- * (`@mercury-fw/provider-ollama`, …) puts in every handle it makes. The core
- * builds each declared model through it, says at the start what it runs on,
- * and asks it whether its server answers; the rest is optional, for what not
- * every server can tell.
+ * What a server limits per minute, besides how many requests it serves at
+ * once: a managed service's quota for a key. Each is optional.
  */
-export type ModelProvider = {
-  /** The provider's name, for the startup lines and the traces (`ollama`). */
+export type ServerLimits = {
+  /** Requests started in any 60 seconds: a whole number from 1 up. */
+  readonly requestsPerMinute?: number;
+  /** Tokens read and written in any 60 seconds: a whole number from 1 up. */
+  readonly tokensPerMinute?: number;
+};
+
+/**
+ * A model server the instance declared (`ollama({ name, ... })` from
+ * `@mercury-fw/provider-ollama`, or another provider package's factory), as
+ * the core uses it: every handle carries the one it runs on. Its limits belong
+ * to the server, not to a model: every model on it counts against the same
+ * slots, in the core's one queue per server. The core builds each model
+ * through it, says at the start what it runs on, and asks it whether it
+ * answers; the optional functions are for what not every server can tell.
+ */
+export type ModelServer = {
+  /** The provider package's kind of server (`ollama`). */
+  readonly provider: string;
+  /** The name the app gave it, unique in the app: the startup lines, the traces and the errors call it so. */
   readonly name: string;
+  /** Where it answers (a URL). */
+  readonly endpoint: string;
+  /** How many requests it serves at once, every model on it counted; 1 for one request at a time. */
+  readonly capacity: number;
+  /** How many of those the work nobody waits on may take at once: below `capacity` when it's above 1, 1 otherwise. */
+  readonly backgroundSlots: number;
+  /** What it limits per minute; none when left out. */
+  readonly limits?: ServerLimits;
   /** The model a language handle stands for, with its settings for every call on it. */
-  language(handle: MercuryModelHandle): LanguageModel;
+  languageModel(handle: MercuryModelHandle): LanguageModel;
   /** The model an embedding handle stands for. */
-  embedding(handle: MercuryEmbeddingHandle): EmbeddingModel;
-  /** The startup line for a language handle: its name, its settings, where it runs. */
+  embeddingModel(handle: MercuryEmbeddingHandle): EmbeddingModel;
+  /** A language handle's settings, as its startup line says them (`think on, temperature 0.2`). */
   describe(handle: MercuryModelHandle): string;
-  /** Whether the handle's server answers; resolves `{ ok: false }` rather than throwing when it doesn't. */
-  health(handle: MercuryModelHandle | MercuryEmbeddingHandle): Promise<{ ok: boolean }>;
+  /** Whether the server answers; resolves `{ ok: false }` rather than throwing when it doesn't. */
+  health(): Promise<{ ok: boolean }>;
   /** The context window, in tokens, the server holds the model with right now; `null` when it can't say (the model not loaded yet). */
   contextWindow?(handle: MercuryModelHandle): Promise<number | null>;
   /** What the server says of the model, for a record of what ran (the model bench); throws when the server hasn't the model. */
@@ -213,10 +236,8 @@ export type ModelProvider = {
   openAICompatible?(handle: MercuryModelHandle): { baseURL: string; apiKey: string; model: string };
 };
 
-/** What a server says of a model it serves (`ModelProvider.details`). */
+/** What a server says of a model it serves (`ModelServer.details`). */
 export type ModelDetails = {
-  /** Where the model is served, as the provider names it (a URL). */
-  endpoint: string;
   /** Its quantization, when the server tells it (`Q4_K_M`). */
   quantization?: string;
   /** What it can do, when the server tells it (`tools`, `thinking`, …). */
@@ -224,31 +245,29 @@ export type ModelDetails = {
 };
 
 /**
- * A model the instance declared (`ollamaModel(...)` from
- * `@mercury-fw/provider-ollama`, or another provider package's factory, in
- * its config): which one, through which provider, how it generates, and how
- * many requests its runtime serves at once. A plugin that needs a model of
- * its own takes one of these in its own configuration and turns it into a
- * model with `ctx.modelFor`, so the instance decides which model it is and
- * the core knows every model in use.
+ * A model the instance declared on one of its servers (`server.model(...)`,
+ * in its config): which one, where, how it generates, and how many requests
+ * at once it takes of its server's. A plugin that needs a model of its own
+ * takes one of these in its own configuration and turns it into a model with
+ * `ctx.modelFor`, so the instance decides which model it is and the core
+ * knows every model in use.
  */
 export type MercuryModelHandle = {
-  readonly provider: ModelProvider;
+  readonly server: ModelServer;
   readonly kind: "language";
   /** The model's name on its server (`qwen3.8:27b`). */
   readonly name: string;
   readonly settings: Readonly<ModelSettings>;
-  /** How many requests the model's runtime serves at once; 1 for a model served one request at a time. */
+  /** The model's own cap: how many of its server's requests at once it may take, the server's `capacity` at most. */
   readonly capacity: number;
-  /** How many of those the work nobody waits on may take at once: below `capacity` when it's above 1, 1 otherwise. */
-  readonly backgroundSlots: number;
 };
 
-/** An embedding model the instance declared (`ollamaEmbedding(...)`, or another provider's), the one memory found by meaning is embedded with. */
+/** An embedding model the instance declared on one of its servers (`server.embedding(...)`), the one memory found by meaning is embedded with. */
 export type MercuryEmbeddingHandle = {
-  readonly provider: ModelProvider;
+  readonly server: ModelServer;
   readonly kind: "embedding";
   readonly name: string;
+  /** The model's own cap, as a language handle's. */
   readonly capacity: number;
 };
 
