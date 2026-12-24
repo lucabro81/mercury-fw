@@ -135,7 +135,7 @@ describe("trainCommand", () => {
       loadModels: async () => ({
         q: {
           key: "q",
-          handle: { name: "m", provider: { name: "ollama", openAICompatible: () => ({ baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" }) } } as never,
+          handle: { name: "m", server: { provider: "ollama", openAICompatible: () => ({ baseURL: "http://h:11434/v1", apiKey: "ollama", model: "m" }) } } as never,
           model: "m",
           settings: { think: true },
         },

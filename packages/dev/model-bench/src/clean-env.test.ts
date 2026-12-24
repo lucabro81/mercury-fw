@@ -54,8 +54,8 @@ describe("the bench in an app", () => {
       mkdirSync(join(app, "bench/probe"), { recursive: true });
       writeFileSync(
         join(app, "bench/models.ts"),
-        `const provider = { name: "stand-in", language: () => ({}), embedding: () => ({}), describe: (h) => h.name, health: async () => ({ ok: true }) };
-export default { m: { provider, kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 } };`,
+        `const server = { provider: "stand-in", name: "here", endpoint: "http://stand-in", capacity: 1, backgroundSlots: 1, languageModel: () => ({}), embeddingModel: () => ({}), describe: (h) => h.name, health: async () => ({ ok: true }) };
+export default { m: { server, kind: "language", name: "m", settings: {}, capacity: 1 } };`,
       );
       writeFileSync(
         join(app, "bench/probe/index.ts"),

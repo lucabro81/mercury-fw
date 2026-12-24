@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { conversationWindow } from "@mercury-fw/conversation-window";
 import type { ConversationStorePlugin, VectorIndexPlugin } from "@mercury-fw/channel-types";
 import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
-import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
+import { ollama } from "@mercury-fw/provider-ollama";
 import { wiki } from "@mercury-fw/wiki";
 import type { ModelEntry } from "./models.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
@@ -36,7 +36,7 @@ beforeEach(() => {
       return new Response(`${JSON.stringify({ model: request.model, created_at: new Date().toISOString(), message, done: true, done_reason: "stop", prompt_eval_count: 1, eval_count: 1 })}\n`);
     },
   });
-  model = { key: "m", handle: ollamaModel("m", { think: false, host: `http://localhost:${server.port}` }), model: "m", settings: { think: false } };
+  model = { key: "m", handle: ollama({ name: "model", host: `http://localhost:${server.port}` }).model("m", { think: false }), model: "m", settings: { think: false } };
 });
 afterEach(async () => {
   await server.stop(true);
@@ -91,12 +91,20 @@ describe("openMercuryConversation", () => {
     const stores = {
       vectorIndex: { apiVersion: 1, name: "index", build: () => index } as unknown as VectorIndexPlugin,
       conversationStore: { apiVersion: 1, name: "store", build: () => store } as unknown as ConversationStorePlugin,
-      embedding: ollamaEmbedding("e", { host: `http://localhost:${server.port}` }),
+      embedding: ollama({ name: "suite", host: "http://elsewhere.example" }).embedding("e"),
     };
     await openMercuryConversation({ plugins: [documents], ...stores }, dir, model);
     expect(got.vectorIndex).toBe(index);
     expect(got.conversations).toBe(store);
     expect(got.embed).toBe("function");
+  });
+
+  // #458: the suite and the models file each declare their own server; on one machine they're two declarations
+  // of it, which the core refuses in an app and nobody could avoid here.
+  test("a suite's embedding model on the server the model runs on shares it, its cap within that server's capacity", async () => {
+    const embedding = ollama({ name: "suite", host: `http://localhost:${server.port}`, capacity: 4 }).embedding("e", { capacity: 2 });
+    const conversation = await openMercuryConversation({ plugins: [bare], embedding }, dir, model);
+    expect((await conversation.send("one")).text).toBe("answer 1");
   });
 
   test("a plugin whose store the suite doesn't give fails the opening with the core's own error", async () => {
