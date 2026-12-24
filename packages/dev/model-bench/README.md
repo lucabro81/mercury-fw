@@ -37,18 +37,20 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
    ```
 
 2. Add a suite. A published one is a package, such as [the Jira suite](../bench-jira) (`bun add -d @mercury-fw/bench-jira`); one of your own is a folder in the app's `bench/` (see [Writing a suite](#writing-a-suite)).
-3. Export the models to score from `bench/models.ts`, each under a key of your choice, declared with a provider package's factory as in the app's config:
+3. Export the models to score from `bench/models.ts`, each under a key of your choice, declared on a server from a provider package as in the app's config:
 
    ```ts title="bench/models.ts"
-   import { ollamaModel } from "@mercury-fw/provider-ollama";
+   import { ollama } from "@mercury-fw/provider-ollama";
+
+   const local = ollama({ name: "local", host: "http://localhost:11434" });
 
    export default {
-     "qwen3.8": ollamaModel("qwen3.8:27b", { host: "http://localhost:11434" }),
-     gemma4: ollamaModel("gemma4:31b", { host: "http://localhost:11434", think: false }),
+     "qwen3.8": local.model("qwen3.8:27b"),
+     gemma4: local.model("gemma4:31b", { think: false }),
    };
    ```
 
-   Write each model's `host` as your machine reaches it: the bench runs on your machine, not in the app's container, so `host.docker.internal` doesn't go here, and the app's `OLLAMA_HOST` doesn't reach the bench either (see [Writing a suite](#writing-a-suite)). `think: false` is for a model that doesn't reason; `temperature`, `topP` and `topK` are optional, and left out they're the model's own. A model the file declares wrong (a name missing, a value out of its range) stops the bench before anything runs, the same check the app's start makes.
+   Write the server's `host` as your machine reaches it: the bench runs on your machine, not in the app's container, so `host.docker.internal` doesn't go here, and the app's `OLLAMA_HOST` doesn't reach the bench either (see [Writing a suite](#writing-a-suite)). `think: false` is for a model that doesn't reason; `temperature`, `topP` and `topK` are optional, and left out they're the model's own. A model the file declares wrong (a name missing, a value out of its range) stops the bench before anything runs, the same check the app's start makes.
 4. Keep that file out of git, since everyone has their own models: `bench/models.ts` in the app's `.gitignore`. An app `mfw create` makes now has the line already; an older one has `bench/models.yaml` there, to change.
 
 Everything the bench keeps is in the app's `bench/` folder: your suites, `models.ts`, and the results in `bench/results/`, which the bench keeps out of git by itself.
@@ -219,7 +221,7 @@ It returns what Mercury is made of, and nothing is added to it:
 
 - `plugins`, wrapped as the app's config wraps them, since a formatter changes what the model gets.
 - `conversation`, the plugin that remembers the turns before (`conversationWindow({ reopen: false })`, from [`@mercury-fw/conversation-window`](../../memory/conversation-window)). **A suite with tasks of more than one turn needs it**: without it each turn reads only itself. [`contextFiles`](../../memory/context-files) goes here too, to measure that instead.
-- `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. The suite declares the embedding model itself, with its server's address in its `host` or as `OLLAMA_HOST` in the suite's `env`: the app's environment doesn't reach a run.
+- `vectorIndex`, `conversationStore` and `embedding`, for a plugin that needs a store. They're the fields of the same name of an app's config, with stand-ins of your own. The suite declares the embedding model itself, on a server of its own (`ollama({ name, host }).embedding(...)`), with the address in `host` or as `OLLAMA_HOST` in the suite's `env`: the app's environment doesn't reach a run. When that's the server the model runs on, the two share it, with the limits `models.ts` gives it.
 
 **A run never sees the app's environment variables**, nor your shell's: with a real key at hand, a suite that forgot to fake a call would reach the real service. A variable a plugin reads goes in the suite's `env`, with a made-up value (the Jira plugin doesn't load without the site its links point to):
 
@@ -294,7 +296,7 @@ The output folder (a new one in `bench/results/` by default; an existing one mus
 
 The settings are the bench's own defaults (`skillopt-defaults.yaml` in the package), small on purpose (2 epochs, batches of 8, at most 3 edits a step, the gate on `soft`, SkillOpt's extra rollouts off, 2 parallel optimizer calls for one Ollama), then the model, then `--config` on top. Keys and meanings are SkillOpt's own. The `env` section is the bench's and a `--config` can't change it.
 
-**The optimizer is the model the skill runs on**, unless `--config` says otherwise: SkillOpt's OpenAI-compatible backend on the endpoint the model's provider gives (Ollama's `<host>/v1`); a provider that gives none needs `model.openai_compatible_base_url` in `--config`. A stronger model usually writes better edits; any OpenAI-compatible endpoint works, a local one or a hosted one with its key:
+**The optimizer is the model the skill runs on**, unless `--config` says otherwise: SkillOpt's OpenAI-compatible backend on the endpoint the model's server gives (Ollama's `<host>/v1`); a server that gives none needs `model.openai_compatible_base_url` in `--config`. A stronger model usually writes better edits; any OpenAI-compatible endpoint works, a local one or a hosted one with its key:
 
 ```yaml
 model:

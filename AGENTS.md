@@ -132,7 +132,7 @@ model copes with a task and brings `mfw bench`: it composes the core in-process
 with what a suite's `compose` returns and nothing else (the plugins, the
 conversation, the stores; a suite's stand-ins for the services report what they
 can't answer with `miss`), and runs the suite's tasks as real turns on the
-models the app's unversioned `bench/models.ts` exports, handles of its provider packages. The suites are the
+models the app's unversioned `bench/models.ts` exports, declared on its provider packages' servers. The suites are the
 app's own (`bench/<suite>/index.ts`) and its packages' (`mercury.bench` in
 their package.json), such as `@mercury-fw/bench-jira`, built on a fake CLI
 answering from fixtures. The app's environment variables never reach a run
@@ -211,7 +211,7 @@ mercury/                       # repo root
 │   ├── stores/
 │   │   └── store-qdrant/          # @mercury-fw/store-qdrant — Qdrant as the vector index (qdrantIndex) and the conversation store (qdrantConversations, with the one-time copy of an older archive), plus qdrant-cli.ts, its own `mfw qdrant`; in the framework's fixed group, what the `complete` template declares
 │   ├── providers/
-│   │   └── provider-ollama/       # @mercury-fw/provider-ollama — the models on an Ollama server (ollamaModel, ollamaEmbedding), each handle carrying the provider the core builds, describes and checks it through (the settings, /api/ps for the context window, /api/tags for health, /api/show and /v1 for the model bench); in the framework's fixed group, what every template declares its models with
+│   │   └── provider-ollama/       # @mercury-fw/provider-ollama — an Ollama server (ollama({ name, host, capacity, backgroundSlots }): a `ModelServer`) and the models declared on it (its `model` and `embedding`), each handle carrying the server the core builds, describes and checks it through (the settings, /api/ps for the context window, /api/tags for health, /api/show and /v1 for the model bench); in the framework's fixed group, what every template declares its models with
 │   ├── traces/
 │   │   └── trace-jsonl/           # @mercury-fw/trace-jsonl — the default trace sink: a JSONL file per day in the core's data folder, the last days with activity kept; in the framework's fixed group, what the `complete` template declares
 │   ├── memory/
@@ -255,7 +255,7 @@ packages/libs/core/
 ├── index.ts                 # public barrel — composeMercury, defineMercuryConfig, the loaders, createTerminalProvider
 └── src/
     ├── compose.ts            # builds the instance from the config it's given (model/tools/memory/turn pipeline); returns handleTurn + deferred start closures
-    ├── model/                # the models an instance declares, by role (models.ts: turn/background/embedding, each built through the provider its handle carries), the queue of model work (scheduler.ts: turns first, background work in steps in the free slots, the capacity checks every provider's handles go through)
+    ├── model/                # the models an instance declares, by role (models.ts: turn/background/embedding, each built through the server its handle carries), the queues of model work, one per server (scheduler.ts: turns first, background work in steps in the slots every model on the server shares, a model's own cap, the server's per-minute limits, the wait after a 429, the checks every provider's servers and handles go through)
     ├── session/               # the conversation a turn reads (history.ts: the contract's, or none when the profile names no plugin, each turn reading only itself) + agent-turn loop + the system prompt (the plugins offered with their descriptions, their fragments and skill descriptors) + the stamp on each turn (turn-stamp.ts: when and where the person wrote it, the time zone it's in) + the open conversations, one per session, kept by the plugin the profile names (conversations.ts, which turns the plugin's compression reports into `history.compressed`) + what a turn returns (turn-output.ts: the config's `output`, `toolOf`, its resolution at startup, the probe watching the tool that ends the turn; agent-turn.ts runs it, with the retries and the `TurnOutputError`) + the conversation's own view of tool outputs inside a turn (tool-output-view.ts) + the turn's step limit, a profile's `maxSteps` (agent-turn.ts)
     ├── data/                 # the core's data folder (data-dir.ts): MERCURY_DATA_PATH, required, where Mercury's own state lives (account links, profiles, plugins' data, traces and their secret, the context's settings and change log); the confirmation notes (confirmation-notes.ts: `confirmations/<key>/<token>.md`, what the primer's open references and `resolve_reference` read); the one-time copy of an older vault's `.mercury/` and confirmation notes into it; the declared vector index's and conversation store's loaders (vector-index-loader.ts, conversation-store-loader.ts, which also says when no plugin uses the store), the store's setup retried in the background until it answers (when-reachable.ts)
     ├── config/               # defineMercuryConfig + the MercuryConfig contract (plugins, channels, persona, context)

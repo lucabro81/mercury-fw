@@ -10,7 +10,7 @@ sidebar:
 
 ```ts title="mercury.config.ts"
 import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";
-import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
+import { ollama } from "@mercury-fw/provider-ollama";
 import { httpChannel } from "@mercury-fw/channel-http";
 import { oidcAuth } from "@mercury-fw/auth-oidc";
 import { staticDirectory } from "@mercury-fw/directory-static";
@@ -32,13 +32,17 @@ const teamWiki = wiki({ review: { dreaming: {} } });
 const longTermMemory = memory({ wiki: teamWiki });
 const conversation = conversationWindow({ earlier: longTermMemory });
 
-const main = ollamaModel(process.env.OLLAMA_MODEL, {
+const server = ollama({
+  name: "ollama",
+  capacity: envNumber("OLLAMA_CAPACITY"),
+  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),
+});
+
+const main = server.model(process.env.OLLAMA_MODEL, {
   think: envBoolean("OLLAMA_THINK", true),
   temperature: envNumber("OLLAMA_TEMPERATURE"),
   topP: envNumber("OLLAMA_TOP_P"),
   topK: envNumber("OLLAMA_TOP_K"),
-  capacity: envNumber("OLLAMA_CAPACITY"),
-  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),
 });
 
 export default defineMercuryConfig({
@@ -60,7 +64,7 @@ export default defineMercuryConfig({
   access: { unknown: "refuse" },
   models: {
     turn: main,
-    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
+    embedding: server.embedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
   },
   context: { profiles: { default: { conversation, layers: [teamWiki, longTermMemory], budget: { maxChars: 8000 } } } },
   i18n: { defaultLocale: "it", locales: { en, it } },
@@ -198,9 +202,27 @@ The models the agent runs on, each given the job the core has for it, its role:
 | `background` | The model for the work nobody is waiting on: a conversation's title, what the memory keeps of a conversation, the corrections it learns, the wiki's nightly review. Left out, it's the `turn` model. |
 | `embedding` | The model that turns text into numbers for the memory found by meaning (see [`vectorIndex`](#vectorindex)). Needed with a vector index: an agent with one and no `embedding` model stops at startup and says so. Without a vector index nothing is embedded, and none is needed. |
 
-A model is declared once, with a provider package's factory, and then given to its roles. For a model on an Ollama server that's [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/), which every app `mfw create` makes has: `ollamaModel(name, settings)` for one that writes, `ollamaEmbedding(name, { capacity, host })` for an embedding model. The name is the model's name on the server, and the server is the one its `host` names, `OLLAMA_HOST` when it names none (with neither, the agent stops at startup). The same declaration in two roles is one model; two declarations with the same name are two.
+A model runs on a **server**: the program, on your machine or another one, that holds it and answers for it. The config
+declares the server once, with a provider package, and then the models on it. For an Ollama server that's
+[`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/), which every app `mfw create` makes has:
 
-The settings of `ollamaModel` say how the model generates, for every call on it. Every field is optional: a field left out isn't sent to Ollama, so the model's own value applies, the one in its Modelfile.
+- `ollama({ name, host, capacity, backgroundSlots })` declares the server;
+- `server.model(name, settings)` declares a model that writes, on that server;
+- `server.embedding(name, { capacity })` declares an embedding model on it.
+
+A model's name is its name on the server. The same declaration in two roles is one model; two declarations with the
+same name are two, each with its settings.
+
+The server's fields:
+
+| Field | |
+|---|---|
+| `name` | **Required.** What the app calls the server, `"gpu-box"`: the log, the traces and the errors use it. Two servers can't have the same one. |
+| `host` | Its address, `http://gpu.example:11434`; `OLLAMA_HOST` when left out. With neither, the agent stops at startup. |
+| `capacity` | How many requests the server answers at the same time, all its models together: a whole number from 1 up, 1 when left out. See [What a server can take](#what-a-server-can-take). |
+| `backgroundSlots` | How many of those requests the work nobody is waiting on may take at once (see [Work nobody waits on](#work-nobody-waits-on)): a whole number from 1 up, 1 when left out, below `capacity` when that's above 1 and only 1 with capacity 1 (anything else stops the agent at startup). With `capacity: 8, backgroundSlots: 2`, six requests are always free for the people talking to the agent. |
+
+The settings of `server.model` say how the model generates, for every call on it, and how much of the server it may take. Every field is optional: a setting left out isn't sent to Ollama, so the model's own value applies, the one in its Modelfile.
 
 | Field | |
 |---|---|
@@ -208,40 +230,43 @@ The settings of `ollamaModel` say how the model generates, for every call on it.
 | `temperature` | How much room the less likely words get, from 0 up. Lower is more predictable: a model that guesses commands instead of reading how to write them guesses less at a low temperature. |
 | `topP` | Before each word is picked, only the most likely ones whose probabilities add up to this are kept. Above 0, at most 1. |
 | `topK` | Before each word is picked, only this many of the most likely ones are kept. A whole number from 1 up. |
-| `capacity` | How many requests the model's server answers at the same time: a whole number from 1 up, 1 when left out. Ollama answers one at a time unless its own `OLLAMA_NUM_PARALLEL` says otherwise, and some models only ever one at a time. `ollamaEmbedding` takes it too. |
-| `host` | The Ollama server the model runs on, `http://gpu.example:11434`; `OLLAMA_HOST` when left out. Two models on two servers each name their own. `ollamaEmbedding` takes it too. |
-| `backgroundSlots` | How many of those requests the work nobody is waiting on may take at once (see [Work nobody waits on](#work-nobody-waits-on)): a whole number from 1 up, 1 when left out, below `capacity` when that's above 1 and only 1 with capacity 1 (anything else stops the agent at startup). With `capacity: 8, backgroundSlots: 2`, six requests are always free for the people talking to the agent. |
+| `capacity` | The model's own cap: how many of the server's requests it may take at once, from 1 to the server's `capacity`, which it is when left out. For a model the server only ever answers one request at a time for. `server.embedding` takes it too. |
 
-An empty name, or a value out of its range, stops the agent at startup, and the log says which model and which field. At startup the log also says what each role runs on:
+An empty name, or a value out of its range, stops the agent at startup, and the log says which model and which field. At startup the log also says which servers there are, and what each role runs on:
 
 ```
-[model] turn qwen3.8:27b on ollama http://host.docker.internal:11434: think on, temperature 0.2, capacity 1
+[server] ollama: ollama at http://host.docker.internal:11434, capacity 4 (1 for background work)
+[model] turn qwen3.8:27b on ollama: think on, temperature 0.2
 [model] background: the turn's model
-[model] embedding nomic-embed-text on ollama: capacity 1
+[model] embedding nomic-embed-text on ollama
 ```
 
-`server defaults` takes the place of the settings when none is set.
+A model with a cap of its own has it at the end of its line (`capacity 1`). `server defaults` takes the place of the settings when none is set.
 
-Each value usually comes from `.env`, so the same app can run another model somewhere else with other values. A scaffolded app declares its model above the config and gives it its roles:
+Each value usually comes from `.env`, so the same app can run another model somewhere else with other values. A scaffolded app declares its server and its model above the config, and gives the model its roles:
 
 ```ts
 import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";
-import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
+import { ollama } from "@mercury-fw/provider-ollama";
 
-const main = ollamaModel(process.env.OLLAMA_MODEL, {
+const server = ollama({
+  name: "ollama",
+  capacity: envNumber("OLLAMA_CAPACITY"),
+  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),
+});
+
+const main = server.model(process.env.OLLAMA_MODEL, {
   think: envBoolean("OLLAMA_THINK", true),
   temperature: envNumber("OLLAMA_TEMPERATURE"),
   topP: envNumber("OLLAMA_TOP_P"),
   topK: envNumber("OLLAMA_TOP_K"),
-  capacity: envNumber("OLLAMA_CAPACITY"),
-  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),
 });
 
 export default defineMercuryConfig({
   // ...
   models: {
     turn: main,
-    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
+    embedding: server.embedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
   },
 });
 ```
@@ -257,26 +282,63 @@ To run the background work on a smaller model, declare it and give it the `backg
 ```ts
 models: {
   turn: main,
-  background: ollamaModel("<smaller-model>", { think: false }),
-  embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
+  background: server.model("<smaller-model>", { think: false }),
+  embedding: server.embedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),
 },
 ```
 
-A plugin that needs a model of its own takes one in its configuration, `somePlugin({ model: ollamaModel("<its-model>") })`: the agent decides which model it is, and the plugin gets it from Mercury with `ctx.modelFor` in its `build()`.
+To put a model on another machine, declare that server too, and the model on it:
+
+```ts
+const gpu = ollama({ name: "gpu-box", host: "http://gpu.example:11434", capacity: 2 });
+
+models: { turn: gpu.model("<large-model>"), background: server.model("<smaller-model>") },
+```
+
+A plugin that needs a model of its own takes one in its configuration, `somePlugin({ model: server.model("<its-model>") })`: the agent decides which model it is, and the plugin gets it from Mercury with `ctx.modelFor` in its `build()`.
+
+### What a server can take
+
+`capacity` belongs to the server, not to each model, because what runs out is the server's: the graphics card that does
+the computing, and its memory. Two models on one card share it. If each had a capacity of its own, the agent would send
+the title of a conversation to the small model while the large one is writing an answer, thinking there's room, and the
+answer would slow down for the person reading it. So every request to a server counts, whichever model it's for.
+
+Set it to what the server really answers at the same time. On Ollama:
+
+- one request at a time per model, unless the server's own `OLLAMA_NUM_PARALLEL` says otherwise. Each parallel request
+  takes more memory, since each has its own context;
+- several models stay loaded together only if they fit in memory. When they don't, Ollama unloads one to load the
+  other, and each switch costs the time of loading a model. Keep `capacity: 1` there: with one request at a time the
+  agent at least doesn't ask for the switch in the middle of an answer;
+- some models are only ever answered one request at a time. Give such a model `capacity: 1` of its own and leave the
+  server's higher: work on another model still finds room.
+
+A capacity above what the server can do doesn't make it faster: it only lets background work in next to the answers.
+Below it, background work waits more than it needs to. Measure on your own hardware.
+
+One server is declared once. Two declarations of the same address stop the agent at startup, and so do two servers
+with the same name: they'd be two queues for one machine, which don't know of each other.
+
+A managed service limits something else: how many requests, or how many tokens (the pieces of words a model reads and
+writes), a key may use per minute. A provider package for one declares those limits on its server; Ollama has none.
+There the answers count towards the minute and never wait, and the work nobody waits on starts only while there's room
+in the last 60 seconds. When a server answers "too many requests" (a `429`), that work stops for as long as the server
+asks, a minute if it doesn't say, while the request that was refused is tried again.
 
 ### Work nobody waits on
 
 Besides answering, the agent uses its models for work nobody is waiting on: a conversation's title, what the memory
-keeps of a conversation, the corrections it learns, the index of the messages, the wiki's nightly review. A model
-answers a limited number of requests at the same time (its `capacity`); one answering one at a time, while it writes a
-title, makes the person who just wrote wait.
+keeps of a conversation, the corrections it learns, the index of the messages, the wiki's nightly review. A
+server answers a limited number of requests at the same time (its `capacity`); one answering one at a time, while it
+writes a title, makes the person who just wrote wait.
 
-So that work waits for its turn. Each model has a queue, and:
+So that work waits for its turn. Each server has a queue, shared by all its models, and:
 
 - an answer is never held back: from the moment a message arrives until its answer is out, it counts on the `turn`
-  model;
-- the work nobody waits on runs one model call at a time, and only when the answers leave a request of the model's
-  `capacity` free, never more than `backgroundSlots` at once. On a model with capacity 1 it runs only while nobody
+  model's server;
+- the work nobody waits on runs one model call at a time, and only when the answers leave a request of the server's
+  `capacity` free, never more than `backgroundSlots` at once. On a server with capacity 1 it runs only while nobody
   is waiting for an answer;
 - between two calls of the same work, an answer that arrived goes first;
 - the work a plugin marks `"soon"` (a title, a correction, the index of the messages) goes before what can wait
@@ -284,7 +346,8 @@ So that work waits for its turn. Each model has a queue, and:
 
 A plugin's own work of this kind (a job, see [Plugins](../../concepts/plugins/#after-a-turn-and-when-a-conversation-closes)) waits the same way.
 
-Each model has its own queue: work on a `background` model of its own doesn't wait for the answers on the `turn` one.
+Each server has its own queue: work on a `background` model on another server doesn't wait for the answers, on another
+model of the same server it does.
 When the agent stops, what's still waiting is dropped, and the trace says so. The [traces](../../concepts/traces/)
 record each of these jobs (`background.job`): how long it waited, how long it took.
 

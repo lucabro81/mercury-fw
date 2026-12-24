@@ -63,7 +63,7 @@ stops the agent at startup.
 | `needs` | In `ctx` | What it is |
 |---|---|---|
 | `"vectorIndex"` | `vectorIndex` | The app's [vector index](../../reference/config/#vectorindex): spaces of points, found by meaning. |
-| `"embedding"` | `embed` | Turns a text into its vector, with the app's embedding model ([`models.embedding`](../../reference/config/#models)). It waits in the model's queue like any model call, so call it from a `job` when nobody is waiting for it. |
+| `"embedding"` | `embed` | Turns a text into its vector, with the app's embedding model ([`models.embedding`](../../reference/config/#models)). It waits in its server's queue like any model call, so call it from a `job` when nobody is waiting for it. |
 | `"conversationStore"` | `conversations` | The app's [conversation store](../../reference/config/#conversationstore): every message of every conversation, word for word. |
 
 The **vector index** is shared by the whole agent and knows nothing about people. A plugin creates its own spaces

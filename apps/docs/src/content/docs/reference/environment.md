@@ -15,14 +15,14 @@ These are the ones every app has: the core's, and the model's, which the app's c
 
 | Variable | |
 |---|---|
-| `OLLAMA_HOST` | **Required** unless every model names its own `host`. The Ollama server, read by [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/). Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
+| `OLLAMA_HOST` | **Required** unless every server in the config names its own `host`. The Ollama server, read by [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/). Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
 | `OLLAMA_MODEL` | **Required.** The chat model. It must support tool calling. |
 | `OLLAMA_EMBEDDING_MODEL` | The model that turns text into numbers for the long-term memory (`nomic-embed-text` when unset). |
 | `TURN_STALL_TIMEOUT_MS` | How long an answer on a streaming channel (HTTP) waits for the model's next word before it stops with an error (default `120000`, two minutes; `0` turns it off). Time spent in a tool doesn't count. |
 
 Which models the agent runs on, and how each generates, is the config's [`models`](../config/#models) section: a
-scaffolded app reads the two models' names above, and the chat model's settings below, from these variables. Left
-empty, a setting is the model's own.
+scaffolded app reads the two models' names above, and the chat model's settings and its server's limits below, from
+these variables. Left empty, a setting is the model's own.
 
 | Variable | |
 |---|---|
@@ -30,7 +30,7 @@ empty, a setting is the model's own.
 | `OLLAMA_TEMPERATURE` | The model's temperature, from 0 up: lower is more predictable. |
 | `OLLAMA_TOP_P` | Only the most likely words whose probabilities add up to this are kept: above 0, at most 1. |
 | `OLLAMA_TOP_K` | Only this many of the most likely words are kept: a whole number from 1 up. |
-| `OLLAMA_CAPACITY` | How many requests the chat model's server answers at the same time: a whole number from 1 up. Empty: 1. |
+| `OLLAMA_CAPACITY` | How many requests the Ollama server answers at the same time, all its models together: a whole number from 1 up. Empty: 1. See [What a server can take](../config/#what-a-server-can-take). |
 | `OLLAMA_BACKGROUND_SLOTS` | How many of those the work nobody waits on may take at once: below the capacity when it's above 1, only 1 with capacity 1. Empty: 1. |
 
 ## Memory
