@@ -1,29 +1,29 @@
 /**
  * Tests for how the core turns the models an instance declares (`models` in
  * its config) into the models each role uses: each handle built once through
- * the provider it carries, `background` on `turn` when left out, and the
+ * the server it carries, `background` on `turn` when left out, and the
  * startup lines saying what runs where.
  */
 import { describe, expect, test } from "bun:test";
-import { fakeEmbedding, fakeModel, fakeProvider } from "./__fixtures__/fake-models.ts";
+import { fakeEmbedding, fakeModel, fakeServer } from "./__fixtures__/fake-models.ts";
 import { resolveModels } from "./models.ts";
 
 describe("resolveModels", () => {
-  test("background left out: the turn's model, built once through the handle's provider", () => {
-    const provider = fakeProvider();
-    const models = resolveModels({ turn: fakeModel("qwen", { temperature: 0.2, provider }) });
+  test("background left out: the turn's model, built once through the handle's server", () => {
+    const server = fakeServer();
+    const models = resolveModels({ turn: fakeModel("qwen", { temperature: 0.2, server }) });
     expect(models.background).toBe(models.turn);
-    expect(provider.built).toEqual([{ kind: "language", name: "qwen", settings: { temperature: 0.2 } }]);
+    expect(server.built).toEqual([{ kind: "language", name: "qwen", settings: { temperature: 0.2 } }]);
     expect(models.embedding).toBeUndefined();
   });
 
-  test("a background model of its own, and the embedding model, each through its own provider", () => {
-    const local = fakeProvider({ name: "local" });
-    const remote = fakeProvider({ name: "remote" });
+  test("a background model of its own, and the embedding model, each through its own server", () => {
+    const local = fakeServer({ name: "local" });
+    const remote = fakeServer({ name: "remote" });
     const models = resolveModels({
-      turn: fakeModel("big", { provider: local }),
-      background: fakeModel("small", { think: false, provider: remote }),
-      embedding: fakeEmbedding("nomic", { provider: local }),
+      turn: fakeModel("big", { server: local }),
+      background: fakeModel("small", { think: false, server: remote }),
+      embedding: fakeEmbedding("nomic", { server: local }),
     });
     expect(models.background).not.toBe(models.turn);
     expect(local.built).toEqual([
@@ -34,61 +34,77 @@ describe("resolveModels", () => {
   });
 
   test("the same handle in two roles is one model", () => {
-    const provider = fakeProvider();
-    const main = fakeModel("qwen", { provider });
+    const server = fakeServer();
+    const main = fakeModel("qwen", { server });
     const models = resolveModels({ turn: main, background: main });
     expect(models.background).toBe(models.turn);
-    expect(provider.built).toHaveLength(1);
+    expect(server.built).toHaveLength(1);
   });
 
   test("modelFor: a role's handle gives that role's model; a plugin's own handle is built once, on first ask", () => {
-    const provider = fakeProvider();
-    const main = fakeModel("qwen", { provider });
-    const writer = fakeModel("query-writer", { capacity: 4, provider });
+    const server = fakeServer();
+    const main = fakeModel("qwen", { server });
+    const writer = fakeModel("query-writer", { server });
     const models = resolveModels({ turn: main });
     expect(models.modelFor(main)).toBe(models.turn);
-    expect(provider.built).toHaveLength(1);
+    expect(server.built).toHaveLength(1);
     const first = models.modelFor(writer);
     expect(models.modelFor(writer)).toBe(first);
-    expect(provider.built.map((b) => b.name)).toEqual(["qwen", "query-writer"]);
+    expect(server.built.map((b) => b.name)).toEqual(["qwen", "query-writer"]);
   });
 
   test("two handles with the same name are two models: identity is the object", () => {
-    const provider = fakeProvider();
-    const models = resolveModels({ turn: fakeModel("qwen", { provider }), background: fakeModel("qwen", { think: false, provider }) });
+    const server = fakeServer();
+    const models = resolveModels({ turn: fakeModel("qwen", { server }), background: fakeModel("qwen", { think: false, server }) });
     expect(models.background).not.toBe(models.turn);
-    expect(provider.built).toHaveLength(2);
+    expect(server.built).toHaveLength(2);
   });
 
-  test("the roles as the startup reports them: name and capacity of each declared one", () => {
-    const main = fakeModel("qwen");
+  test("the roles as the startup reports them: name, server and cap of each declared one", () => {
+    const gpu = fakeServer({ name: "gpu", capacity: 4 });
+    const main = fakeModel("qwen", { server: gpu });
     expect(resolveModels({ turn: main }).report).toEqual({
-      turn: { name: "qwen", capacity: 1 },
-      background: { name: "qwen", capacity: 1 },
+      turn: { name: "qwen", server: "gpu", capacity: 4 },
+      background: { name: "qwen", server: "gpu", capacity: 4 },
     });
-    expect(resolveModels({ turn: main, background: fakeModel("small", { capacity: 4 }), embedding: fakeEmbedding("nomic") }).report).toEqual({
-      turn: { name: "qwen", capacity: 1 },
-      background: { name: "small", capacity: 4 },
-      embedding: { name: "nomic", capacity: 1 },
+    expect(
+      resolveModels({ turn: main, background: fakeModel("small", { server: gpu, capacity: 1 }), embedding: fakeEmbedding("nomic", { server: fakeServer({ name: "cpu" }) }) }).report,
+    ).toEqual({
+      turn: { name: "qwen", server: "gpu", capacity: 4 },
+      background: { name: "small", server: "gpu", capacity: 1 },
+      embedding: { name: "nomic", server: "cpu", capacity: 1 },
     });
   });
 
-  test("the startup lines: each role as its provider describes it, with its capacity; background on turn said so", () => {
-    const local = fakeProvider({ name: "local" });
-    expect(resolveModels({ turn: fakeModel("qwen", { temperature: 0.2, provider: local }) }).describe()).toEqual([
-      "[model] turn qwen on local: temperature 0.2, capacity 1",
+  test("the declared servers, each once", () => {
+    const gpu = fakeServer({ name: "gpu" });
+    const cpu = fakeServer({ name: "cpu" });
+    const models = resolveModels({ turn: fakeModel("big", { server: gpu }), background: fakeModel("small", { server: gpu }), embedding: fakeEmbedding("nomic", { server: cpu }) });
+    expect(models.servers).toEqual([gpu, cpu]);
+  });
+
+  test("the startup lines: each server with its limits, then each role on its server; background on turn said so", () => {
+    const local = fakeServer({ name: "local" });
+    expect(resolveModels({ turn: fakeModel("qwen", { temperature: 0.2, server: local }) }).describe()).toEqual([
+      "[server] local: fake at http://local.example, capacity 1",
+      "[model] turn qwen on local: temperature 0.2",
       "[model] background: the turn's model",
     ]);
+    const gpu = fakeServer({ name: "gpu", capacity: 8, backgroundSlots: 2 });
+    const api = fakeServer({ name: "api", capacity: 4, limits: { requestsPerMinute: 60, tokensPerMinute: 100_000 } });
     expect(
       resolveModels({
-        turn: fakeModel("big", { capacity: 8, provider: local }),
-        background: fakeModel("small", { think: false, provider: local }),
-        embedding: fakeEmbedding("nomic", { provider: local }),
+        turn: fakeModel("big", { server: gpu }),
+        background: fakeModel("small", { think: false, server: gpu, capacity: 1 }),
+        embedding: fakeEmbedding("nomic", { server: api, capacity: 2 }),
       }).describe(),
     ).toEqual([
-      "[model] turn big on local: server defaults, capacity 8",
-      "[model] background small on local: think false, capacity 1",
-      "[model] embedding nomic on local: capacity 1",
+      "[server] gpu: fake at http://gpu.example, capacity 8 (2 for background work)",
+      "[server] api: fake at http://api.example, capacity 4 (1 for background work), 60 requests a minute, 100000 tokens a minute",
+      "[model] turn big on gpu: server defaults",
+      "[model] background small on gpu: think false, capacity 1",
+      "[model] embedding nomic on api: capacity 2",
     ]);
+    expect(resolveModels({ turn: fakeModel("big", { server: gpu }), embedding: fakeEmbedding("nomic", { server: gpu }) }).describe()).toContain("[model] embedding nomic on gpu");
   });
 });

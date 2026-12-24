@@ -8,7 +8,7 @@ import { composeMercury } from "./compose.ts";
 import { fakeVectorIndex } from "./memory/__fixtures__/fake-vector-index.ts";
 import { fakeConversationStore } from "./memory/__fixtures__/fake-conversation-store.ts";
 import type { MercuryConfig } from "./config/define-config.ts";
-import { fakeEmbedding, fakeModel, fakeProvider } from "./model/__fixtures__/fake-models.ts";
+import { fakeEmbedding, fakeModel, fakeServer } from "./model/__fixtures__/fake-models.ts";
 import { generateText } from "ai";
 import { PLUGIN_API_VERSION, type PluginRuntimeContext } from "@mercury-fw/plugin-types";
 import { OPERATOR_PRINCIPAL } from "./identity/people.ts";
@@ -17,7 +17,7 @@ import { OPERATOR_PRINCIPAL } from "./identity/people.ts";
 const ENV = {
   QDRANT_URL: "http://127.0.0.1:9",
 };
-// The models every composition below runs on: a provider that serves nothing, and composing never asks them anything.
+// The models every composition below runs on: a server that serves nothing, and composing never asks them anything.
 const MODELS = { turn: fakeModel("none") };
 const WITH_EMBEDDING = { ...MODELS, embedding: fakeEmbedding("nomic") };
 
@@ -159,10 +159,11 @@ describe("composeMercury", () => {
     return lines;
   }
 
-  // #383, #456: the models come from the config's `models`, each role logged at startup as its provider describes it.
-  it("logs each role's model as its provider describes it, with its capacity", async () => {
-    const lines = await startupLines({ plugins: [], models: { turn: fakeModel("big", { think: false, temperature: 0.2, topK: 20, capacity: 8 }) } });
-    expect(lines).toContain("[model] turn big on fake: think false, temperature 0.2, topK 20, capacity 8");
+  // #383, #456: the models come from the config's `models`, each server and each role logged at startup.
+  it("logs the server with its limits, and each role's model on it", async () => {
+    const lines = await startupLines({ plugins: [], models: { turn: fakeModel("big", { think: false, temperature: 0.2, topK: 20, server: fakeServer({ capacity: 8, backgroundSlots: 2 }) }) } });
+    expect(lines).toContain("[server] fake: fake at http://fake.example, capacity 8 (2 for background work)");
+    expect(lines).toContain("[model] turn big on fake: think false, temperature 0.2, topK 20");
     expect(lines).toContain("[model] background: the turn's model");
   });
 
@@ -171,37 +172,37 @@ describe("composeMercury", () => {
       plugins: [],
       models: { turn: fakeModel("big"), background: fakeModel("small", { think: false }), embedding: fakeEmbedding("nomic") },
     });
-    expect(lines).toContain("[model] turn big on fake: server defaults, capacity 1");
-    expect(lines).toContain("[model] background small on fake: think false, capacity 1");
-    expect(lines).toContain("[model] embedding nomic on fake: capacity 1");
+    expect(lines).toContain("[model] turn big on fake: server defaults");
+    expect(lines).toContain("[model] background small on fake: think false");
+    expect(lines).toContain("[model] embedding nomic on fake");
   });
 
-  // #456: the core knows no model server; where a model runs is its provider's business.
+  // #456: the core knows no model server; where a server is, its provider package says.
   it("starts without OLLAMA_HOST: the core reads no model server's address of its own", async () => {
     const saved = process.env.OLLAMA_HOST;
     delete process.env.OLLAMA_HOST;
     try {
       const lines = await startupLines({ plugins: [], models: MODELS });
-      expect(lines).toContain("[model] turn none on fake: server defaults, capacity 1");
+      expect(lines).toContain("[model] turn none on fake: server defaults");
     } finally {
       if (saved !== undefined) process.env.OLLAMA_HOST = saved;
     }
   });
 
-  // #456: the terminal's context indicator asks the turn model's provider.
-  it("gives the context window of the turn model through its provider, null when the provider can't tell", async () => {
-    const loaded = await composeMercury({ plugins: [], models: { turn: fakeModel("big", { provider: fakeProvider({ window: 65536 }) }) } });
+  // #456: the terminal's context indicator asks the turn model's server.
+  it("gives the context window of the turn model through its server, null when the server can't tell", async () => {
+    const loaded = await composeMercury({ plugins: [], models: { turn: fakeModel("big", { server: fakeServer({ window: 65536 }) }) } });
     expect(await loaded.contextWindow()).toBe(65536);
-    const silent = { ...fakeProvider(), contextWindow: undefined };
-    const unknown = await composeMercury({ plugins: [], models: { turn: fakeModel("big", { provider: silent }) } });
+    const silent = { ...fakeServer(), contextWindow: undefined };
+    const unknown = await composeMercury({ plugins: [], models: { turn: fakeModel("big", { server: silent }) } });
     expect(await unknown.contextWindow()).toBeNull();
   });
 
-  // #456: /health asks every declared model, each through its provider.
-  it("health says the models answer only when every declared one does", async () => {
+  // #458: /health asks every declared server.
+  it("health says the models answer only when every declared server does", async () => {
     const up = await composeMercury({ plugins: [], models: { turn: fakeModel("big"), embedding: fakeEmbedding("nomic") } });
     expect(await up.channelRuntime.reads?.health()).toMatchObject({ modelsReachable: true });
-    const embeddingDown = fakeEmbedding("nomic", { provider: fakeProvider({ ok: false }) });
+    const embeddingDown = fakeEmbedding("nomic", { server: fakeServer({ name: "cpu", ok: false }) });
     const down = await composeMercury({ plugins: [], models: { turn: fakeModel("big"), embedding: embeddingDown } });
     expect(await down.channelRuntime.reads?.health()).toMatchObject({ modelsReachable: false });
   });
@@ -236,7 +237,7 @@ describe("composeMercury", () => {
     const old = { apiVersion: 0, name: "old", description: "an old plugin" };
     const app = await composeMercury({
       plugins: [old],
-      models: { turn: fakeModel("none", { temperature: 0.2 }), embedding: fakeEmbedding("nomic", { capacity: 2 }) },
+      models: { turn: fakeModel("none", { temperature: 0.2 }), embedding: fakeEmbedding("nomic", { server: fakeServer({ name: "cpu", capacity: 2 }) }) },
       version: "1.2.0",
       traces: { sink },
     });
@@ -247,9 +248,9 @@ describe("composeMercury", () => {
       framework: pkg.version,
       app: "1.2.0",
       models: {
-        turn: { name: "none", capacity: 1 },
-        background: { name: "none", capacity: 1 },
-        embedding: { name: "nomic", capacity: 2 },
+        turn: { name: "none", server: "fake", capacity: 1 },
+        background: { name: "none", server: "fake", capacity: 1 },
+        embedding: { name: "nomic", server: "cpu", capacity: 2 },
       },
       plugins: { activated: [], left: [{ name: "old", reason: expect.stringContaining("apiVersion 0") }] },
       auth: { declared: [], active: false },
@@ -335,7 +336,7 @@ describe("composeMercury", () => {
         flush: async () => {},
       }),
     };
-    const provider = fakeProvider({ reply: "A short title" });
+    const server = fakeServer({ reply: "A short title" });
     const records: Array<Record<string, unknown>> = [];
     const titles = {
       apiVersion: PLUGIN_API_VERSION,
@@ -351,7 +352,7 @@ describe("composeMercury", () => {
     };
     const app = await composeMercury({
       plugins: [titles],
-      models: { turn: fakeModel("big", { provider }), background: fakeModel("small", { provider }) },
+      models: { turn: fakeModel("big", { server }), background: fakeModel("small", { server }) },
       conversationStore: { apiVersion: 1, name: "fake", build: () => fakeConversationStore() },
       access: { unknown: "allow" },
       traces: { sink },
@@ -361,7 +362,7 @@ describe("composeMercury", () => {
       { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never,
     );
     await titleJob;
-    expect(provider.calls.map((c) => c.model)).toEqual(["big", "small"]);
+    expect(server.calls.map((c) => c.model)).toEqual(["big", "small"]);
     await app.tracer.flush();
     expect(events.filter((e) => e.kind === "background.job")).toEqual([
       expect.objectContaining({ kind: "background.job", job: "titles:title", urgency: "soon", models: ["small"], steps: 1, outcome: "done" }),
@@ -369,6 +370,32 @@ describe("composeMercury", () => {
     expect(records).toEqual([
       expect.objectContaining({ kind: "turn", outcome: "done", origin: "person", input: "hello", sessionKey: "http:alice:c1", person: { key: "static:alice" }, operator: false, answer: { content: "A short title" } }),
     ]);
+  });
+
+  // #458: the turn's own model calls count in their server's per-minute limits, though the turn runner takes their slot.
+  it("a turn's calls use up its server's requests per minute, and the background work waits", async () => {
+    const server = fakeServer({ reply: "ok", capacity: 4, limits: { requestsPerMinute: 1 } });
+    let title: Promise<unknown> | undefined;
+    const titles = {
+      apiVersion: PLUGIN_API_VERSION,
+      name: "titles",
+      description: "Names conversations.",
+      actsAs: "anyone" as const,
+      build: (ctx: PluginRuntimeContext) => ({
+        onTurnRecord: () => {
+          title = ctx.job?.("title", "soon", () => generateText({ model: ctx.backgroundModel!, prompt: "name it", maxRetries: 0 })).then(() => "ran", () => "dropped");
+        },
+      }),
+    };
+    const app = await composeMercury({ plugins: [titles], models: { turn: fakeModel("big", { server }) }, access: { unknown: "allow" } });
+    await app.handleTurn(
+      { channel: "http", multiUser: false, text: "hello", sessionKey: "http:alice:c1", principal: { provider: "static", id: "alice" }, logPrefix: "" },
+      { onToolStart: () => {}, finalize: async () => {}, dispose: () => {} } as never,
+    );
+    // The slots are free: only the minute's one request, the turn's, keeps the job waiting until the stop drops it.
+    app.startCrons().stop();
+    expect(await title).toBe("dropped");
+    expect(server.calls).toHaveLength(1);
   });
 
   // #387: a plugin hears about the turns it was offered in, and its job runs
@@ -406,7 +433,7 @@ describe("composeMercury", () => {
     };
     const app = await composeMercury({
       plugins: [plugin],
-      models: { turn: fakeModel("big", { provider: fakeProvider({ reply: "ok" }) }) },
+      models: { turn: fakeModel("big", { server: fakeServer({ reply: "ok" }) }) },
       access: { unknown: "allow" },
       traces: { sink },
     });
@@ -445,7 +472,7 @@ describe("composeMercury", () => {
     });
     const app = await composeMercury({
       plugins: [hook("open", "anyone"), hook("admins-only", "anyone")],
-      models: { turn: fakeModel("big", { provider: fakeProvider({ reply: "ok" }) }) },
+      models: { turn: fakeModel("big", { server: fakeServer({ reply: "ok" }) }) },
       access: { unknown: "allow", plugins: { "admins-only": { roles: ["admin"] } } },
     });
     const finalized: string[] = [];
@@ -460,7 +487,7 @@ describe("composeMercury", () => {
   // #387: the context's layers reach the model: a session layer in the
   // system prompt, a turn layer in front of its message, there on later calls too.
   it("puts a profile's layers in what the model is sent: session in the system prompt, turn in front of the message", async () => {
-    const provider = fakeProvider({ reply: "ok" });
+    const server = fakeServer({ reply: "ok" });
     /** A prompt message's text, whether the SDK sent it as a string or as parts. */
     const textOf = (m: { content: unknown }) =>
       typeof m.content === "string" ? m.content : (m.content as Array<{ text?: string }>).map((p) => p.text ?? "").join("");
@@ -483,7 +510,7 @@ describe("composeMercury", () => {
     };
     const app = await composeMercury({
       plugins: [wiki, rag, keeper],
-      models: { turn: fakeModel("big", { provider }) },
+      models: { turn: fakeModel("big", { server }) },
       access: { unknown: "allow" },
       context: { profiles: { default: { layers: [wiki, rag], budget: { maxChars: 1000 }, conversation: keeper } } },
     });
@@ -492,8 +519,8 @@ describe("composeMercury", () => {
     await app.handleTurn(turn("first"), sink);
     await app.handleTurn(turn("second"), sink);
     // No conversation store: no title, so the two calls are the two turns'.
-    expect(provider.calls).toHaveLength(2);
-    const [one, two] = provider.calls.map((c) => c.prompt);
+    expect(server.calls).toHaveLength(2);
+    const [one, two] = server.calls.map((c) => c.prompt);
     expect(one![0]!.role).toBe("system");
     expect(textOf(one![0]!)).toContain("WIKI INDEX");
     expect(textOf(one!.at(-1)!)).toMatch(/^<context>\nRAG HIT\n<\/context>\n\n.*first$/s);
@@ -538,19 +565,25 @@ describe("composeMercury", () => {
     ).rejects.toThrow('lists the plugin "stray", which isn\'t in plugins');
   });
 
-  // #383: a provider may skip the checks of capacity; the turn model's queue
+  // #383, #458: a provider may skip the checks; every declared server's queue
   // is made at the start, so a wrong one stops it there, not at the first turn.
-  it("refuses to start on a turn model whose capacity can't make a queue, with a background model of its own", async () => {
-    const turn = fakeModel("hand-made", { capacity: 0 });
-    await expect(composeMercury({ plugins: [], models: { turn, background: fakeModel("small") } })).rejects.toThrow(
-      'model "hand-made": capacity must be a whole number from 1 up, got 0',
+  it("refuses to start on servers and caps that can't work, whatever role they're in", async () => {
+    const small = fakeModel("small");
+    await expect(composeMercury({ plugins: [], models: { turn: fakeModel("big", { server: fakeServer({ capacity: 0 }) }) } })).rejects.toThrow(
+      'server "fake": capacity must be a whole number from 1 up, got 0',
     );
+    await expect(composeMercury({ plugins: [], models: { turn: small, background: fakeModel("over", { capacity: 2 }) } })).rejects.toThrow(
+      'model "over" on server "fake": capacity must be a whole number from 1 to the server\'s (1), got 2',
+    );
+    await expect(
+      composeMercury({ plugins: [], models: { turn: small, embedding: fakeEmbedding("nomic", { server: fakeServer({ endpoint: "http://other" }) }) } }),
+    ).rejects.toThrow('two servers are named "fake"');
   });
 
   // A stale config (the old `model`, no `models`) is refused by tsc; without it, the start stops saying what's missing.
   it("refuses to start without models.turn, naming what to declare", async () => {
     await expect(composeMercury({ plugins: [] } as unknown as MercuryConfig)).rejects.toThrow(
-      "models.turn is required: declare the model the turns run on with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
+      "models.turn is required: declare the model the turns run on with a provider package's factory (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)",
     );
   });
 

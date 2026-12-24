@@ -51,8 +51,8 @@ export type MercuryI18n = {
 };
 
 /**
- * How a declared model generates (`ollamaModel(name, settings)` from
- * `@mercury-fw/provider-ollama`, or another provider's factory), for every
+ * How a declared model generates (`server.model(name, settings)`, on
+ * a server from `@mercury-fw/provider-ollama` or another provider package), for every
  * call on it. Every entry is optional: one left out (or `undefined`, an empty
  * variable read with `envNumber`) isn't sent, so the model's own value on its
  * server applies. A value out of its range stops the start.
