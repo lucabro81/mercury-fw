@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conversationWindow } from "@mercury-fw/conversation-window";
 import type { ConversationStorePlugin, VectorIndexPlugin } from "@mercury-fw/channel-types";
-import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
+import { PLUGIN_API_VERSION, type MercuryModelHandle, type Plugin, type PluginRuntimeContext } from "@mercury-fw/plugin-types";
 import { ollama } from "@mercury-fw/provider-ollama";
 import { wiki } from "@mercury-fw/wiki";
 import type { ModelEntry } from "./models.ts";
@@ -105,6 +105,37 @@ describe("openMercuryConversation", () => {
     const embedding = ollama({ name: "suite", host: `http://localhost:${server.port}`, capacity: 4 }).embedding("e", { capacity: 2 });
     const conversation = await openMercuryConversation({ plugins: [bare], embedding }, dir, model);
     expect((await conversation.send("one")).text).toBe("answer 1");
+  });
+
+  /** A plugin asking the core for a model of its own, and what it got. */
+  const withOwnModel = (own: MercuryModelHandle) => {
+    const got: unknown[] = [];
+    const plugin = {
+      ...bare,
+      name: "writer",
+      build: (ctx: PluginRuntimeContext) => {
+        got.push(ctx.modelFor?.(own), ctx.modelFor?.(own));
+        return {};
+      },
+    } as Plugin;
+    return { plugin, got };
+  };
+
+  test("so does a plugin's own model", async () => {
+    const { plugin, got } = withOwnModel(ollama({ name: "suite", host: `http://localhost:${server.port}`, capacity: 4 }).model("w", { capacity: 2 }));
+    const conversation = await openMercuryConversation({ plugins: [plugin] }, dir, model);
+    expect((await conversation.send("one")).text).toBe("answer 1");
+    expect((got[0] as { modelId: string }).modelId).toBe("w");
+    expect(got[1]).toBe(got[0]);
+  });
+
+  // The models file is each person's own: a suite's author can't know the names in it.
+  test("a suite's server elsewhere may have the name of the model's", async () => {
+    const elsewhere = ollama({ name: "model", host: "http://elsewhere.example" });
+    const { plugin, got } = withOwnModel(elsewhere.model("w"));
+    const conversation = await openMercuryConversation({ plugins: [plugin], embedding: elsewhere.embedding("e") }, dir, model);
+    expect((await conversation.send("one")).text).toBe("answer 1");
+    expect((got[0] as { modelId: string }).modelId).toBe("w");
   });
 
   test("a plugin whose store the suite doesn't give fails the opening with the core's own error", async () => {
