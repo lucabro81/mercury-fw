@@ -13,7 +13,8 @@
     "*.ts",
     "dist",
     "CHANGELOG.md",
-    "!**/*.test.ts"
+    "!**/*.test.ts",
+    "!__fixtures__"
   ],
   "publishConfig": {
     "access": "public"
