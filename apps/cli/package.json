@@ -71,7 +71,7 @@
     "@mercury-fw/web-search-searxng": "workspace:*",
     "@mercury-fw/wiki": "workspace:*",
     "@types/bun": "^1.4.2",
-    "ai": "^7.0.126",
+    "ai": "^7.1.21",
     "typescript": "^6.0.3",
     "zod": "^4.6.5"
   }

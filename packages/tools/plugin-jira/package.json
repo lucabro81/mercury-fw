@@ -68,7 +68,7 @@
     ]
   },
   "dependencies": {
-    "ai": "^7.0.126",
+    "ai": "^7.1.21",
     "zod": "^4.6.5"
   },
   "peerDependencies": {

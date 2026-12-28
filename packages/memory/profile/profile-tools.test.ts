@@ -79,7 +79,7 @@ describe("set_preferred_language", () => {
 
   test("accepts only the languages the instance ships", () => {
     const { set_preferred_language } = createProfileTools({ profiles: memoryStore(languages), key: "k" });
-    const schema = set_preferred_language!.inputSchema as { safeParse: (v: unknown) => { success: boolean } };
+    const schema = set_preferred_language!.inputSchema as unknown as { safeParse: (v: unknown) => { success: boolean } };
     expect(schema.safeParse({ language: "it" }).success).toBe(true);
     expect(schema.safeParse({ language: "fr" }).success).toBe(false);
   });
