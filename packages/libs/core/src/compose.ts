@@ -160,7 +160,7 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
   // Without tsc (Bun doesn't typecheck), a config still on the old `model` gets here with no models.
   if (config.models?.turn === undefined) {
     throw new Error(
-      "models.turn is required: declare the model the turns run on with a provider package's factory (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)",
+      "models.turn is required: declare the model the turns run on on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama",
     );
   }
   // Memory found by meaning is embedded: an index without an embedding model is

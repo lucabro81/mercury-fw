@@ -16,6 +16,7 @@ These are the ones every app has: the core's, and the model's, which the app's c
 | Variable | |
 |---|---|
 | `OLLAMA_HOST` | **Required** unless every server in the config names its own `host`. The Ollama server, read by [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/). Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
+| `VLLM_HOST`, `VLLM_API_KEY` | For an app with models on a vLLM server: its address, required unless every such server in the config names its own `host`, and its key, when it has one. Read by [`@mercury-fw/provider-vllm`](../../plugins/provider-vllm/). |
 | `OLLAMA_MODEL` | **Required.** The chat model. It must support tool calling. |
 | `OLLAMA_EMBEDDING_MODEL` | The model that turns text into numbers for the long-term memory (`nomic-embed-text` when unset). |
 | `TURN_STALL_TIMEOUT_MS` | How long an answer on a streaming channel (HTTP) waits for the model's next word before it stops with an error (default `120000`, two minutes; `0` turns it off). Time spent in a tool doesn't count. |

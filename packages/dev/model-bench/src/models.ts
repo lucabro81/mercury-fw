@@ -41,7 +41,7 @@ export function entriesOf(exported: unknown, source: string): Record<string, Mod
     Object.entries(exported).map(([key, value]) => {
       if (!isLanguageHandle(value)) {
         throw new Error(
-          `${source}: ${key} isn't a language model: declare it on a provider package's server (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)`,
+          `${source}: ${key} isn't a language model: declare it on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama`,
         );
       }
       return [key, { key, handle: value, model: value.name, settings: { think: true, ...value.settings } }];

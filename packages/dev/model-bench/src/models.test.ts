@@ -57,7 +57,7 @@ describe("entriesOf", () => {
     // A server without the contract's functions would fail only at the first turn, with an opaque error.
     for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, { ...handle("q"), server: { name: "local" } }, null]) {
       expect(() => entriesOf({ a: value }, "models.ts")).toThrow(
-        "models.ts: a isn't a language model: declare it on a provider package's server (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)",
+        "models.ts: a isn't a language model: declare it on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama",
       );
     }
   });
