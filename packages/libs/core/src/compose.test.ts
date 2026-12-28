@@ -625,7 +625,7 @@ describe("composeMercury", () => {
   // A stale config (the old `model`, no `models`) is refused by tsc; without it, the start stops saying what's missing.
   it("refuses to start without models.turn, naming what to declare", async () => {
     await expect(composeMercury({ plugins: [] } as unknown as MercuryConfig)).rejects.toThrow(
-      "models.turn is required: declare the model the turns run on on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama",
+      "models.turn is required: declare the model the turns run on, on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama",
     );
   });
 

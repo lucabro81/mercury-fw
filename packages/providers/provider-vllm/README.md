@@ -37,7 +37,7 @@ vLLM comes as a Docker image, `vllm/vllm-openai` (NVIDIA publishes one of its ow
 ```bash
 docker run --gpus all --ipc=host -p 8000:8000 \
   -v ~/.cache/huggingface:/root/.cache/huggingface \
-  vllm/vllm-openai:v0.36.0 \
+  vllm/vllm-openai:v0.35.0 \
   --model Qwen/Qwen3.8-27B-FP8 \
   --max-model-len 65536 \
   --gpu-memory-utilization 0.8 \
@@ -154,7 +154,7 @@ It shares the server's queue with the model it's on, since the same card compute
 One vLLM server holds one model, so the model that turns text into numbers for the memory needs a server of its own, on another port:
 
 ```bash
-docker run --gpus all --ipc=host -p 8001:8000 vllm/vllm-openai:v0.36.0 \
+docker run --gpus all --ipc=host -p 8001:8000 vllm/vllm-openai:v0.35.0 \
   --model Qwen/Qwen3-Embedding-0.6B --gpu-memory-utilization 0.1
 ```
 

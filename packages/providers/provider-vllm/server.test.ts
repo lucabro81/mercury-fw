@@ -155,6 +155,15 @@ describe("what a call sends", () => {
     expect(lastBody()).toMatchObject({ temperature: 0, top_p: 0.9 });
   });
 
+  test("what a call says for vLLM itself goes over the model's, and next to it", async () => {
+    fake.answers.push(answer({ content: "ok" }), answer({ content: "ok" }));
+    const providerOptions = { vllm: { top_k: 5, chat_template_kwargs: { custom: "x" } } };
+    await generateText({ model: qwen({ topK: 20 }), prompt: "hi", providerOptions });
+    expect(lastBody()).toMatchObject({ top_k: 5, chat_template_kwargs: { enable_thinking: true, custom: "x" } });
+    await generateText({ model: qwen(), prompt: "hi", providerOptions });
+    expect(lastBody().top_k).toBe(5);
+  });
+
   test("a schema goes with the call, for vLLM to hold the answer to it", async () => {
     fake.answers.push(answer({ content: '{"city":"Rome"}' }));
     const schema = jsonSchema<{ city: string }>({ type: "object", properties: { city: { type: "string" } }, required: ["city"], additionalProperties: false });
@@ -258,6 +267,21 @@ describe("what the core asks the server", () => {
     await expect(gpu.details?.(gpu.model("qwen"))).rejects.toThrow(`${url} didn't answer: `);
     fake = fakeVllm("right-key");
     await expect(vllm({ name: "gpu", host: fake.url }).details?.(gpu.model("qwen"))).rejects.toThrow(`${fake.url} refused the key (/v1/models answered 401)`);
+  });
+
+  test("details: weights the server says only in part, or not at all", async () => {
+    fake.models = [{ id: "bare" }, { id: "alone", root: "/adapters/alone", parent: "gone" }];
+    const gpu = server();
+    expect(await gpu.details?.(gpu.model("bare"))).toEqual({});
+    expect(await gpu.details?.(gpu.model("alone"))).toEqual({ weights: "/adapters/alone" });
+    expect(await gpu.contextWindow?.(gpu.model("alone"))).toBeNull();
+  });
+
+  test("something else at the address: the error names it", async () => {
+    fake.models = undefined;
+    const gpu = server();
+    await expect(gpu.contextWindow?.(gpu.model("qwen"))).rejects.toThrow(`${fake.url} doesn't answer as a vLLM server: /v1/models isn't JSON`);
+    expect(await gpu.health()).toEqual({ ok: false });
   });
 
   test("openAICompatible: /v1, the key, or a placeholder without one, and the model's name", () => {

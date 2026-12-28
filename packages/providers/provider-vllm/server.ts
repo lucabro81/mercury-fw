@@ -65,8 +65,8 @@ function withSettings(body: Record<string, unknown>, { think, temperature, topP,
     ...body,
     temperature: body.temperature ?? temperature,
     top_p: body.top_p ?? topP,
-    top_k: topK,
-    chat_template_kwargs: { enable_thinking: think ?? true },
+    top_k: body.top_k ?? topK,
+    chat_template_kwargs: { enable_thinking: think ?? true, ...(body.chat_template_kwargs as Record<string, unknown> | undefined) },
   };
 }
 

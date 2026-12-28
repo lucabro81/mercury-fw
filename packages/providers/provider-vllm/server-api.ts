@@ -14,7 +14,11 @@ type ModelCard = { id: string; root?: string | null; parent?: string | null; max
 const askModels = ({ endpoint, apiKey }: VllmAddress): Promise<Response> =>
   fetch(`${endpoint}/v1/models`, apiKey === undefined ? {} : { headers: { authorization: `Bearer ${apiKey}` } });
 
-/** The models the server lists. Throws, naming the server, when it doesn't answer or refuses. */
+/** The models in the server's answer; none when it isn't vLLM's. */
+const cardsIn = async (response: Response): Promise<ModelCard[] | undefined> =>
+  ((await response.json().catch(() => undefined)) as { data?: ModelCard[] } | undefined)?.data;
+
+/** The models the server lists. Throws, naming the server, when it doesn't answer, refuses, or isn't a vLLM server. */
 async function listModels(server: VllmAddress): Promise<ModelCard[]> {
   let response: Response;
   try {
@@ -24,7 +28,9 @@ async function listModels(server: VllmAddress): Promise<ModelCard[]> {
   }
   if (response.status === 401) throw new Error(`${server.endpoint} refused the key (/v1/models answered 401)`);
   if (!response.ok) throw new Error(`${server.endpoint} didn't list its models (/v1/models answered ${response.status})`);
-  return ((await response.json()) as { data?: ModelCard[] }).data ?? [];
+  const cards = await cardsIn(response);
+  if (cards === undefined) throw new Error(`${server.endpoint} doesn't answer as a vLLM server: /v1/models isn't JSON with its models`);
+  return cards;
 }
 
 /** The base model of `card` among `cards`, for an adapter; none for a base model. */
@@ -37,8 +43,8 @@ const baseOf = (card: ModelCard, cards: ModelCard[]): ModelCard | undefined => c
  * counts for nothing: a proxy in front may pass `/v1` only. Never throws.
  */
 export async function healthy(server: VllmAddress): Promise<boolean> {
-  const [models, engine] = await Promise.all([askModels(server).catch(() => undefined), fetch(`${server.endpoint}/health`).catch(() => undefined)]);
-  return models?.ok === true && engine?.status !== 503;
+  const [models, engine] = await Promise.all([listModels(server).catch(() => undefined), fetch(`${server.endpoint}/health`).catch(() => undefined)]);
+  return models !== undefined && engine?.status !== 503;
 }
 
 /** The context window `model` is served with, an adapter's being its base model's; `null` when the server doesn't list it or doesn't say. */

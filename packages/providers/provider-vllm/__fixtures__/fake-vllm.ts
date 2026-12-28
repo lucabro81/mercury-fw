@@ -14,21 +14,20 @@ export type FakeVllm = {
   answers: Array<{ json: unknown } | { chunks: unknown[] } | { response: () => Response }>;
   /** What `/health` answers, 200 unless a test changes it; `/v1/models` keeps answering. */
   healthStatus: number;
+  /** What `/v1/models` lists; `undefined` for a page that isn't vLLM's. */
+  models: unknown[] | undefined;
   stop: () => void;
 };
 
 /** What `/v1/models` lists: a base model served under a short name, and an adapter on it, which carries no window. */
-const MODELS = {
-  object: "list",
-  data: [
-    { id: "qwen", object: "model", owned_by: "vllm", root: "Qwen/Qwen3.8-27B-FP8", parent: null, max_model_len: 65536 },
-    { id: "titles", object: "model", owned_by: "vllm", root: "/adapters/titles", parent: "qwen", max_model_len: null },
-  ],
-};
+const MODELS = [
+  { id: "qwen", object: "model", owned_by: "vllm", root: "Qwen/Qwen3.8-27B-FP8", parent: null, max_model_len: 65536 },
+  { id: "titles", object: "model", owned_by: "vllm", root: "/adapters/titles", parent: "qwen", max_model_len: null },
+];
 
 /** Starts a fake vLLM on a free port, asking for `key` when there's one. */
 export function fakeVllm(key?: string): FakeVllm {
-  const fake: Omit<FakeVllm, "url" | "stop"> = { asked: [], answers: [], healthStatus: 200 };
+  const fake: Omit<FakeVllm, "url" | "stop"> = { asked: [], answers: [], healthStatus: 200, models: MODELS };
   const server = Bun.serve({
     port: 0,
     fetch: async (request) => {
@@ -38,7 +37,7 @@ export function fakeVllm(key?: string): FakeVllm {
       fake.asked.push({ path: pathname, authorization, body: text === "" ? undefined : (JSON.parse(text) as Record<string, unknown>) });
       if (pathname === "/health") return new Response(null, { status: state.healthStatus });
       if (key !== undefined && authorization !== `Bearer ${key}`) return Response.json({ error: "Unauthorized" }, { status: 401 });
-      if (pathname === "/v1/models") return Response.json(MODELS);
+      if (pathname === "/v1/models") return state.models === undefined ? new Response("<html>hello</html>") : Response.json({ object: "list", data: state.models });
       if (pathname === "/v1/embeddings") {
         const input = (fake.asked.at(-1)?.body?.input ?? []) as string[];
         return Response.json({ object: "list", model: "e", data: input.map((_, index) => ({ object: "embedding", index, embedding: [index, 0.5] })), usage: { prompt_tokens: 7, total_tokens: 7 } });
