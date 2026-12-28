@@ -33,6 +33,8 @@ export type RunConditions = {
   settings?: MercuryModel;
   /** The model's quantization, as its provider reports it; empty when it doesn't. */
   quantization: string;
+  /** Where the model's weights come from, as its provider reports it (the name it's served with can be any). Missing when it doesn't, and in a run recorded before it was. */
+  weights?: string;
   /** What the model can do (tools, thinking…), as its provider reports it; empty when it doesn't. */
   capabilities: string[];
   /** Each skill of the suite, by name: `off`, or the sha256 of the body that ran. */
@@ -105,6 +107,7 @@ export async function collectConditions(skills: SkillsRan, dataDir: string, deps
     endpoint: deps.model.endpoint,
     settings: deps.model.settings,
     quantization: deps.model.quantization,
+    ...(deps.model.weights === undefined ? {} : { weights: deps.model.weights }),
     capabilities: deps.model.capabilities,
     skills: Object.fromEntries(Object.entries(skills).map(([name, ran]) => [name, ran === "off" ? "off" : sha256(ran.body)])),
     data,
@@ -135,6 +138,13 @@ export function conditionsDiffer(a: RunConditions, b: RunConditions): Array<keyo
   if (endpointOf(a) !== endpointOf(b)) differ.push("endpoint");
   if (!sameSettings(a.settings, b.settings)) differ.push("settings");
   if (a.quantization !== b.quantization) differ.push("quantization");
+  if (a.weights !== b.weights) differ.push("weights");
   if (a.data !== b.data) differ.push("data");
   return differ;
 }
+
+/** What's known of the weights that ran: the quantization, and where they come from. */
+export const weightsSaid = (c: RunConditions): string[] => [
+  ...(c.quantization === "" ? [] : [c.quantization]),
+  ...(c.weights === undefined ? [] : [`weights ${c.weights}`]),
+];

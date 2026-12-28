@@ -59,9 +59,9 @@ describe("compareRuns", () => {
     expect(compareRuns(a, b).verdict).toBe("fewer");
   });
 
-  test("the model as the variable: another model, provider, endpoint, settings or quantization, the same skills", () => {
+  test("the model as the variable: another model, provider, endpoint, settings, quantization or weights, the same skills", () => {
     const a = run(tasks("count", 2, 1, true));
-    for (const other of [{ modelKey: "g", model: "gemma4:31b" }, { provider: "vllm" }, { endpoint: "h2" }, { settings: { think: false } }, { quantization: "Q8_0" }]) {
+    for (const other of [{ modelKey: "g", model: "gemma4:31b" }, { provider: "vllm" }, { endpoint: "h2" }, { settings: { think: false } }, { quantization: "Q8_0" }, { weights: "org/m-fp8" }]) {
       expect(compareRuns(a, run(tasks("count", 2, 1, true), other)).variable).toBe("model");
     }
   });
@@ -173,6 +173,8 @@ describe("formatComparison", () => {
     const b = run(tasks("count", 20, 3, true), { modelKey: "g", model: "gemma4:31b", quantization: "Q4_K_M" });
     const lines = formatComparison(compareRuns(a, b));
     expect(lines[0]).toBe("A = k (m, q) · B = g (gemma4:31b, Q4_K_M)");
+    const served = run(tasks("count", 20, 3, true), { modelKey: "v", model: "qwen", quantization: "", weights: "Qwen/Qwen3.8-27B-FP8" });
+    expect(formatComparison(compareRuns(a, served))[0]).toBe("A = k (m, q) · B = v (qwen, weights Qwen/Qwen3.8-27B-FP8)");
     const c = compareRuns(a, b);
     expect(lines).toContain(`On the jira suite, with the same setup: B solves 100.0 points more than A, at least +${(c.lower * 100).toFixed(1)} (95% bounds +${(c.lower * 100).toFixed(1)} to +${(c.upper * 100).toFixed(1)}): beyond the noise`);
   });

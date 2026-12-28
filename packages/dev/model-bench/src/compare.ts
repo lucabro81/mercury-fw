@@ -9,7 +9,7 @@
  * tasks, seeded, so the same files give the same answer), the difference per
  * task type, and the tasks that changed box.
  */
-import { conditionsDiffer } from "./conditions.ts";
+import { conditionsDiffer, weightsSaid } from "./conditions.ts";
 import type { RunConditions } from "./conditions.ts";
 import type { RunFile, RunResult } from "./main.ts";
 import { scorecard, type ScoreRow } from "./scorecard.ts";
@@ -74,10 +74,10 @@ function scores(results: RunResult[]): Map<string, TaskScore> {
 }
 
 const CODE = ["commit", "clean", "suite", "data"];
-const MODEL = ["model", "provider", "endpoint", "settings", "quantization"];
+const MODEL = ["model", "provider", "endpoint", "settings", "quantization", "weights"];
 
-/** The model as a label: its key, its name and quantization. */
-const modelLabel = (c: RunConditions) => `${c.modelKey} (${[c.model, c.quantization].filter((x) => x !== "").join(", ")})`;
+/** The model as a label: its key, its name, its quantization and weights, those known. */
+const modelLabel = (c: RunConditions) => `${c.modelKey} (${[c.model, ...weightsSaid(c)].join(", ")})`;
 
 /** The skills as a label: each `off`, or by the start of its body's hash. */
 const skillsLabel = (c: RunConditions) =>

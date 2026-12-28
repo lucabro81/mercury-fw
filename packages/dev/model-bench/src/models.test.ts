@@ -120,6 +120,12 @@ describe("showModel", () => {
     });
   });
 
+  // vLLM says no quantization, and serves a model under any name: where the weights come from is what tells two apart.
+  test("where the weights come from, when the server says it", async () => {
+    const p = server(async () => ({ weights: "Qwen/Qwen3.8-27B-FP8" }));
+    expect(await showModel(entry(handle("qwen", {}, p)))).toMatchObject({ quantization: "", weights: "Qwen/Qwen3.8-27B-FP8" });
+  });
+
   test("what the server doesn't say is empty", async () => {
     const silent = { provider: "ollama", endpoint: "http://ollama.example:11434", quantization: "", capabilities: [] };
     expect(await showModel(entry(handle("m", {}, server(async () => ({})))))).toEqual(silent);

@@ -7,7 +7,7 @@
  * can be trusted at all (requests the stand-ins had no answer for, tasks that couldn't
  * run), and a legend, so the card means the same thing wherever it's pasted.
  */
-import type { RunConditions } from "./conditions.ts";
+import { weightsSaid, type RunConditions } from "./conditions.ts";
 import type { RunResult } from "./main.ts";
 import { bootstrapMeans, mulberry32 } from "./stats.ts";
 
@@ -101,11 +101,12 @@ function capped(items: string[]): string {
   return items.length <= 5 ? items.join(", ") : `${items.slice(0, 5).join(", ")} … and ${items.length - 5} more`;
 }
 
-/** The model's line: key, name, quantization, think and sampling. */
+/** The model's line: key, name, quantization and weights, think and sampling. */
 function modelLine(c: RunConditions): string {
   const s = c.settings ?? {};
   const sampling = (["temperature", "topP", "topK"] as const).filter((k) => s[k] !== undefined).map((k) => `${k} ${s[k]}`);
-  const details = [c.quantization || "quantization unknown", `think ${s.think === false ? "off" : "on"}`, ...(sampling.length > 0 ? sampling : ["default sampling"])];
+  const known = weightsSaid(c);
+  const details = [...(known.length > 0 ? known : ["quantization unknown"]), `think ${s.think === false ? "off" : "on"}`, ...(sampling.length > 0 ? sampling : ["default sampling"])];
   return `${c.modelKey} = ${c.model} (${details.join(", ")})`;
 }
 
