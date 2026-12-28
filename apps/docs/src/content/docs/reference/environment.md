@@ -9,15 +9,15 @@ An app reads its settings from `.env`, at the root of the app, which is never co
 one machine to another and every secret. `mfw create` writes `.env.example` with every variable the chosen pieces
 read; copy it to `.env` and fill it in. After changing it, `mfw start` applies the change.
 
-These are the ones every app has: the core's, and the model's, which the app's config and `@mercury-fw/provider-ollama` read. Each plugin's are on [its page](../../plugins/).
+These are the core's, and the models', which the app's config and its provider packages read: the `OLLAMA_*` ones are for the models on an Ollama server, as in every app `mfw create` makes, and an app with none there needs none of them. Each plugin's are on [its page](../../plugins/).
 
 ## The model
 
 | Variable | |
 |---|---|
-| `OLLAMA_HOST` | **Required** unless every server in the config names its own `host`. The Ollama server, read by [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/). Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
+| `OLLAMA_HOST` | **Required** for an app with models on Ollama, unless every Ollama server in the config names its own `host`. Its address, read by [`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/). Ollama on the machine running Docker is `http://host.docker.internal:11434`. |
 | `VLLM_HOST`, `VLLM_API_KEY` | For an app with models on a vLLM server: its address, required unless every such server in the config names its own `host`, and its key, when it has one. Read by [`@mercury-fw/provider-vllm`](../../plugins/provider-vllm/). |
-| `OLLAMA_MODEL` | **Required.** The chat model. It must support tool calling. |
+| `OLLAMA_MODEL` | **Required** in a scaffolded app. The chat model. It must support tool calling. |
 | `OLLAMA_EMBEDDING_MODEL` | The model that turns text into numbers for the long-term memory (`nomic-embed-text` when unset). |
 | `TURN_STALL_TIMEOUT_MS` | How long an answer on a streaming channel (HTTP) waits for the model's next word before it stops with an error (default `120000`, two minutes; `0` turns it off). Time spent in a tool doesn't count. |
 

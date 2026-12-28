@@ -129,7 +129,13 @@ A few models call the switch by another name (`thinking` in Granite 3.2 and Deep
 
 Training a whole model for one task gives a second model as large as the first. An adapter (LoRA is the usual kind) is the cheap way: the training leaves the model as it is and produces a small block of parameters to add to it, a few hundred megabytes at most. vLLM keeps one copy of the model and applies the adapter a request asks for, so one server answers for the model and for every adapter on it.
 
-Give vLLM the adapters when it starts, each with a name of your choice:
+Give vLLM the adapters when it starts, each with a name of your choice. The container has to see their folders, so to the command above add a volume, before the image's name:
+
+```bash
+-v /home/me/adapters:/adapters
+```
+
+and the adapters after it, with the other options:
 
 ```bash
 --enable-lora --max-lora-rank 32 \
@@ -170,7 +176,7 @@ An embedding model is small, though, and Ollama does this job as well. If you al
 
 `capacity` is how many requests the server answers at the same time. The core uses it to decide when the work nobody waits on (titles, the memory's captures, the nightly review) may start: only when the answers leave a request free. Answers themselves always go.
 
-vLLM accepts far more requests than it answers well. It computes them together, so each one slows down a little as others join, and they all share the memory left for their conversations: when that fills up, some wait or start over. The log it prints at the start says how many conversations as long as `--max-model-len` fit at once ("Maximum concurrency"). Start from there, or lower, and watch how fast the answers are with a few people writing: the right capacity is the last number at which they're still comfortable to read.
+vLLM accepts far more requests than it answers well. It computes up to `--max-num-seqs` of them together (hundreds, when it isn't said) and keeps the others waiting. `capacity` goes at or below that number, usually well below: requests computed together share the card, so each one slows down a little as others join, and they share the memory left for their conversations too: when that fills up, some wait or start over. The log it prints at the start says how many conversations as long as `--max-model-len` fit at once ("Maximum concurrency"). Start from there, or lower, and watch how fast the answers are with a few people writing: the right capacity is the last number at which they're still comfortable to read.
 
 `backgroundSlots` is how much of that the background work may take. With `capacity: 4, backgroundSlots: 1`, three requests are always free for the people talking to the agent.
 

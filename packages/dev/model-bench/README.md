@@ -136,7 +136,7 @@ Never solved: move-blocked, count-empty-sprint … and 5 more
 Validity: 0 requests without an answer · 0 tasks that couldn't run
 ```
 
-The first two lines are the run's conditions, so the card reads the same pasted anywhere. Then a row per task type and the total:
+The first two lines are the run's conditions, so the card reads the same pasted anywhere. What's known of the model's weights comes after its name: the quantization, when the server says it (Ollama), and where the weights come from (vLLM: `weights Qwen/Qwen3.8-27B-FP8`). Then a row per task type and the total:
 
 - **Success** is the share of tasks solved whole, every check passed, averaged over the repeats; the brackets are its 95% interval, from a bootstrap over the tasks.
 - **Always ✓, Mixed, Always ✗** put each task in a box by its repeats: solved every time, solved sometimes, never solved. Many in the first box is a model that's strong and reliable on that kind of task; many in the second, one that can do it but can't be trusted to. Always ✓ divided by Tasks is what τ-bench calls pass^k. With one repeat every task is in the first box or the last, so Mixed needs `--repeat 2` or more.
