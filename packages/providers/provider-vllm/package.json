@@ -1,0 +1,55 @@
+{
+  "name": "@mercury-fw/provider-vllm",
+  "version": "0.87.0",
+  "description": "Models and LoRA adapters on a vLLM server.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucabro81/mercury-fw.git",
+    "directory": "packages/providers/provider-vllm"
+  },
+  "files": [
+    "*.ts",
+    "dist",
+    "CHANGELOG.md",
+    "!**/*.test.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "mercury-fw-source": "./index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./index.ts"
+    }
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.112",
+    "@mercury-fw/plugin-types": "workspace:*"
+  },
+  "devDependencies": {
+    "@mercury-fw/typescript-config": "*",
+    "@types/bun": "^1.4.2",
+    "ai": "^7.1.21",
+    "typescript": "^6.0.3"
+  },
+  "mercury": {
+    "env": [
+      {
+        "name": "VLLM_HOST",
+        "description": "The vLLM server the models run on, its address without /v1.",
+        "example": "http://gpu.example:8000"
+      },
+      {
+        "name": "VLLM_API_KEY",
+        "description": "The key the server at VLLM_HOST was started with (--api-key); empty for one started without."
+      }
+    ]
+  }
+}

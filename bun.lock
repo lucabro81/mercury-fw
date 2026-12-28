@@ -448,6 +448,20 @@
         "typescript": "^6.0.3",
       },
     },
+    "packages/providers/provider-vllm": {
+      "name": "@mercury-fw/provider-vllm",
+      "version": "0.87.0",
+      "dependencies": {
+        "@ai-sdk/openai-compatible": "^3.0.112",
+        "@mercury-fw/plugin-types": "workspace:*",
+      },
+      "devDependencies": {
+        "@mercury-fw/typescript-config": "*",
+        "@types/bun": "^1.4.2",
+        "ai": "^7.1.21",
+        "typescript": "^6.0.3",
+      },
+    },
     "packages/stores/store-qdrant": {
       "name": "@mercury-fw/store-qdrant",
       "version": "0.87.0",
@@ -624,6 +638,8 @@
   },
   "packages": {
     "@ai-sdk/gateway": ["@ai-sdk/gateway@4.0.181", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.99", "@vercel/oidc": "6.0.4" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-Tvpu09WFED/3klMW+eyeqZDZ1o34lMb+JOsL+amNBq/i4b0niSRCmjcC96+Uo6l6zdiYuM1z4chznbR2yujYRQ=="],
+
+    "@ai-sdk/openai-compatible": ["@ai-sdk/openai-compatible@3.0.112", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.99" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-w64DK7qDJYzKd0blOmN3kYW1V0nN39yULNsyC2Cn7FAx4lMlIAZoP27QaME441hQbEP3m6RGPsrWJ4OepGWU1Q=="],
 
     "@ai-sdk/provider": ["@ai-sdk/provider@4.0.43", "", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg=="],
 
@@ -922,6 +938,8 @@
     "@mercury-fw/profile": ["@mercury-fw/profile@workspace:packages/memory/profile"],
 
     "@mercury-fw/provider-ollama": ["@mercury-fw/provider-ollama@workspace:packages/providers/provider-ollama"],
+
+    "@mercury-fw/provider-vllm": ["@mercury-fw/provider-vllm@workspace:packages/providers/provider-vllm"],
 
     "@mercury-fw/store-qdrant": ["@mercury-fw/store-qdrant@workspace:packages/stores/store-qdrant"],
 
