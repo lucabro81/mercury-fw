@@ -26,6 +26,7 @@ describe("repoCatalog, on this repo", () => {
   test("every package an app can add or remove, and nothing else", () => {
     expect(repoCatalog().map((p) => p.slug)).toEqual([
       "provider-ollama",
+      "provider-vllm",
       "channel-google-chat",
       "channel-http",
       "auth-oidc",

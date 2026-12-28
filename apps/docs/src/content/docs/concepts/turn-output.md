@@ -127,9 +127,9 @@ The error also says how many attempts there were (`attempts`) and the last error
 
 ### A schema, with and without tools
 
-With a schema, Ollama binds the generation to it: the model can only write JSON of that shape, and most of the
-schema's limits hold (allowed values, number ranges, how many items, how long a string), all except `pattern`. What
-the generation doesn't hold, the check against the schema does, and the model tries again.
+With a schema, the model's server binds the generation to it: the model can only write JSON of that shape. On Ollama
+most of the schema's limits hold too (allowed values, number ranges, how many items, how long a string), all except `pattern`. What
+the server doesn't hold, the check against the schema does, and the model tries again.
 
 A model bound to a schema can't call tools, though. So:
 

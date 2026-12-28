@@ -22,7 +22,8 @@ needs on its own page, in its **In production** section ([the packages](../../pl
 - **The model.** The agent calls a model through `OLLAMA_HOST`, which must be reachable from inside the container. On
   your machine it's usually `http://host.docker.internal:11434`, Ollama running on the same computer; on a server
   it's the address of the machine serving the model. The models named in `OLLAMA_MODEL` and `OLLAMA_EMBEDDING_MODEL`
-  must be pulled there already.
+  must be pulled there already. With the models on a vLLM server the address is `VLLM_HOST`: see
+  [its page](../../plugins/provider-vllm/#in-production).
 
 ## The image
 

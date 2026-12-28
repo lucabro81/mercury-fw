@@ -204,9 +204,10 @@ The models the agent runs on, each given the job the core has for it, its role:
 
 A model runs on a **server**: the program, on your machine or another one, that holds it and answers for it. The config
 declares the server once, with a provider package, and then the models on it. For an Ollama server that's
-[`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/), which every app `mfw create` makes has:
+[`@mercury-fw/provider-ollama`](../../plugins/provider-ollama/), which every app `mfw create` makes has, and for a vLLM
+server [`@mercury-fw/provider-vllm`](../../plugins/provider-vllm/), added by hand. The two declare in the same way:
 
-- `ollama({ name, host, capacity, backgroundSlots })` declares the server;
+- `ollama({ name, host, capacity, backgroundSlots })` declares the server, `vllm({ ... })` the same plus its `apiKey`;
 - `server.model(name, settings)` declares a model that writes, on that server;
 - `server.embedding(name, { capacity })` declares an embedding model on it.
 
@@ -218,15 +219,16 @@ The server's fields:
 | Field | |
 |---|---|
 | `name` | **Required.** What the app calls the server, `"gpu-box"`: the log, the traces and the errors use it. Two servers can't have the same one. |
-| `host` | Its address, `http://gpu.example:11434`; `OLLAMA_HOST` when left out. With neither, the agent stops at startup. |
+| `host` | Its address, `http://gpu.example:11434`; `OLLAMA_HOST` when left out, `VLLM_HOST` for a vLLM server. With neither, the agent stops at startup. |
+| `apiKey` | vLLM only: the key the server was started with, none for a server started without one. Left out, it's `VLLM_API_KEY`, only for the server at `VLLM_HOST`. |
 | `capacity` | How many requests the server answers at the same time, all its models together: a whole number from 1 up, 1 when left out. See [What a server can take](#what-a-server-can-take). |
 | `backgroundSlots` | How many of those requests the work nobody is waiting on may take at once (see [Work nobody waits on](#work-nobody-waits-on)): a whole number from 1 up, 1 when left out, below `capacity` when that's above 1 and only 1 with capacity 1 (anything else stops the agent at startup). With `capacity: 8, backgroundSlots: 2`, six requests are always free for the people talking to the agent. |
 
-The settings of `server.model` say how the model generates, for every call on it, and how much of the server it may take. Every field is optional: a setting left out isn't sent to Ollama, so the model's own value applies, the one in its Modelfile.
+The settings of `server.model` say how the model generates, for every call on it, and how much of the server it may take. Every field is optional: a setting left out isn't sent, so the model's own value applies: on Ollama the one in its Modelfile, on vLLM the one in its `generation_config.json`.
 
 | Field | |
 |---|---|
-| `think` | Whether the model reasons before it answers (on when left out). `false` for a model that doesn't support it: Ollama refuses its requests otherwise. |
+| `think` | Whether the model reasons before it answers (on when left out). `false` for a model that doesn't support it: Ollama refuses its requests otherwise. A few models on vLLM ignore it (see [Reasoning](../../plugins/provider-vllm/#reasoning)). |
 | `temperature` | How much room the less likely words get, from 0 up. Lower is more predictable: a model that guesses commands instead of reading how to write them guesses less at a low temperature. |
 | `topP` | Before each word is picked, only the most likely ones whose probabilities add up to this are kept. Above 0, at most 1. |
 | `topK` | Before each word is picked, only this many of the most likely ones are kept. A whole number from 1 up. |
@@ -314,6 +316,9 @@ Set it to what the server really answers at the same time. On Ollama:
 - some models are only ever answered one request at a time. Give such a model `capacity: 1` of its own and leave the
   server's higher: work on another model still finds room.
 
+vLLM computes many requests together, each a little slower as others join, so there it's the number at which the answers
+are still fast enough: see [What the server can take](../../plugins/provider-vllm/#what-the-server-can-take).
+
 A capacity above what the server can do doesn't make it faster: it only lets background work in next to the answers.
 Below it, background work waits more than it needs to. Measure on your own hardware.
 
@@ -321,11 +326,11 @@ One server is declared once. Two declarations of the same address stop the agent
 with the same name: they'd be two queues for one machine, which don't know of each other.
 
 A managed service limits something else: how many requests, or how many tokens (the pieces of words a model reads and
-writes), a key may use per minute. A provider package for one declares those limits on its server; Ollama has none.
+writes), a key may use per minute. A provider package for one declares those limits on its server; Ollama and vLLM have none.
 There the answers count towards the minute and never wait, and the work nobody waits on starts only while there's room
 in the last 60 seconds. When a server answers "too many requests" (a `429`), that work stops for as long as the server
 asks, a minute if it doesn't say, while the request that was refused is tried again. That needs a provider package
-whose errors are the AI SDK's own (`APICallError`): `provider-ollama`'s aren't, so a `429` from a proxy in front of an
+whose errors are the AI SDK's own (`APICallError`), as `provider-vllm`'s are: `provider-ollama`'s aren't, so a `429` from a proxy in front of an
 Ollama server is a failed request like any other.
 
 ### Work nobody waits on

@@ -118,6 +118,12 @@ describe("formatScorecard", () => {
     ]);
   });
 
+  test("the weights are said when the server tells them, in place of a quantization it doesn't", () => {
+    const line = (over: object) => formatScorecard({ suite: "jira", setup: "s", conditions: { ...CONDITIONS, ...over }, results: runs("a", "t", [true]) })[0];
+    expect(line({ quantization: "", weights: "Qwen/Qwen3.8-27B-FP8" })).toContain("(weights Qwen/Qwen3.8-27B-FP8, think ");
+    expect(line({ weights: "org/m" })).toContain("(Q4_K_M, weights org/m, think ");
+  });
+
   test("the sampling an entry sets, think off and an unknown quantization are said", () => {
     const conditions = { ...CONDITIONS, settings: { think: false, temperature: 0.7, topK: 40 }, quantization: "" };
     expect(formatScorecard({ suite: "jira", setup: "jira off", conditions, results: runs("a", "t", [true]) })[0]).toBe(

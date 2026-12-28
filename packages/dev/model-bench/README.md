@@ -50,7 +50,7 @@ On Mercury's documentation site: [its page](https://lucabro81.github.io/mercury-
    };
    ```
 
-   Write the server's `host` as your machine reaches it: the bench runs on your machine, not in the app's container, so `host.docker.internal` doesn't go here, and the app's `OLLAMA_HOST` doesn't reach the bench either (see [Writing a suite](#writing-a-suite)). `think: false` is for a model that doesn't reason; `temperature`, `topP` and `topK` are optional, and left out they're the model's own. A model the file declares wrong (a name missing, a value out of its range) stops the bench before anything runs, the same check the app's start makes.
+   Write the server's `host` as your machine reaches it: the bench runs on your machine, not in the app's container, so `host.docker.internal` doesn't go here, and the app's `OLLAMA_HOST` doesn't reach the bench either (see [Writing a suite](#writing-a-suite)). `think: false` is for a model that doesn't reason; `temperature`, `topP` and `topK` are optional, and left out they're the model's own. A vLLM server is declared the same way with [`@mercury-fw/provider-vllm`](../../providers/provider-vllm), with its key as `apiKey`: `VLLM_HOST` and `VLLM_API_KEY` don't reach the bench either. A model the file declares wrong (a name missing, a value out of its range) stops the bench before anything runs, the same check the app's start makes.
 4. Keep that file out of git, since everyone has their own models: `bench/models.ts` in the app's `.gitignore`. An app `mfw create` makes now has the line already; an older one has `bench/models.yaml` there, to change.
 
 Everything the bench keeps is in the app's `bench/` folder: your suites, `models.ts`, and the results in `bench/results/`, which the bench keeps out of git by itself.
@@ -136,7 +136,7 @@ Never solved: move-blocked, count-empty-sprint … and 5 more
 Validity: 0 requests without an answer · 0 tasks that couldn't run
 ```
 
-The first two lines are the run's conditions, so the card reads the same pasted anywhere. Then a row per task type and the total:
+The first two lines are the run's conditions, so the card reads the same pasted anywhere. What's known of the model's weights comes after its name: the quantization, when the server says it (Ollama), and where the weights come from (vLLM: `weights Qwen/Qwen3.8-27B-FP8`). Then a row per task type and the total:
 
 - **Success** is the share of tasks solved whole, every check passed, averaged over the repeats; the brackets are its 95% interval, from a bootstrap over the tasks.
 - **Always ✓, Mixed, Always ✗** put each task in a box by its repeats: solved every time, solved sometimes, never solved. Many in the first box is a model that's strong and reliable on that kind of task; many in the second, one that can do it but can't be trusted to. Always ✓ divided by Tasks is what τ-bench calls pass^k. With one repeat every task is in the first box or the last, so Mixed needs `--repeat 2` or more.
@@ -152,7 +152,7 @@ bunx mfw bench compare bench/results/dec/jira__qwen3.8__jira-on.json bench/resul
 bunx mfw bench compare bench/results/dec/jira__qwen3.8__jira-on.json bench/results/dec/jira__qwen3.8__jira-off.json
 ```
 
-`compare` takes two combinations' files, A and B, that differ in exactly one thing: the model (its name, its provider, its endpoint, its settings or its quantization, as the provider reports them; the key is a name only) or the skills. It refuses two runs that differ in both, two runs on another commit of the app (its `bun.lock` says which packages ran), another suite or another version of it, and any run made on uncommitted changes or without git, since then no commit says which code ran: commit, then run. A plugin of yours git doesn't track yet counts as an uncommitted change. Two runs that differ in nothing are an A/A comparison, the noise alone, and it says so.
+`compare` takes two combinations' files, A and B, that differ in exactly one thing: the model (its name, its provider, its endpoint, its settings, its quantization or where its weights come from, as the provider reports them; the key is a name only) or the skills. It refuses two runs that differ in both, two runs on another commit of the app (its `bun.lock` says which packages ran), another suite or another version of it, and any run made on uncommitted changes or without git, since then no commit says which code ran: commit, then run. A plugin of yours git doesn't track yet counts as an uncommitted change. Two runs that differ in nothing are an A/A comparison, the noise alone, and it says so.
 
 It describes, it doesn't rank. It prints what A and B are, their cards side by side on the tasks they have in common, then how many points of tasks B solves more or fewer than A with the bounds of that difference, by the procedure in [Measuring a difference](#measuring-a-difference): "On the jira suite, with the same setup: B solves 12.0 points more than A, at least +5.0 (95% bounds +5.0 to +19.0): beyond the noise", beyond the noise only when the bounds don't include zero, "can't be told apart" otherwise. Which model or skill fits is the reader's call, and the answer holds for that suite and that setup only. After the verdict come the difference per task type, the tasks that changed box (always ✓ to mixed is a task where B became unstable), and the tasks only one run had, left out.
 

@@ -19,8 +19,8 @@ export type ModelEntry = {
   settings: MercuryModel;
 };
 
-/** What a model's server says of it: its provider, where it runs, its quantization and what it can do, empty when it doesn't say. */
-export type ModelShown = { provider: string; endpoint: string; quantization: string; capabilities: string[] };
+/** What a model's server says of it: its provider, where it runs, its quantization and what it can do, empty when it doesn't say, and where its weights come from, left out when it doesn't. */
+export type ModelShown = { provider: string; endpoint: string; quantization: string; weights?: string; capabilities: string[] };
 
 /** A model as a run records it. */
 export type RunModel = ModelEntry & ModelShown;
@@ -41,7 +41,7 @@ export function entriesOf(exported: unknown, source: string): Record<string, Mod
     Object.entries(exported).map(([key, value]) => {
       if (!isLanguageHandle(value)) {
         throw new Error(
-          `${source}: ${key} isn't a language model: declare it on a provider package's server (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)`,
+          `${source}: ${key} isn't a language model: declare it on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama`,
         );
       }
       return [key, { key, handle: value, model: value.name, settings: { think: true, ...value.settings } }];
@@ -85,7 +85,13 @@ export async function showModel(entry: ModelEntry): Promise<ModelShown> {
   const { server } = entry.handle;
   try {
     const details = await server.details?.(entry.handle);
-    return { provider: server.provider, endpoint: server.endpoint, quantization: details?.quantization ?? "", capabilities: details?.capabilities ?? [] };
+    return {
+      provider: server.provider,
+      endpoint: server.endpoint,
+      quantization: details?.quantization ?? "",
+      ...(details?.weights === undefined ? {} : { weights: details.weights }),
+      capabilities: details?.capabilities ?? [],
+    };
   } catch (err) {
     throw new Error(`${entry.key}: ${err instanceof Error ? err.message : String(err)}`);
   }

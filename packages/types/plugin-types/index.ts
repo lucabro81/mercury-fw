@@ -16,6 +16,8 @@
  */
 import type { EmbeddingModel, JSONValue, LanguageModel, Tool } from "ai";
 
+export * from "./model-server.ts";
+
 /**
  * Contract version. The core and a plugin are versioned and installed
  * separately, so a plugin compiled against a different contract than the core
@@ -240,6 +242,8 @@ export type ModelServer = {
 export type ModelDetails = {
   /** Its quantization, when the server tells it (`Q4_K_M`). */
   quantization?: string;
+  /** Where the weights it serves come from, a repository or a path, when the server tells it (`Qwen/Qwen3.8-27B-FP8`): the name it's served with can be any. */
+  weights?: string;
   /** What it can do, when the server tells it (`tools`, `thinking`, …). */
   capabilities?: string[];
 };

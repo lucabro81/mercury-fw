@@ -52,6 +52,12 @@ describe("collectConditions", () => {
     });
   });
 
+  test("the weights the model's server tells are recorded with it", async () => {
+    const { model } = deps();
+    expect((await collectConditions({}, dir, deps({ model: { ...model, weights: "org/m-fp8" } }))).weights).toBe("org/m-fp8");
+    expect(Object.keys(await collectConditions({}, dir, deps()))).not.toContain("weights");
+  });
+
   // run --json writes its file before the conditions are taken; in a folder git doesn't ignore, that
   // untracked file made every such run "not clean", and compare refused it.
   test("files git doesn't track don't count: only changes to tracked ones do", async () => {
@@ -134,6 +140,14 @@ describe("conditionsDiffer", () => {
 
   test("another suite is a difference", () => {
     expect(conditionsDiffer(base, { ...base, suite: "confluence" })).toEqual(["suite"]);
+  });
+
+  // One served name can stand for other weights from a run to the next.
+  test("other weights behind the same name are a difference, and so are weights only one run knows", () => {
+    const fp8 = { ...base, weights: "Qwen/Qwen3.8-27B-FP8" };
+    expect(conditionsDiffer(fp8, { ...fp8 })).toEqual([]);
+    expect(conditionsDiffer(fp8, { ...fp8, weights: "Qwen/Qwen3.8-27B" })).toEqual(["weights"]);
+    expect(conditionsDiffer(base, fp8)).toEqual(["weights"]);
   });
 
   test("another quantization of the same model is a difference", () => {

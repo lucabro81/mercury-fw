@@ -57,7 +57,7 @@ describe("entriesOf", () => {
     // A server without the contract's functions would fail only at the first turn, with an opaque error.
     for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, { ...handle("q"), server: { name: "local" } }, null]) {
       expect(() => entriesOf({ a: value }, "models.ts")).toThrow(
-        "models.ts: a isn't a language model: declare it on a provider package's server (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)",
+        "models.ts: a isn't a language model: declare it on a provider package's server, as ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama",
       );
     }
   });
@@ -118,6 +118,12 @@ describe("showModel", () => {
       quantization: "Q4_K_M",
       capabilities: ["completion", "tools", "thinking"],
     });
+  });
+
+  // vLLM says no quantization, and serves a model under any name: where the weights come from is what tells two apart.
+  test("where the weights come from, when the server says it", async () => {
+    const p = server(async () => ({ weights: "Qwen/Qwen3.8-27B-FP8" }));
+    expect(await showModel(entry(handle("qwen", {}, p)))).toMatchObject({ quantization: "", weights: "Qwen/Qwen3.8-27B-FP8" });
   });
 
   test("what the server doesn't say is empty", async () => {
