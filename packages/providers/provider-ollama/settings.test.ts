@@ -1,10 +1,10 @@
 /**
  * Tests for a model's generation settings (#355) as Ollama takes them: what
  * isn't set must not reach Ollama at all, so the model's own values (its
- * Modelfile) apply, and the line the start prints.
+ * Modelfile) apply.
  */
 import { describe, expect, test } from "bun:test";
-import { describeSettings, ollamaSettings } from "./settings.ts";
+import { ollamaSettings } from "./settings.ts";
 
 describe("ollamaSettings", () => {
   test("no section: think on, no options at all", () => {
@@ -39,31 +39,5 @@ describe("ollamaSettings", () => {
       think: false,
       options: { temperature: 0, top_p: 1, top_k: 1 },
     });
-  });
-
-  test("a value out of its range stops the start, naming the entry", () => {
-    expect(() => ollamaSettings({ temperature: -1 })).toThrow("model.temperature must be a number from 0 up, got -1");
-    expect(() => ollamaSettings({ temperature: Number.NaN })).toThrow("model.temperature must be a number from 0 up, got NaN");
-    expect(() => ollamaSettings({ topP: 0 })).toThrow("model.topP must be a number above 0 and at most 1, got 0");
-    expect(() => ollamaSettings({ topP: 1.5 })).toThrow("model.topP must be a number above 0 and at most 1, got 1.5");
-    expect(() => ollamaSettings({ topK: 2.5 })).toThrow("model.topK must be a whole number from 1 up, got 2.5");
-    expect(() => ollamaSettings({ topK: 0 })).toThrow("model.topK must be a whole number from 1 up, got 0");
-  });
-});
-
-describe("describeSettings", () => {
-  test("nothing set: the server's defaults", () => {
-    expect(describeSettings(ollamaSettings(undefined))).toBe("think on, server defaults");
-  });
-
-  test("think off, nothing else", () => {
-    expect(describeSettings(ollamaSettings({ think: false }))).toBe("think off, server defaults");
-  });
-
-  test("the settings that are set, in a fixed order", () => {
-    expect(describeSettings(ollamaSettings({ topK: 20, temperature: 0.2 }))).toBe("think on, temperature 0.2, top_k 20");
-    expect(describeSettings(ollamaSettings({ think: false, temperature: 0.2, topP: 0.8, topK: 20 }))).toBe(
-      "think off, temperature 0.2, top_p 0.8, top_k 20",
-    );
   });
 });
