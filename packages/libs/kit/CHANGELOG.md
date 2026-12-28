@@ -1,5 +1,13 @@
 # @mercury-fw/kit
 
+## 0.87.0
+
+### Patch Changes
+
+- Updated dependencies [d005d50]
+  - @mercury-fw/plugin-types@0.87.0
+  - @mercury-fw/channel-types@0.87.0
+
 ## 0.86.0
 
 ### Patch Changes

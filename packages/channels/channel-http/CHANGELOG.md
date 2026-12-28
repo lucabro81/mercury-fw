@@ -1,5 +1,11 @@
 # @mercury-fw/channel-http
 
+## 0.21.1
+
+### Patch Changes
+
+- d005d50: - `/health`'s `modelsReachable` described as what it now checks: every server the agent's models run on
+
 ## 0.21.0
 
 ### Minor Changes
