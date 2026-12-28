@@ -113,7 +113,7 @@ The framework, released together under one version:
 | [`@mercury-fw/core`](packages/libs/core) | The runtime: `composeMercury(config)`, the loaders, the turn loop, memory. What an app depends on. |
 | [`@mercury-fw/cli`](apps/cli) | The `mfw` command: `mfw create` scaffolds an app, the other commands run it. |
 | [`create-mercury-agent`](apps/create-mercury-agent) | What `bun create mercury-agent` runs. |
-| [`@mercury-fw/provider-ollama`](packages/providers/provider-ollama) | The models on an Ollama server, `ollamaModel` and `ollamaEmbedding`: every template declares its models with it. |
+| [`@mercury-fw/provider-ollama`](packages/providers/provider-ollama) | An Ollama server and the models on it, `ollama({ name })`: every template declares its models with it. |
 | [`@mercury-fw/formatter`](packages/formatters/formatter) | Applies an app's rules to the lists a plugin hands over. |
 | [`@mercury-fw/trace-jsonl`](packages/traces/trace-jsonl) | The trace sink the `complete` template declares: the events of what the agent does, a JSONL file per day, the last days with activity kept. |
 | [`@mercury-fw/store-qdrant`](packages/stores/store-qdrant) | Qdrant as the vector index and the conversation store the `complete` template declares: where the agent's memory is found by meaning, and where every conversation is kept. |

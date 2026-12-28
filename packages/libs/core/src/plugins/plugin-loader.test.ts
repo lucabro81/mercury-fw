@@ -81,11 +81,12 @@ describe("loadPlugins", () => {
   });
 
   it("hands build() the core's modelFor, so a plugin given a model handle gets that model", async () => {
-    let seen: { modelFor?: unknown } | undefined;
-    const modelFor = (() => ({ id: "own" })) as never;
-    const plugin = plug({ name: "jira", build: (ctx) => { seen = ctx; return {}; } });
+    let seen: unknown;
+    const handle = { name: "own" } as never;
+    const modelFor = ((asked: unknown) => ({ modelOf: asked })) as never;
+    const plugin = plug({ name: "jira", build: (ctx) => { seen = ctx.modelFor?.(handle); return {}; } });
     await loadPlugins([plugin], baseCtx({ modelFor }));
-    expect(seen?.modelFor).toBe(modelFor);
+    expect(seen).toEqual({ modelOf: handle });
   });
 
   // #142: a declared plugin also had to be listed in MERCURY_CLIS, or the

@@ -57,7 +57,7 @@ export const CORE_ENV: EnvVar[] = [
   { name: "OLLAMA_TEMPERATURE", comment: "The chat model's temperature, from 0 up (empty: the model's own)" },
   { name: "OLLAMA_TOP_P", comment: "The chat model's top_p, above 0 and at most 1 (empty: the model's own)" },
   { name: "OLLAMA_TOP_K", comment: "The chat model's top_k, a whole number from 1 up (empty: the model's own)" },
-  { name: "OLLAMA_CAPACITY", comment: "How many requests the chat model's runtime serves at once (empty: 1)" },
+  { name: "OLLAMA_CAPACITY", comment: "How many requests the Ollama server serves at once, all its models together (empty: 1)" },
   {
     name: "OLLAMA_BACKGROUND_SLOTS",
     comment: "How many of those the work nobody waits on may take, below the capacity when it's above 1 (empty: 1)",
@@ -85,21 +85,29 @@ function imageEnv(name: string): EnvVar {
   };
 }
 
-/** Above the config: the turn model, its name, settings and capacity each from its env variable (#355, #383). */
+/** Above the config: the model server with its limits, and the turn model on it, each value from its env variable (#355, #383, #458). */
 const MAIN_MODEL = [
   "/**",
-  " * The model the assistant runs on, from .env: a setting left empty is the",
-  " * model's own (thinking stays on); capacity, how many requests its runtime",
-  " * serves at once, is 1, and so is backgroundSlots, how many of them the work",
-  " * nobody waits on may take.",
+  " * The Ollama server the models run on, at OLLAMA_HOST; its name is how the",
+  " * logs call it. capacity is how many requests it serves at once, every model",
+  " * on it counted, and backgroundSlots how many of them the work nobody waits",
+  " * on may take: 1 each when left empty in .env.",
   " */",
-  "const main = ollamaModel(process.env.OLLAMA_MODEL, {",
+  "const server = ollama({",
+  '  name: "ollama",',
+  '  capacity: envNumber("OLLAMA_CAPACITY"),',
+  '  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),',
+  "});",
+  "",
+  "/**",
+  " * The model the assistant runs on, from .env: a setting left empty is the",
+  " * model's own (thinking stays on).",
+  " */",
+  "const main = server.model(process.env.OLLAMA_MODEL, {",
   '  think: envBoolean("OLLAMA_THINK", true),',
   '  temperature: envNumber("OLLAMA_TEMPERATURE"),',
   '  topP: envNumber("OLLAMA_TOP_P"),',
   '  topK: envNumber("OLLAMA_TOP_K"),',
-  '  capacity: envNumber("OLLAMA_CAPACITY"),',
-  '  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),',
   "});",
 ].join("\n");
 
@@ -118,7 +126,7 @@ function modelsSection(embedding: boolean): string {
     "  // found by meaning is embedded with `embedding`.",
     "  models: {",
     "    turn: main,",
-    '    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),',
+    '    embedding: server.embedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),',
     "  },",
   ].join("\n");
 }
@@ -315,10 +323,9 @@ function importLines(parts: Array<{ entry: CatalogEntry; part: ConfigPart }>): s
 function renderConfig(assistantName: string, role: string, chosen: CatalogEntry[], has: (id: string) => boolean, embedding: boolean): string {
   const parts = chosen.map((entry) => ({ entry, part: entry.config(has) }));
   const withRules = chosen.filter((t) => t.formatter);
-  const models = [...(embedding ? ["ollamaEmbedding"] : []), "ollamaModel"];
   const imports = [
     'import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";',
-    `import { ${models.join(", ")} } from "@mercury-fw/provider-ollama";`,
+    'import { ollama } from "@mercury-fw/provider-ollama";',
     'import en from "./locales/en.json";',
     'import pkg from "./package.json";',
     ...(withRules.length > 0 ? ['import { formatterPlugin, formatter } from "@mercury-fw/formatter";'] : []),

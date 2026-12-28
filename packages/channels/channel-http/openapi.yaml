@@ -396,7 +396,7 @@ paths:
                     description: Whether the declared vector index answers; `null` when the agent declares none.
                   modelsReachable:
                     type: boolean
-                    description: Whether every model the agent declares answers, each asked through its provider.
+                    description: Whether every server the agent's models run on answers.
   /manifest:
     get:
       summary: The plugins, tools and skills the caller is offered

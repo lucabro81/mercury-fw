@@ -1,12 +1,12 @@
 /**
  * Mercury's own health and its dependencies' reachability, for the HTTP
  * surface's `/health`: the process (uptime, memory), the declared
- * conversation store and vector index, and the declared models, each asked
- * through its provider. No Docker socket access, so it's not
+ * conversation store and vector index, and the servers the declared models run
+ * on, each asked once. No Docker socket access, so it's not
  * `docker compose ps`.
  */
 import type { ConversationStore, VectorIndex } from "@mercury-fw/channel-types";
-import type { MercuryEmbeddingHandle, MercuryModelHandle } from "@mercury-fw/plugin-types";
+import type { ModelServer } from "@mercury-fw/plugin-types";
 
 export type SelfHealth = {
   uptimeSeconds: number;
@@ -15,7 +15,7 @@ export type SelfHealth = {
   conversationStoreReachable: boolean | null;
   /** Whether the declared vector index answers; `null` without one. */
   vectorIndexReachable: boolean | null;
-  /** Whether every declared model answers, each through its provider. */
+  /** Whether every server the declared models run on answers. */
   modelsReachable: boolean;
 };
 
@@ -29,22 +29,21 @@ async function reachable(primitive: { health: () => Promise<{ ok: boolean }> } |
   }
 }
 
-/** Whether every one of `models` answers its provider's health check; one that throws doesn't. */
-async function modelsAnswer(models: Array<MercuryModelHandle | MercuryEmbeddingHandle>): Promise<boolean> {
-  const answers = await Promise.all(models.map((handle) => handle.provider.health(handle).then((h) => h.ok, () => false)));
-  return answers.every(Boolean);
+/** Whether every one of `servers` answers its health check; one that throws doesn't. */
+async function serversAnswer(servers: ModelServer[]): Promise<boolean> {
+  return (await Promise.all(servers.map(reachable))).every(Boolean);
 }
 
-/** The process's uptime and memory, and whether the conversation store, the vector index and the declared models answer. */
+/** The process's uptime and memory, and whether the conversation store, the vector index and the model servers answer. */
 export async function getSelfHealth(deps: {
   store?: ConversationStore;
   index?: VectorIndex;
-  models: Array<MercuryModelHandle | MercuryEmbeddingHandle>;
+  servers: ModelServer[];
 }): Promise<SelfHealth> {
   const [conversationStoreReachable, vectorIndexReachable, modelsReachable] = await Promise.all([
     reachable(deps.store),
     reachable(deps.index),
-    modelsAnswer(deps.models),
+    serversAnswer(deps.servers),
   ]);
   const memory = process.memoryUsage();
   return {

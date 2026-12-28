@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conversationWindow } from "@mercury-fw/conversation-window";
 import type { ConversationStorePlugin, VectorIndexPlugin } from "@mercury-fw/channel-types";
-import { PLUGIN_API_VERSION, type Plugin } from "@mercury-fw/plugin-types";
-import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";
+import { PLUGIN_API_VERSION, type MercuryModelHandle, type Plugin, type PluginRuntimeContext } from "@mercury-fw/plugin-types";
+import { ollama } from "@mercury-fw/provider-ollama";
 import { wiki } from "@mercury-fw/wiki";
 import type { ModelEntry } from "./models.ts";
 import { openMercuryConversation } from "./mercury-conversation.ts";
@@ -36,7 +36,7 @@ beforeEach(() => {
       return new Response(`${JSON.stringify({ model: request.model, created_at: new Date().toISOString(), message, done: true, done_reason: "stop", prompt_eval_count: 1, eval_count: 1 })}\n`);
     },
   });
-  model = { key: "m", handle: ollamaModel("m", { think: false, host: `http://localhost:${server.port}` }), model: "m", settings: { think: false } };
+  model = { key: "m", handle: ollama({ name: "model", host: `http://localhost:${server.port}` }).model("m", { think: false }), model: "m", settings: { think: false } };
 });
 afterEach(async () => {
   await server.stop(true);
@@ -91,12 +91,51 @@ describe("openMercuryConversation", () => {
     const stores = {
       vectorIndex: { apiVersion: 1, name: "index", build: () => index } as unknown as VectorIndexPlugin,
       conversationStore: { apiVersion: 1, name: "store", build: () => store } as unknown as ConversationStorePlugin,
-      embedding: ollamaEmbedding("e", { host: `http://localhost:${server.port}` }),
+      embedding: ollama({ name: "suite", host: "http://elsewhere.example" }).embedding("e"),
     };
     await openMercuryConversation({ plugins: [documents], ...stores }, dir, model);
     expect(got.vectorIndex).toBe(index);
     expect(got.conversations).toBe(store);
     expect(got.embed).toBe("function");
+  });
+
+  // #458: the suite and the models file each declare their own server; on one machine they're two declarations
+  // of it, which the core refuses in an app and nobody could avoid here.
+  test("a suite's embedding model on the server the model runs on shares it, its cap within that server's capacity", async () => {
+    const embedding = ollama({ name: "suite", host: `http://localhost:${server.port}`, capacity: 4 }).embedding("e", { capacity: 2 });
+    const conversation = await openMercuryConversation({ plugins: [bare], embedding }, dir, model);
+    expect((await conversation.send("one")).text).toBe("answer 1");
+  });
+
+  /** A plugin asking the core for a model of its own, and what it got. */
+  const withOwnModel = (own: MercuryModelHandle) => {
+    const got: unknown[] = [];
+    const plugin = {
+      ...bare,
+      name: "writer",
+      build: (ctx: PluginRuntimeContext) => {
+        got.push(ctx.modelFor?.(own), ctx.modelFor?.(own));
+        return {};
+      },
+    } as Plugin;
+    return { plugin, got };
+  };
+
+  test("so does a plugin's own model", async () => {
+    const { plugin, got } = withOwnModel(ollama({ name: "suite", host: `http://localhost:${server.port}`, capacity: 4 }).model("w", { capacity: 2 }));
+    const conversation = await openMercuryConversation({ plugins: [plugin] }, dir, model);
+    expect((await conversation.send("one")).text).toBe("answer 1");
+    expect((got[0] as { modelId: string }).modelId).toBe("w");
+    expect(got[1]).toBe(got[0]);
+  });
+
+  // The models file is each person's own: a suite's author can't know the names in it.
+  test("a suite's server elsewhere may have the name of the model's", async () => {
+    const elsewhere = ollama({ name: "model", host: "http://elsewhere.example" });
+    const { plugin, got } = withOwnModel(elsewhere.model("w"));
+    const conversation = await openMercuryConversation({ plugins: [plugin], embedding: elsewhere.embedding("e") }, dir, model);
+    expect((await conversation.send("one")).text).toBe("answer 1");
+    expect((got[0] as { modelId: string }).modelId).toBe("w");
   });
 
   test("a plugin whose store the suite doesn't give fails the opening with the core's own error", async () => {

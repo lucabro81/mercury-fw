@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { MercuryModelHandle, ModelProvider } from "@mercury-fw/plugin-types";
+import type { MercuryModelHandle, ModelServer } from "@mercury-fw/plugin-types";
 import { entriesOf, loadModels, pickModels, showModel, type ModelEntry } from "./models.ts";
 
 let dir: string;
@@ -11,32 +11,35 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** A provider standing for a provider package's, answering `details` as given. */
-function provider(details?: ModelProvider["details"]): ModelProvider {
+/** A server standing for a provider package's, answering `details` as given. */
+function server(details?: ModelServer["details"]): ModelServer {
   return {
-    name: "ollama",
-    language: () => ({}) as never,
-    embedding: () => ({}) as never,
+    provider: "ollama",
+    name: "local",
+    endpoint: "http://ollama.example:11434",
+    capacity: 1,
+    backgroundSlots: 1,
+    languageModel: () => ({}) as never,
+    embeddingModel: () => ({}) as never,
     describe: (h) => h.name,
     health: async () => ({ ok: true }),
     ...(details === undefined ? {} : { details }),
   };
 }
 
-/** A language handle on `p`. */
-const handle = (name: string, settings: MercuryModelHandle["settings"] = {}, p: ModelProvider = provider()): MercuryModelHandle => ({
-  provider: p,
+/** A language handle on `on`. */
+const handle = (name: string, settings: MercuryModelHandle["settings"] = {}, on: ModelServer = server()): MercuryModelHandle => ({
+  server: on,
   kind: "language",
   name,
   settings,
   capacity: 1,
-  backgroundSlots: 1,
 });
 
-/** A models file exporting, as its default, the object literal `body`, with a hand-made provider. */
+/** A models file exporting, as its default, the object literal `body`, with a hand-made server. */
 const MODELS_FILE = (body: string) => `
-const provider = { name: "ollama", language: () => ({}), embedding: () => ({}), describe: (h) => h.name, health: async () => ({ ok: true }) };
-const model = (name, settings = {}) => ({ provider, kind: "language", name, settings, capacity: 1, backgroundSlots: 1 });
+const server = { provider: "ollama", name: "local", endpoint: "http://o", capacity: 1, backgroundSlots: 1, languageModel: () => ({}), embeddingModel: () => ({}), describe: (h) => h.name, health: async () => ({ ok: true }) };
+const model = (name, settings = {}) => ({ server, kind: "language", name, settings, capacity: 1 });
 export default ${body};
 `;
 
@@ -51,10 +54,10 @@ describe("entriesOf", () => {
   });
 
   test("an entry that isn't a language model is refused, naming the key and how to write one", () => {
-    // A provider without the contract's functions would fail only at the first turn, with an opaque error.
-    for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, { ...handle("q"), provider: { name: "ollama" } }, null]) {
+    // A server without the contract's functions would fail only at the first turn, with an opaque error.
+    for (const value of ["qwen", { name: "qwen" }, { ...handle("e"), kind: "embedding" }, { ...handle("q"), server: { name: "local" } }, null]) {
       expect(() => entriesOf({ a: value }, "models.ts")).toThrow(
-        "models.ts: a isn't a language model: declare it with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
+        "models.ts: a isn't a language model: declare it on a provider package's server (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)",
       );
     }
   });
@@ -74,11 +77,11 @@ describe("loadModels", () => {
     expect(models.gemma4!.settings).toEqual({ think: false });
   });
 
-  test("a missing file says how to write one, with a provider's factory, and to keep it out of git", async () => {
+  test("a missing file says how to write one, on a provider's server, and to keep it out of git", async () => {
     const error = await loadModels(join(dir, "models.ts")).then(() => "", (err: Error) => err.message);
     expect(error).toStartWith(`no ${join(dir, "models.ts")}: export in it the models to run, each under a key of your choice for --models:`);
-    expect(error).toContain('import { ollamaModel } from "@mercury-fw/provider-ollama";');
-    expect(error).toContain('"qwen3.8": ollamaModel("qwen3.8:27b", { host: "http://localhost:11434" }),');
+    expect(error).toContain('import { ollama } from "@mercury-fw/provider-ollama";');
+    expect(error).toContain('"qwen3.8": local.model("qwen3.8:27b"),');
     expect(error).toEndWith("It's yours alone: keep bench/models.ts in the app's .gitignore.");
   });
 });
@@ -107,8 +110,8 @@ describe("showModel", () => {
   /** The entry of `h` under the key `q`. */
   const entry = (h: MercuryModelHandle): ModelEntry => entriesOf({ q: h }, "models.ts").q!;
 
-  test("what the model's provider says of it: the provider, the endpoint, the quantization and the capabilities", async () => {
-    const p = provider(async () => ({ endpoint: "http://ollama.example:11434", quantization: "Q4_K_M", capabilities: ["completion", "tools", "thinking"] }));
+  test("what the model's server says of it: the provider, the endpoint, the quantization and the capabilities", async () => {
+    const p = server(async () => ({ quantization: "Q4_K_M", capabilities: ["completion", "tools", "thinking"] }));
     expect(await showModel(entry(handle("qwen3.8:27b", {}, p)))).toEqual({
       provider: "ollama",
       endpoint: "http://ollama.example:11434",
@@ -117,18 +120,14 @@ describe("showModel", () => {
     });
   });
 
-  test("what the provider doesn't say is empty, and a provider that tells nothing gives the provider alone", async () => {
-    expect(await showModel(entry(handle("m", {}, provider(async () => ({ endpoint: "http://o" })))))).toEqual({
-      provider: "ollama",
-      endpoint: "http://o",
-      quantization: "",
-      capabilities: [],
-    });
-    expect(await showModel(entry(handle("m")))).toEqual({ provider: "ollama", endpoint: "", quantization: "", capabilities: [] });
+  test("what the server doesn't say is empty", async () => {
+    const silent = { provider: "ollama", endpoint: "http://ollama.example:11434", quantization: "", capabilities: [] };
+    expect(await showModel(entry(handle("m", {}, server(async () => ({})))))).toEqual(silent);
+    expect(await showModel(entry(handle("m")))).toEqual(silent);
   });
 
-  test("a provider that can't reach the model is an error naming the model's key", async () => {
-    const p = provider(async () => {
+  test("a server that hasn't the model is an error naming the model's key", async () => {
+    const p = server(async () => {
       throw new Error("http://ollama.example:11434 has no qwen3.8:27b (/api/show answered 404)");
     });
     await expect(showModel(entry(handle("qwen3.8:27b", {}, p)))).rejects.toThrow("q: http://ollama.example:11434 has no qwen3.8:27b (/api/show answered 404)");

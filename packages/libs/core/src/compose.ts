@@ -14,7 +14,7 @@
  * Mercury CLI (a separate monorepo app that scaffolds an instance) — that CLI
  * would reuse `composeMercury` to boot the app it built. Not built yet.
  */
-import { resolveModels } from "./model/models.ts";
+import { resolveModels, serverLine } from "./model/models.ts";
 import { createScheduler, type BackgroundJobName, type Urgency } from "./model/scheduler.ts";
 import { createConfirmationStore, createStageChoices, createStageConfirmation, type ConfirmationStore, type ResumedAction, type WriteConfirmationNote } from "@mercury-fw/confirm-engine";
 import { createDisplayStore } from "./tools/display-store.ts";
@@ -110,7 +110,7 @@ export type ComposedApp = {
   confirmDeps: ConfirmDeps;
   /** The texts a person sees, in their language: for the terminal's own lines. */
   texts: Texts;
-  /** The context window, in tokens, the turn model's server holds it with now, for the terminal's context-usage line; `null` when its provider can't tell. */
+  /** The context window, in tokens, the turn model's server holds it with now, for the terminal's context-usage line; `null` when the server can't tell. */
   contextWindow: () => Promise<number | null>;
   /** Starts the Layer-3 idle-capture cron and the plugins' daily work; returns a single stopper for shutdown. */
   startCrons: () => Stoppable;
@@ -156,18 +156,18 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
   // prompt is built: a plugin's post-turn guard can be model-backed, and the
   // system prompt is assembled from the fragments the plugin loader returns —
   // both need the models in hand first. Each declared handle becomes one model
-  // through the provider it carries, with its settings for every call on it.
+  // through the server it carries, with its settings for every call on it.
   // Without tsc (Bun doesn't typecheck), a config still on the old `model` gets here with no models.
   if (config.models?.turn === undefined) {
     throw new Error(
-      "models.turn is required: declare the model the turns run on with a provider package's factory (ollamaModel(...) from @mercury-fw/provider-ollama)",
+      "models.turn is required: declare the model the turns run on with a provider package's factory (ollama({ name, ... }).model(...) from @mercury-fw/provider-ollama)",
     );
   }
   // Memory found by meaning is embedded: an index without an embedding model is
   // a config that can't work, not something to start without.
   if (config.vectorIndex !== undefined && config.models.embedding === undefined) {
     throw new Error(
-      "vectorIndex is declared but models.embedding isn't: declare the model the memory is embedded with (ollamaEmbedding(...) from @mercury-fw/provider-ollama, or another provider's)",
+      "vectorIndex is declared but models.embedding isn't: declare the model the memory is embedded with (a server's .embedding(...), as ollama({ name, ... }) from @mercury-fw/provider-ollama gives)",
     );
   }
   // What a turn returns (#403): a tool of a plugin not declared, or a channel
@@ -176,35 +176,38 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
   const models = resolveModels(config.models);
   for (const line of models.describe()) console.error(line);
   const turnHandle = config.models.turn;
-  const declaredModels = [turnHandle, ...(config.models.background === undefined ? [] : [config.models.background]), ...(config.models.embedding === undefined ? [] : [config.models.embedding])];
-  // The core's queue of model work (#383), one queue per declared model:
-  // turns hold the turn model from their arrival to their answer, and the
-  // work nobody waits on runs a model call at a time in the slots they leave
-  // free. Every model but the turn's own (the turn runner counts its turns)
-  // goes through it; a wrong capacity stops the start here.
+  // The core's queue of model work (#383, #458), one queue per declared
+  // server: turns hold their server from their arrival to their answer, and
+  // the work nobody waits on, whatever model it's for, runs a model call at a
+  // time in the slots they leave free. Every model goes through it, the turn's
+  // own only to be counted (the turn runner takes the turn's slot); a server
+  // or a cap that can't work stops the start here.
   const scheduler = createScheduler({ emit: (event) => tracer.emit(event), log: (line) => console.error(line) });
   /** Runs `fn` as one background job on the queue. */
   const backgroundJob = <T,>(job: BackgroundJobName, urgency: Urgency, fn: () => Promise<T>): Promise<T> =>
     scheduler.job({ job, urgency }, fn);
-  // The turn model's queue, made now: its capacity is checked at the start.
-  scheduler.declare(config.models.turn);
-  const model = models.turn;
-  const backgroundModel = scheduler.languageModel(config.models.background ?? config.models.turn, models.background);
+  const model = scheduler.turnModel(turnHandle, models.turn);
+  const backgroundModel = scheduler.languageModel(config.models.background ?? turnHandle, models.background);
   const embeddingModel =
     config.models.embedding === undefined || models.embedding === undefined
       ? undefined
       : scheduler.embeddingModel(config.models.embedding, models.embedding);
   // The turn model as plugins get it, queued: a call during a turn is turn
   // work on it, never held back; one inside a plugin's job waits its turn.
-  const pluginModel = scheduler.languageModel(config.models.turn, model);
-  // A plugin's own model, queued the same way.
+  const pluginModel = scheduler.languageModel(turnHandle, models.turn);
+  // A plugin's own model, queued the same way; its server, when no role runs
+  // on it, is one more the startup log names and `/health` asks.
   const queuedOwn = new Map<MercuryModelHandle, LanguageModel>();
   const modelFor = (handle: MercuryModelHandle): LanguageModel => {
-    if (handle === config.models.turn) return pluginModel;
+    if (handle === turnHandle) return pluginModel;
     let queued = queuedOwn.get(handle);
     if (queued === undefined) {
       queued = scheduler.languageModel(handle, models.modelFor(handle));
       queuedOwn.set(handle, queued);
+      if (!models.servers.includes(handle.server)) {
+        models.servers.push(handle.server);
+        console.error(serverLine(handle.server));
+      }
     }
     return queued;
   };
@@ -537,7 +540,7 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
     tracer,
     takeResumed: (sessionKey) => resumes.take(sessionKey),
     sessionLock,
-    holdTurn: () => scheduler.holdTurn(config.models.turn),
+    holdTurn: () => scheduler.holdTurn(turnHandle),
     model,
     systemPrompts: systemPromptsFor({ person: { key: "", roles: [] }, operator: false }),
     systemPromptsFor,
@@ -619,7 +622,7 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
         getSelfHealth({
           ...(conversationStore === undefined ? {} : { store: conversationStore }),
           ...(vectorIndex === undefined ? {} : { index: vectorIndex }),
-          models: declaredModels,
+          servers: models.servers,
         }),
       preferredName: (key) => profiles.nameOf(key),
       preferredLanguage: (key) => texts.savedLanguage(key),
@@ -716,7 +719,7 @@ export async function composeMercury(config: MercuryConfig): Promise<ComposedApp
     channelRuntime,
     confirmDeps,
     texts,
-    contextWindow: async () => (await turnHandle.provider.contextWindow?.(turnHandle)) ?? null,
+    contextWindow: async () => (await turnHandle.server.contextWindow?.(turnHandle)) ?? null,
     startCrons,
   };
 }

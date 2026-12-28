@@ -28,7 +28,7 @@ export default defineMercuryConfig({
   plugins: [conversation, teamWiki, longTermMemory],
   context: { profiles: { default: { conversation, layers: [teamWiki, longTermMemory], budget: { maxChars: 8000 } } } },
   vectorIndex: qdrantIndex(),
-  models: { turn: main, embedding: ollamaEmbedding("nomic-embed-text") },
+  models: { turn: main, embedding: server.embedding("nomic-embed-text") },
   // …
 });
 ```

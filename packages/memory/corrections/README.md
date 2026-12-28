@@ -23,7 +23,7 @@ const teamWiki = wiki();
 export default defineMercuryConfig({
   plugins: [teamWiki, corrections({ wiki: teamWiki })],
   vectorIndex: qdrantIndex(),
-  models: { turn: main, embedding: ollamaEmbedding("nomic-embed-text") },
+  models: { turn: main, embedding: server.embedding("nomic-embed-text") },
   // …
 });
 ```

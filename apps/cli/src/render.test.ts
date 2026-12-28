@@ -209,7 +209,7 @@ describe("renderApp: mercury.config.ts", () => {
   test("nothing chosen: no plugins, no channels, no context, no stores, no traces", () => {
     const config = renderApp(EMPTY).get("mercury.config.ts")!;
     expect(config).toContain("  plugins: [],\n  channels: [],\n");
-    for (const absent of ["context:", "vectorIndex", "conversationStore", "traces:", "auth:", "ollamaEmbedding"]) expect(config).not.toContain(absent);
+    for (const absent of ["context:", "vectorIndex", "conversationStore", "traces:", "auth:", "server.embedding"]) expect(config).not.toContain(absent);
   });
 
   // #358: every new app declares its package.json's version, which /version shows; #360: no advice on moving it.
@@ -234,27 +234,34 @@ describe("renderApp: mercury.config.ts", () => {
     const config = renderApp(MINIMAL).get("mercury.config.ts") ?? "";
     expect(config).toContain(
       [
-        "const main = ollamaModel(process.env.OLLAMA_MODEL, {",
+        "const main = server.model(process.env.OLLAMA_MODEL, {",
         '  think: envBoolean("OLLAMA_THINK", true),',
         '  temperature: envNumber("OLLAMA_TEMPERATURE"),',
         '  topP: envNumber("OLLAMA_TOP_P"),',
         '  topK: envNumber("OLLAMA_TOP_K"),',
-        '  capacity: envNumber("OLLAMA_CAPACITY"),',
-        '  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),',
         "});",
       ].join("\n"),
     );
+  });
+
+  // #458: the capacity is the server's, declared once for every model on it.
+  test("declares the model server once, named, with its limits from the env", () => {
+    const config = renderApp(COMPLETE).get("mercury.config.ts") ?? "";
+    expect(config).toContain(
+      ["const server = ollama({", '  name: "ollama",', '  capacity: envNumber("OLLAMA_CAPACITY"),', '  backgroundSlots: envNumber("OLLAMA_BACKGROUND_SLOTS"),', "});"].join("\n"),
+    );
+    expect(config.match(/ollama\(/g)).toHaveLength(1);
   });
 
   test("an embedding model only when a package needs one", () => {
     const minimal = renderApp(MINIMAL);
     expect(minimal.get("mercury.config.ts")).toContain("  models: { turn: main },\n");
     expect(minimal.get("mercury.config.ts")).toContain('import { defineMercuryConfig, envBoolean, envNumber } from "@mercury-fw/core";\n');
-    expect(minimal.get("mercury.config.ts")).toContain('import { ollamaModel } from "@mercury-fw/provider-ollama";\n');
+    expect(minimal.get("mercury.config.ts")).toContain('import { ollama } from "@mercury-fw/provider-ollama";\n');
     expect(minimal.get(".env.example")).not.toContain("OLLAMA_EMBEDDING_MODEL");
     const complete = renderApp(COMPLETE);
-    expect(complete.get("mercury.config.ts")).toContain('import { ollamaEmbedding, ollamaModel } from "@mercury-fw/provider-ollama";\n');
-    expect(complete.get("mercury.config.ts")).toContain('    embedding: ollamaEmbedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),\n');
+    expect(complete.get("mercury.config.ts")).toContain('import { ollama } from "@mercury-fw/provider-ollama";\n');
+    expect(complete.get("mercury.config.ts")).toContain('    embedding: server.embedding(process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text"),\n');
     expect(complete.get(".env.example")).toContain("\nOLLAMA_EMBEDDING_MODEL=nomic-embed-text\n");
   });
 
@@ -362,7 +369,7 @@ describe("renderApp: package.json", () => {
     }
   });
 
-  // #456: the models are declared with provider-ollama's factories, so every app depends on it.
+  // #456: the models are declared on provider-ollama's server, so every app depends on it.
   test("nothing chosen: only the core and the Ollama provider, no trustedDependencies", () => {
     const pkg = JSON.parse(renderApp(EMPTY).get("package.json") ?? "");
     expect(pkg.dependencies).toEqual({ "@mercury-fw/core": "^0.1.0", "@mercury-fw/provider-ollama": "^0.1.0" });
@@ -464,7 +471,7 @@ describe("renderApp: docker-compose.yml", () => {
  * the core gets it, not as text.
  */
 function evaluatedConfig(config: string): { persona: { name: string; identity: string; tone: string } } {
-  const body = `const en = {};\nconst pkg = { version: "0.1.0" };\nconst envBoolean = (_, fallback) => fallback;\nconst envNumber = (_, fallback) => fallback;\nconst ollamaModel = (name) => ({ name });\n${config.replace(/^import .*$/gm, "").replace("export default defineMercuryConfig(", "return (")}`;
+  const body = `const en = {};\nconst pkg = { version: "0.1.0" };\nconst envBoolean = (_, fallback) => fallback;\nconst envNumber = (_, fallback) => fallback;\nconst ollama = () => ({ model: (name) => ({ name }) });\n${config.replace(/^import .*$/gm, "").replace("export default defineMercuryConfig(", "return (")}`;
   return new Function(body)();
 }
 

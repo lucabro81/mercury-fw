@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { EmbeddingModel, LanguageModel } from "ai";
-import { archivedMessages, type MercuryEmbeddingHandle, type MercuryModelHandle, type ModelProvider, type TurnRecord } from "./index.ts";
+import { archivedMessages, type MercuryEmbeddingHandle, type MercuryModelHandle, type ModelServer, type TurnRecord } from "./index.ts";
 
 const who = { sessionKey: "s1", person: { key: "u:alice" }, operator: false, as: "anyone" as const };
 const turn = {
@@ -96,30 +96,40 @@ describe("archivedMessages (#393)", () => {
   });
 });
 
-describe("model handles carry their provider (#456)", () => {
-  // A stand-in provider: the contract is what the core calls, whatever server is behind it.
-  const provider: ModelProvider = {
-    name: "fake",
-    language: () => ({}) as LanguageModel,
-    embedding: () => ({}) as EmbeddingModel,
-    describe: (handle) => `[model] ${handle.name}`,
+describe("model handles carry the server they run on (#458)", () => {
+  // A stand-in server: the contract is what the core calls, whatever is behind it.
+  const server: ModelServer = {
+    provider: "fake",
+    name: "gb10",
+    endpoint: "http://gb10.example",
+    capacity: 2,
+    backgroundSlots: 1,
+    languageModel: () => ({}) as LanguageModel,
+    embeddingModel: () => ({}) as EmbeddingModel,
+    describe: (handle) => `${handle.name}'s settings`,
     health: async () => ({ ok: true }),
   };
 
-  it("a language handle names the provider object, which builds and describes it", () => {
-    const handle: MercuryModelHandle = { provider, kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 };
-    expect(handle.provider.describe(handle)).toBe("[model] m");
-    expect(handle.provider.name).toBe("fake");
+  it("a language handle names the server, which builds and describes it, and its own cap", () => {
+    const handle: MercuryModelHandle = { server, kind: "language", name: "m", settings: {}, capacity: 1 };
+    expect(handle.server.describe(handle)).toBe("m's settings");
+    expect([handle.server.name, handle.server.provider, handle.server.capacity, handle.capacity]).toEqual(["gb10", "fake", 2, 1]);
   });
 
-  it("an embedding handle names the provider object too", async () => {
-    const handle: MercuryEmbeddingHandle = { provider, kind: "embedding", name: "e", capacity: 1 };
-    expect(await handle.provider.health(handle)).toEqual({ ok: true });
+  it("an embedding handle names the server too, which answers for itself", async () => {
+    const handle: MercuryEmbeddingHandle = { server, kind: "embedding", name: "e", capacity: 2 };
+    expect(await handle.server.health()).toEqual({ ok: true });
   });
 
-  it("a provider's name alone is no longer a handle's provider", () => {
-    // @ts-expect-error: the provider is the object the core calls, not its name
-    const handle: MercuryModelHandle = { provider: "ollama", kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 };
+  it("a server may carry per-minute limits, either or both", () => {
+    const limited: ModelServer = { ...server, limits: { requestsPerMinute: 60 } };
+    const both: ModelServer = { ...server, limits: { requestsPerMinute: 60, tokensPerMinute: 100_000 } };
+    expect([limited.limits?.tokensPerMinute, both.limits?.tokensPerMinute]).toEqual([undefined, 100_000]);
+  });
+
+  it("the background slots are the server's, not a model's", () => {
+    // @ts-expect-error: how many slots the background work may take is declared on the server
+    const handle: MercuryModelHandle = { server, kind: "language", name: "m", settings: {}, capacity: 1, backgroundSlots: 1 };
     expect(handle.name).toBe("m");
   });
 });

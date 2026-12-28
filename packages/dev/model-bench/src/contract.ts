@@ -52,7 +52,7 @@ export type Composition = {
   vectorIndex?: VectorIndexPlugin;
   /** For a plugin that needs one: the past conversations. */
   conversationStore?: ConversationStorePlugin;
-  /** The embedding model, with a vector index (`ollamaEmbedding("nomic-embed-text", { host })` from `@mercury-fw/provider-ollama`, its server's address from the suite's `env`). */
+  /** The embedding model, with a vector index (`ollama({ name, host }).embedding("nomic-embed-text")` from `@mercury-fw/provider-ollama`, the server's address from the suite's `env`; when it's the server the model runs on, the two share it). */
   embedding?: NonNullable<MercuryModels["embedding"]>;
 };
 

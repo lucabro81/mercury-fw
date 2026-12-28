@@ -158,7 +158,7 @@ export async function trainCommand(opts: TrainOptions, deps: TrainDeps): Promise
   };
   const defaults = Bun.YAML.parse(await Bun.file(DEFAULTS_PATH).text()) as Config;
   const user = opts.config === undefined ? {} : ((Bun.YAML.parse(await Bun.file(opts.config).text()) ?? {}) as Config);
-  const openAI = model.handle.provider.openAICompatible?.(model.handle);
+  const openAI = model.handle.server.openAICompatible?.(model.handle);
   const { config: written, secrets } = splitKeys(trainConfig(defaults, user, env, { name: model.model, ...(openAI === undefined ? {} : { openAI }) }));
 
   await makeOutDir(out, deps.resultsDir);
